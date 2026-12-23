@@ -25,6 +25,7 @@ from dataclasses import replace
 
 from .api import create_chart, get_available_lead_times
 from .explain import create_explanation
+from .uncertainty import create_ask_page
 from .batch import BatchChartGenerator
 from .video import VideoGenerator, create_video_from_batch
 from .config import Config
@@ -221,6 +222,19 @@ def cmd_explain(args: argparse.Namespace) -> int:
                 args.model, args.cycle, args.lead_time, args.output,
                 region=args.region, config=config,
             )
+        print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
+        return 0
+    except (SynopticChartsError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    """Handle 'ask' subcommand."""
+    try:
+        config = load_config(args.config) or Config()
+        with _silence_third_party_output(args):
+            path = create_ask_page(args.cycle, args.output, args.max_lead, args.interval, config)
         print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
         return 0
     except (SynopticChartsError, ValueError) as e:
@@ -781,6 +795,21 @@ def main() -> int:
     parser_explain.add_argument("--output", type=str, required=True, help="Output HTML path")
     parser_explain.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
     parser_explain.set_defaults(func=cmd_explain)
+
+    # ========================================================================
+    # ask subcommand
+    # ========================================================================
+    parser_ask = subparsers.add_parser(
+        "ask",
+        help="Create a page that answers what drives the forecast uncertainty (GEFS)"
+    )
+    _add_common_globalish_args(parser_ask)
+    parser_ask.add_argument("--cycle", type=parse_cycle, required=True, help="GEFS cycle (YYYYMMDDHH)")
+    parser_ask.add_argument("--max-lead", type=int, default=48, help="Last forecast hour, up to 120 (default: 48)")
+    parser_ask.add_argument("--interval", type=int, default=12, help="Hours between times, a multiple of 6 (default: 12)")
+    parser_ask.add_argument("--output", type=str, required=True, help="Output HTML path")
+    parser_ask.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
+    parser_ask.set_defaults(func=cmd_ask)
 
     # ========================================================================
     # batch subcommand
