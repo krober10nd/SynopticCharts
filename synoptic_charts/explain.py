@@ -1,0 +1,282 @@
+"""Find the clearest example of each concept on a real chart, and explain it."""
+
+import logging
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Callable, Dict, List, Mapping, Optional, Tuple
+
+import numpy as np
+from scipy.ndimage import label, minimum_filter
+
+from .dynamics import (
+    Diagnostic,
+    SphereGrid,
+    frontogenesis,
+    q_vector_forcing,
+    temperature_advection,
+    vorticity_advection,
+)
+from .dynamics.sphere import EARTH_RADIUS_M
+
+logger = logging.getLogger("synoptic_charts.explain")
+
+# (variable, level in hPa) needed for an explanation. Level None is the surface.
+FIELDS = [
+    ("height", 500), ("u", 500), ("v", 500),
+    ("height", 700), ("temperature", 700),
+    ("height", 850), ("temperature", 850), ("u", 850), ("v", 850),
+    ("pressure", None),
+]
+
+
+@dataclass(frozen=True)
+class Spec:
+    """How one diagnostic is computed, scaled and searched."""
+
+    key: str
+    title: str
+    level: int
+    smoothing_km: float
+    units: str
+    scale: float
+    limit: float  # color limit, display units
+    floor: float  # weakest peak worth pointing at, display units
+    positive: str
+    negative: str
+    peak: str
+    compute: Callable[..., Diagnostic]
+
+
+SPECS = [
+    Spec("vorticity_advection", "Vorticity advection", 500, 100, "× 10⁻⁹ s⁻²", 1e9, 10, 1.5,
+         "cyclonic", "anticyclonic", "cyclonic advection",
+         lambda g, f: vorticity_advection(g, f["u"], f["v"])),
+    Spec("temperature_advection", "Temperature advection", 850, 75, "K per 6 h", 21600, 12, 2,
+         "warming", "cooling", "warm advection",
+         lambda g, f: temperature_advection(g, f["u"], f["v"], f["temperature"])),
+    Spec("q_vector", "Q-vector forcing", 700, 150, "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 1e18, 40, 4,
+         "ascent", "descent", "forcing for ascent",
+         lambda g, f: q_vector_forcing(g, f["height"], f["temperature"], 700)),
+    Spec("frontogenesis", "Frontogenesis", 850, 50, "K per 100 km per 3 h", 1.08e9, 6, 1,
+         "tightening", "weakening", "frontogenesis",
+         lambda g, f: frontogenesis(g, f["u"], f["v"], f["temperature"], 850)),
+]
+
+
+@dataclass
+class Example:
+    """One place on the chart where a concept shows clearly."""
+
+    lat: float
+    lon: float
+    value: float
+    area_km2: float
+    mask: np.ndarray
+    sentence: str = ""
+    elsewhere: str = ""
+
+
+@dataclass
+class Panel:
+    spec: Spec
+    result: Diagnostic
+    height: np.ndarray
+    temperature: Optional[np.ndarray]
+    examples: List[Example] = field(default_factory=list)
+
+
+@dataclass
+class Explanation:
+    model: str
+    cycle: datetime
+    lead_time: int
+    region: dict
+    grid: SphereGrid
+    panels: List[Panel]
+
+    @property
+    def valid_time(self) -> datetime:
+        return self.cycle + timedelta(hours=self.lead_time)
+
+
+def find_examples(
+    grid: SphereGrid,
+    values: np.ndarray,
+    inside: np.ndarray,
+    floor: float,
+    count: int = 2,
+    min_separation_km: float = 500.0,
+) -> List[Example]:
+    """Outline the strongest coherent positive areas.
+
+    Each area is the connected region above half of its own peak, so a weaker
+    system is judged against itself. Areas smaller than a circle 100 km across
+    are ignored as noise.
+    """
+    field_in = np.where(inside & np.isfinite(values), values, -np.inf)
+    row_area = (EARTH_RADIUS_M / 1e3) ** 2 * abs(grid.dphi * grid.dlam) * grid.cos
+    cell_area = np.broadcast_to(row_area, values.shape)
+    available = field_in.copy()
+    LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
+    found: List[Example] = []
+    for _ in range(50):
+        if len(found) == count:
+            break
+        i, j = np.unravel_index(np.argmax(available), available.shape)
+        peak = available[i, j]
+        if not peak >= floor:
+            break
+        regions, _n = label(field_in >= peak / 2)
+        mask = regions == regions[i, j]
+        available[mask] = -np.inf
+        near = any(
+            _distance_km(grid.lat[i], grid.lon[j], e.lat, e.lon) < min_separation_km for e in found
+        )
+        overlaps = any((mask & e.mask).any() for e in found)
+        area = float(cell_area[mask].sum())
+        if near or overlaps or area < np.pi * 50**2:
+            continue
+        found.append(Example(float(LAT[i, j]), float(LON[i, j]), float(peak), area, mask))
+    return found
+
+
+def _distance_km(lat1, lon1, lat2, lon2) -> float:
+    p1, p2 = np.radians(lat1), np.radians(lat2)
+    h = (np.sin((p2 - p1) / 2) ** 2
+         + np.cos(p1) * np.cos(p2) * np.sin(np.radians(lon2 - lon1) / 2) ** 2)
+    return float(2 * EARTH_RADIUS_M / 1e3 * np.arcsin(np.sqrt(h)))
+
+
+def format_place(lat: float, lon: float) -> str:
+    return f"{abs(lat):.1f}°{'N' if lat >= 0 else 'S'} {abs(lon):.1f}°{'E' if lon >= 0 else 'W'}"
+
+
+def _mean(values: np.ndarray, mask: np.ndarray, weights: np.ndarray) -> float:
+    ok = mask & np.isfinite(values)
+    return float((values[ok] * weights[ok]).sum() / weights[ok].sum()) if ok.any() else np.nan
+
+
+def _describe(example: Example, panel: Panel, panels: List[Panel], weights: np.ndarray) -> None:
+    """Word what the numbers inside the outline support, and nothing more."""
+    spec = panel.spec
+    example.sentence = f"Peak {spec.peak} is {example.value:.1f} {spec.units}."
+    if panel.result.terms:
+        total = _mean(panel.result.total, example.mask, weights)
+        ranked = sorted(
+            ((_mean(t, example.mask, weights), n) for n, t in panel.result.terms.items()), reverse=True
+        )
+        (_, lead), (second, other) = ranked
+        if second < 0:
+            example.sentence += (
+                f" The {lead.lower()} part supplies it; the {other.lower()} part cancels "
+                f"{-second / (total - second):.0%} of that."
+            )
+        else:
+            example.sentence += f" The {lead.lower()} part supplies {1 - second / total:.0%} of it."
+
+    parts = []
+    for p in panels:
+        if p is panel:
+            continue
+        value = _mean(p.result.total, example.mask, weights) * p.spec.scale
+        # Below a quarter of the "worth pointing at" level counts as neither.
+        if not np.isfinite(value) or abs(value) < p.spec.floor / 4:
+            continue
+        word = p.spec.positive if value > 0 else p.spec.negative
+        parts.append(f"{p.spec.title[0].lower() if p.spec.key != 'q_vector' else 'Q'}{p.spec.title[1:]} {word} ({value:+.1f} {p.spec.units})")
+    example.elsewhere = "; ".join(parts)
+
+
+def explain_fields(
+    fields: Mapping[Tuple[str, Optional[int]], np.ndarray],
+    lat: np.ndarray,
+    lon: np.ndarray,
+    region: dict,
+    model: str,
+    cycle: datetime,
+    lead_time: int,
+) -> Explanation:
+    """Compute all diagnostics and find their clearest examples.
+
+    Args:
+        fields: Arrays keyed as in ``FIELDS``, in m, m/s, K and Pa.
+        lat, lon: Uniform 1-D axes in degrees.
+        region: Entry from ``REGIONS``.
+    """
+    grid = SphereGrid(lat, lon)
+    weights = np.broadcast_to(grid.cos, (grid.lat.size, grid.lon.size))
+    west, east, south, north = region["extent"]
+    LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
+    inside = (LON > west) & (LON < east) & (LAT > south) & (LAT < north)
+    surface_hpa = np.asarray(fields[("pressure", None)]) / 100.0
+
+    panels = []
+    for spec in SPECS:
+        smooth: Dict[str, np.ndarray] = {
+            name: grid.smooth(values, spec.smoothing_km)
+            for (name, level), values in fields.items()
+            if level == spec.level
+        }
+        result = spec.compute(grid, smooth)
+        # Below ground the model extrapolates, and derivatives next to it are
+        # contaminated by the smoothing, so the mask is widened to match.
+        reach = max(1, round(spec.smoothing_km / (np.degrees(abs(grid.dphi)) * 111.2)))
+        lowest = minimum_filter(surface_hpa, size=2 * reach + 1, mode="nearest")
+        ground = lowest < spec.level
+        for array in (result.total, *result.terms.values()):
+            array[ground] = np.nan
+        panels.append(Panel(spec, result, smooth["height"], smooth.get("temperature"),
+                            find_examples(grid, result.total * spec.scale, inside, spec.floor)))
+
+    for panel in panels:
+        for example in panel.examples:
+            _describe(example, panel, panels, weights)
+    return Explanation(model, cycle, lead_time, region, grid, panels)
+
+
+def create_explanation(
+    model: str,
+    forecast_cycle: datetime,
+    lead_time: int,
+    output_path,
+    region: str = "CONUS",
+    config=None,
+) -> str:
+    """Download the fields, explain them, and write one self-contained page.
+
+    Returns:
+        Path of the HTML file.
+    """
+    from .config import Config
+    from .constants import REGIONS
+    from .data import ModelDownloader
+    from .exceptions import DataFetchError, InvalidParameterError
+    from .viewer import write_page
+
+    if region not in REGIONS:
+        raise InvalidParameterError(f"Unknown region '{region}'. Available: {', '.join(REGIONS)}")
+    downloader = ModelDownloader(model, forecast_cycle, config or Config(), lead_time)
+
+    # Ten degrees of margin keeps edge differences and smoothing off the map.
+    west, east, south, north = REGIONS[region]["extent"]
+    margin = 10.0
+    fields, axes = {}, None
+    for name, level in FIELDS:
+        data = downloader.fetch_field(name, level)
+        if data is None:
+            raise DataFetchError(f"{model} has no {name} at {level or 'the surface'}")
+        data = data.sortby("lat").sel(
+            lat=slice(south - margin, north + margin), lon=slice(west - margin, east + margin)
+        )
+        fields[(name, level)] = np.asarray(data.values, dtype=float)
+        if axes is None:
+            axes = data["lat"].values, data["lon"].values
+        elif fields[(name, level)].shape != (axes[0].size, axes[1].size):
+            raise DataFetchError(f"{model} {name} at {level} is on a different grid")
+    explanation = explain_fields(fields, *axes, REGIONS[region], model, forecast_cycle, lead_time)
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_page(explanation, path)
+    logger.info(f"Explanation saved to {path}")
+    return str(path)

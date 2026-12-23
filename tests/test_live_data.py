@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pytest
 
+from synoptic_charts.explain import create_explanation
 from synoptic_charts import Config, ModelDownloader, create_chart
 from synoptic_charts.data.accumulation import window_search_string
 
@@ -76,3 +77,22 @@ def test_models_broadly_agree(config):
         means.append(float(band.mean()))
     print("mean 24 h precipitation, mm:", means)
     assert 0.6 < means[0] / means[1] < 1.6
+
+
+@pytest.mark.parametrize("model", ["GFS", "ECMWF"])
+def test_explain_page(config, model, monkeypatch):
+    from synoptic_charts import viewer
+
+    seen = {}
+    write = viewer.write_page
+    monkeypatch.setattr(viewer, "write_page", lambda e, path: (seen.update(e=e), write(e, path)))
+    out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"{model}_explained.html")
+    create_explanation(model, CYCLE, 48, out, region="NORTHEAST", config=config)
+    for panel in seen["e"].panels:
+        values = np.abs(panel.result.total * panel.spec.scale)
+        print("SCALE", model, panel.spec.key, "50/95/99/99.9%:",
+              np.nanpercentile(values, [50, 95, 99, 99.9]).round(1), "limit", panel.spec.limit)
+        for e in panel.examples:
+            print("EXAMPLE", model, panel.spec.key, round(e.lat, 1), round(e.lon, 1), e.sentence, "|", e.elsewhere)
+    assert sum(bool(p.examples) for p in seen["e"].panels) >= 2
+    assert os.path.getsize(out) > 100_000
