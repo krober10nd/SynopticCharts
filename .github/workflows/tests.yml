@@ -1,0 +1,40 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      # A regular (not editable) install, so missing subpackages are caught.
+      - run: pip install ".[dev]"
+      - run: |
+          cd "$RUNNER_TEMP"
+          python -c "import synoptic_charts, synoptic_charts.rendering, synoptic_charts.data"
+          ! pip show metpy
+      - run: mv synoptic_charts source_not_on_path && pytest -v
+  live-data:
+    # Depends on NOAA and ECMWF servers, so a failure here may not be the code.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ".[dev]"
+      - run: mkdir charts && CHART_DIR=$PWD/charts pytest -m network -s -v
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: charts
+          path: charts

@@ -512,7 +512,6 @@ See the [examples directory](examples/) for sample outputs and code.
 - **herbie-data** (≥2024.0.0): Automated model data download from NOAA and ECMWF sources
 - **matplotlib** (≥3.7.0): Publication-quality plotting and visualization
 - **cartopy** (≥0.22.0): Geospatial data processing and map projections
-- **metpy** (≥1.5.0): Meteorological calculations and unit handling
 - **xarray** (≥2023.0.0): Multidimensional labeled array operations
 - **numpy** (≥1.24.0): Numerical computing foundation
 - **scipy** (≥1.10.0): Scientific computing and feature detection algorithms
@@ -572,7 +571,6 @@ Contributions are welcome! Please feel free to submit issues, feature requests, 
 This package builds upon the excellent work of:
 
 - **herbie-data**: Brian Blaylock's powerful interface for weather model data access
-- **MetPy**: Unidata's comprehensive meteorological analysis toolkit
 - **Cartopy**: The cartographic library for Python by the UK Met Office
 - **matplotlib**: The foundational visualization library for Python
 

@@ -21,7 +21,7 @@ MODELS = {
     "ECMWF": {
         "name": "European Centre for Medium-Range Weather Forecasts",
         "herbie_name": "ecmwf",
-        "resolution": "0.1°",
+        "resolution": "0.25°",
         "forecast_hours": list(range(0, 145, 3)) + list(range(144, 241, 6)),
     },
 }
@@ -115,8 +115,9 @@ MSLP_CONTOUR_COLOR = "black"
 MSLP_CONTOUR_LINEWIDTH = 0.5
 
 # Surface Feature Markers
-HIGH_MARKER_COLOR = "red"
-LOW_MARKER_COLOR = "blue"
+# Operational convention: highs blue, lows red. Shades read on light and dark maps.
+HIGH_MARKER_COLOR = "#3b8eea"
+LOW_MARKER_COLOR = "#e5484d"
 
 # Font Sizes
 FEATURE_FONT_SIZE = 14

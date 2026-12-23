@@ -45,15 +45,15 @@ class Config:
     figure_height: float = 12.0
     cache_dir: Path = field(default_factory=lambda: Path.home() / ".synoptic_charts" / "cache")
     output_dir: Path = field(default_factory=lambda: Path("./output"))
-    trace_threshold: float = 0.000
-    snow_trace_threshold: float = 0.0000
+    trace_threshold: float = 0.01
+    snow_trace_threshold: float = 0.005
     mslp_contour_interval: float = 4.0
-    thickness_contour_interval: float = 15.0
+    thickness_contour_interval: float = 6.0
     show_grid_labels: bool = False
     precip_interp_factor: int = 1
     precip_interp_method: str = "linear"
-    precip_cmap_min: float = 0.0
-    # Dark default so low precip/snow bins don't blend into the basemap.
+    # Skip the near-white end of each color map, which reads as heavy on a dark map.
+    precip_cmap_min: float = 0.35
     background_color: str = "#1f2328"
     categorical_mask_dilation: int = 0
     precip_mode: str = "rate"

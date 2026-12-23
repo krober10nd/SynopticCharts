@@ -1,0 +1,54 @@
+> # ⚠️ DRAFT ⚠️
+
+# SynopticCharts roadmap
+
+**Keith Roberts, K Coastal LLC. Created December 22, 2026.**
+
+## Purpose
+
+Explain a forecast and show what drives its uncertainty, for experienced
+meteorologists. Viewing charts is the means, not the product.
+
+## Principles
+
+1. **Our own numerics.** Diagnostics are written here in NumPy and SciPy, without
+   MetPy. Each is verified against analytic fields on the sphere, with the order
+   of accuracy checked by grid refinement.
+2. **Terms, not just totals.** A diagnostic returns each term of its equation, so
+   the map can show which one is doing the work.
+3. **Named features.** Uncertainty is traced to a feature such as "the shortwave
+   over Alberta", not to an abstract statistical mode.
+4. **Every statement is traceable.** Text links to the field, level, time and place
+   that support it. "Not testable with this data" is a valid answer.
+
+## Reminders
+
+Each diagnostic carries a short reminder of the basics, closed by default and
+opened from the map. It is a memory aid for people who know the subject, not a
+course. It fits on one small card:
+
+- **Shows:** what the field means, in a sentence.
+- **Equation:** the form used here, with sign convention and units.
+- **Look for:** the pattern that matters on this map.
+- **Careful:** when the assumptions fail.
+
+## Pull requests
+
+1. **Foundation.** Packaging, pressure centers, accumulated precipitation,
+   removal of MetPy, tests.
+2. **Dynamics core.** Spherical derivatives, vorticity and its
+   advection, Q-vectors, frontogenesis, each with its
+   reminder card.
+3. **Features.** Jets, troughs, fronts and moisture plumes, with outlines,
+   strength and tracks.
+4. **Uncertainty drivers.** Ensemble spread and sensitivity to a physical target
+   the user picks. Includes significance testing, and flags cases where a linear
+   estimate is unsafe. Local drivers, such as how far a low-level jet mixes down,
+   are assessed separately from upstream ones.
+5. **Forecast discussion reader.** Splits a National Weather Service discussion
+   into claims, each marked supported, contradicted or not testable.
+6. **Briefing page.** The interactive page that joins all of this.
+
+---
+
+*DRAFT. Keith Roberts, K Coastal LLC. Created December 22, 2026.*

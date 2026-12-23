@@ -3,7 +3,7 @@ Meteorological calculations for synoptic chart data processing.
 
 This module provides functions for transforming and processing meteorological
 variables including MSLP smoothing, precipitation conversions, and thickness
-calculations using MetPy's unit system.
+calculations. Units are checked explicitly from each field's attributes.
 """
 
 import logging
@@ -86,8 +86,7 @@ def _normalize_height_to_meters(height: xr.DataArray) -> xr.DataArray:
             out.attrs["units"] = "meter"
         return out
 
-    # Best-effort: leave as-is and let MetPy attempt conversion.
-    return height
+    raise ValueError(f"Unrecognized geopotential height units: {units!r}")
 
 
 def smooth_mslp(
@@ -265,7 +264,7 @@ def calculate_thickness(
         Thickness in decameters, or None if data incompatible
         
     Raises:
-        ValueError: If input arrays have incompatible grids
+        ValueError: If grids are incompatible or height units are unrecognized
         
     Note:
         The 1000mb level may not exist over high terrain. Missing values
@@ -304,36 +303,10 @@ def calculate_thickness(
             if not np.allclose(height_500mb[coord].values, height_1000mb[coord].values):
                 logger.warning(f"Coordinate '{coord}' values differ between height arrays")
     
-    # Use MetPy units for proper unit handling
-    try:
-        # Normalize common unit variants to meters before quantifying.
-        height_500mb = _normalize_height_to_meters(height_500mb)
-        height_1000mb = _normalize_height_to_meters(height_1000mb)
+    height_500mb = _normalize_height_to_meters(height_500mb)
+    height_1000mb = _normalize_height_to_meters(height_1000mb)
+    thickness_dam = (height_500mb - height_1000mb) / 10.0
 
-        # Quantify the arrays with MetPy units (assumes meters)
-        logger.debug("Attaching MetPy units to height arrays")
-        height_500_quantified = height_500mb.metpy.quantify()
-        height_1000_quantified = height_1000mb.metpy.quantify()
-        
-        # Calculate thickness (difference in geopotential height)
-        thickness_with_units = height_500_quantified - height_1000_quantified
-        
-        # Convert to decameters using MetPy
-        try:
-            # Try MetPy's convert_units if available
-            thickness_dam_quantified = thickness_with_units.metpy.convert_units('decameter')
-        except (AttributeError, ValueError):
-            # Fallback: manual conversion if MetPy doesn't support 'decameter' directly
-            logger.debug("Converting to decameters manually")
-            thickness_dam_quantified = thickness_with_units.metpy.convert_units('meter') / 10.0
-        
-        # Dequantify to return standard xarray DataArray
-        thickness_dam = thickness_dam_quantified.metpy.dequantify()
-        
-    except Exception as e:
-        logger.error(f"Failed to calculate thickness with MetPy units: {e}")
-        return None
-    
     # Update attributes
     thickness_dam.attrs['units'] = 'decameters'
     thickness_dam.attrs['long_name'] = '1000-500mb Thickness'
