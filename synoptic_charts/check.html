@@ -58,7 +58,7 @@ for (const s of D.stations) {
   const g = svg("svg", {viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Winds at " + s.name + "; the table below has the values"});
   for (let v = 0; v <= top; v += 20) g.append(svg("line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#d5d4cf"}), svg("text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, v + (v === top ? " kt" : "")));
   const every = Math.ceil(rows.length / 8);
-  rows.forEach((r, i) => { if (i % every === 0) g.append(svg("text", {x: X(times[i]), y: H - 10, "text-anchor": i ? "middle" : "start"}, when(r.time))); });
+  rows.forEach((r, i) => { if (i % every === 0) g.append(svg("text", {x: X(times[i]), y: H - 10, "text-anchor": i === 0 ? "start" : X(times[i]) > W - 60 ? "end" : "middle"}, when(r.time))); });
   const line = (key, more) => {
     let d = "", pen = false;
     rows.forEach((r, i) => { if (r[key] == null) { pen = false; return; } d += (pen ? "L" : "M") + X(times[i]) + " " + Y(r[key]); pen = true; });

@@ -59,7 +59,8 @@ REMINDERS = {
         "Ri = (g/θv₀)(θv − θv₀) z / |V|² passes 0.25. In cloud, the moist-adiabatic rise in θv is not counted",
         "A strong jet just above a shallow stable layer, where a little surface warming or a "
         "shower would bring it down. Cold water and snow cover work the other way.",
-        "Potential, not a gust forecast. The high estimate is generous in strong wind. Cloud is "
-        "inferred from humidity, and downdrafts in showers can bring down more than either.",
+        "Potential, not a gust forecast. In three past New York windstorms, observed gusts stayed "
+        "near the low estimate and never came close to the high one when the jet was 60 kt or more. "
+        "Correcting the surface temperature did not improve the estimate.",
     ),
 }
