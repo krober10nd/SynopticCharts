@@ -22,7 +22,7 @@ def config(tmp_path_factory):
 
 
 @pytest.mark.parametrize("lead", [24, 27])
-def test_run_total_equals_sum_of_disjoint_buckets(config, lead):
+def test_gfs_run_total_equals_sum_of_disjoint_buckets(config, lead):
     downloader = ModelDownloader("GFS", CYCLE, config, lead)
     print(lead, downloader._accumulation_windows())
     total = downloader.fetch_precipitation_accumulation()["precip_accum"]
@@ -36,7 +36,7 @@ def test_run_total_equals_sum_of_disjoint_buckets(config, lead):
     np.testing.assert_allclose(total.values, summed, atol=0.5)
 
 
-@pytest.mark.parametrize("model, mode", [("GFS", "rate"), ("GFS", "accumulated"), ("ECMWF", "accumulated")])
+@pytest.mark.parametrize("model, mode", [("GFS", "rate"), ("GFS", "accumulated"), ("ECMWF", "rate"), ("ECMWF", "accumulated")])
 def test_real_chart(config, model, mode):
     from dataclasses import replace
 
@@ -67,15 +67,12 @@ def test_each_search_matches_exactly_one_record(config, model):
     assert counts == dict.fromkeys(FIELDS[model], 1)
 
 
-def test_probe_ecmwf_sources(config):
-    from herbie import Herbie
-    for days in (1, 2, 3):
-        for source in ("ecmwf", "aws", "azure", "google"):
-            try:
-                h = Herbie(DAY - timedelta(days=days), model="ifs", product="oper", fxx=24,
-                           priority=[source], save_dir=config.cache_dir / f"{source}{days}", verbose=False)
-                inv = h.inventory()
-                levels = [r for r in inv["search_this"] if ":pl:" in r]
-                print("PROBE", days, source, len(inv), len(levels), [r for r in levels if "gh" in r or ":z:" in r][:20], h.grib)
-            except Exception as error:
-                print("PROBE", days, source, type(error).__name__, str(error)[:150])
+def test_models_broadly_agree(config):
+    """A unit or time-window error in either model would break this."""
+    means = []
+    for model in ("GFS", "ECMWF"):
+        total = ModelDownloader(model, CYCLE, config, 24).fetch_precipitation_accumulation()
+        band = total["precip_accum"].sel(lat=slice(60, -60))
+        means.append(float(band.mean()))
+    print("mean 24 h precipitation, mm:", means)
+    assert 0.6 < means[0] / means[1] < 1.6

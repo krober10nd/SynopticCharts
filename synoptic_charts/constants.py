@@ -21,7 +21,7 @@ MODELS = {
     "ECMWF": {
         "name": "European Centre for Medium-Range Weather Forecasts",
         "herbie_name": "ecmwf",
-        "resolution": "0.1°",
+        "resolution": "0.25°",
         "forecast_hours": list(range(0, 145, 3)) + list(range(144, 241, 6)),
     },
 }
