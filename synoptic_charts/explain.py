@@ -301,7 +301,7 @@ def describe_mixing(low, high, jet) -> str:
             f"The strongest wind in the lowest 1500 m is {jet * KNOTS:.0f} kt.")
 
 
-def _fetch_columns(downloader, model: str, crop: Callable) -> Optional[Columns]:
+def fetch_columns(downloader, model: str, crop: Callable) -> Optional[Columns]:
     """Profiles for the mixing map, or None if the model lacks a field."""
     levels = LEVELS[model]
     profile = {name: downloader.fetch_levels(name, levels) for name in ("height", "temperature", "q", "u", "v")}
@@ -376,7 +376,7 @@ def create_explanation(
     explanation = explain_fields(
         fields, *axes, REGIONS[region], model, forecast_cycle, lead_time, hours
     )
-    columns = _fetch_columns(downloader, model, crop)
+    columns = fetch_columns(downloader, model, crop)
     if columns is not None:
         add_mixing(explanation, columns, coarse_levels=model == "ECMWF")
     path = Path(output_path)

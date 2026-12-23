@@ -216,3 +216,26 @@ def test_mixing_on_real_profiles(config, model, monkeypatch):
               "high dry/moist", *(round(float(m.high[windy].mean() * KNOTS), 1) for m in (dry, now)),
               "warming dry/moist", round(float(now.dry_warming[windy].mean()), 1), round(float(now.warming[windy].mean()), 1),
               "gust", round(float(c.gust[windy].mean() * KNOTS), 1))
+
+
+# Southerly windstorms around New York, chosen before looking at any result.
+STORMS = {
+    "2023-12-18": (datetime(2023, 12, 17, 0), datetime(2023, 12, 18, 0), datetime(2023, 12, 19, 0)),
+    "2024-01-10": (datetime(2024, 1, 9, 0), datetime(2024, 1, 9, 18), datetime(2024, 1, 10, 18)),
+    "2022-12-23": (datetime(2022, 12, 22, 0), datetime(2022, 12, 23, 0), datetime(2022, 12, 24, 0)),
+}
+
+
+@pytest.mark.parametrize("storm", STORMS)
+def test_check_against_past_storms(config, storm):
+    from synoptic_charts.check import collect, summarize, write_check_page
+
+    cycle, start, end = STORMS[storm]
+    rows = collect("GFS", cycle, ["KISP", "KMTP", "KJFK", "KBDR"], start, end, config)
+    for r in rows:
+        print("CHECK", storm, r.station, f"{r.time:%d/%H}", "obs", r.observed, "low", r.low, "high", r.high, "gust", r.gust,
+              "jet", r.jet, "T", r.temperature, r.observed_temperature, "corrected", r.low_corrected)
+    print("SCORE", storm, summarize(rows))
+    write_check_page(rows, f"GFS wind mixing against observations, {storm}",
+                     os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"check_{storm}.html"))
+    assert len(rows) >= 20

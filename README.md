@@ -154,6 +154,15 @@ forecast. Each has a short reminder of the basics that you can open.
 synoptic-charts explain --model GFS --cycle 2026122200 --lead-time 48 --region NORTHEAST --output explained.html
 ```
 
+### Check the wind mixing against observations
+
+After a storm, or for any past one, `check` compares the forecast range and the
+model's own gust with the peak winds airports reported.
+
+```bash
+synoptic-charts check --cycle 2026122200 --stations KISP KMTP --start 2026122400 --end 2026122512 --output check.html
+```
+
 ### Ask what drives the uncertainty
 
 `ask` downloads the Global Ensemble Forecast System and writes one page with a
