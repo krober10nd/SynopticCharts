@@ -556,14 +556,14 @@ def render_thickness(
         levels=levels,
         cmap=cmap,
         norm=norm,
-        linewidths=2.2,
+        linewidths=[3.6 if np.isclose(v, 540.0) else 1.6 for v in levels],
         linestyles='--',
         transform=ccrs.PlateCarree(),
         zorder=6,
         alpha=1.0,
     )
 
-    # Label thickness contours in decameters (dam) every 10 dam.
+    # Label every thickness contour in decameters.
     labels = ax.clabel(
         contour_set,
         levels=levels,
@@ -636,7 +636,7 @@ def render_surface_features(
             
             # Optionally add pressure value below
             ax.text(
-                lon, lat - 0.5, f'{int(pressure)}',
+                lon, lat - 0.5, f'{round(pressure)}',
                 color=HIGH_MARKER_COLOR,
                 fontsize=FEATURE_FONT_SIZE - 2,
                 ha='center',
@@ -667,7 +667,7 @@ def render_surface_features(
             
             # Optionally add pressure value below
             ax.text(
-                lon, lat - 0.5, f'{int(pressure)}',
+                lon, lat - 0.5, f'{round(pressure)}',
                 color=LOW_MARKER_COLOR,
                 fontsize=FEATURE_FONT_SIZE - 2,
                 ha='center',

@@ -34,7 +34,6 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional, Any
 
-import xarray as xr
 
 from .api import create_chart, create_chart_from_data, get_available_lead_times
 from .config import Config
@@ -182,10 +181,9 @@ class BatchChartGenerator:
         if precip_mode == "accumulated":
             if parallel:
                 logger.info(
-                    "precip_mode='accumulated' requires cumulative init->lead sums; "
-                    "running sequentially to keep accumulation consistent"
+                    "precip_mode='accumulated' currently runs sequentially"
                 )
-            return self._generate_frames_accumulated_cumulative(
+            return self._generate_frames_accumulated(
                 lead_times=lead_times,
                 show_progress=show_progress,
             )
@@ -307,15 +305,15 @@ class BatchChartGenerator:
             "total_time": total_time
         }
 
-    def _generate_frames_accumulated_cumulative(
+    def _generate_frames_accumulated(
         self,
         *,
         lead_times: List[int],
         show_progress: bool = True,
     ) -> Dict[str, Any]:
-        """Generate accumulated-precipitation frames with init->lead cumulative totals."""
+        """Generate frames of precipitation accumulated since initialization."""
 
-        logger.info(f"Generating {len(lead_times)} accumulated-mode frames (cumulative)")
+        logger.info(f"Generating {len(lead_times)} accumulated-mode frames")
 
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -335,8 +333,6 @@ class BatchChartGenerator:
         else:
             lead_times_iter = ordered
 
-        cumulative = None
-
         for lead_time in lead_times_iter:
             frame_filename = f"frame_{lead_time:03d}.png"
             frame_path = self.output_dir / frame_filename
@@ -349,34 +345,13 @@ class BatchChartGenerator:
                     lead_time=int(lead_time),
                 )
 
-                # Fetch core fields (MSLP + heights) without precip.
-                data_dict = downloader.fetch_all_data(use_cache=True, include_precip=False)
+                # Each frame reads its own run total, so the result does not
+                # depend on which other frames were requested.
+                data_dict = downloader.fetch_all_data(use_cache=True)
                 if not data_dict:
                     raise RuntimeError("No core data returned")
-
-                # Incremental precip (mm) and cumulative sum.
-                step_ds = downloader.fetch_precipitation_accumulation_increment(use_cache=True)
-                step_da = None
-                if step_ds is not None and hasattr(step_ds, "data_vars"):
-                    if "precip_step" in step_ds.data_vars:
-                        step_da = step_ds["precip_step"]
-                    else:
-                        dvs = list(step_ds.data_vars)
-                        step_da = step_ds[dvs[0]] if dvs else None
-
-                if step_da is not None:
-                    if cumulative is None:
-                        cumulative = step_da
-                    else:
-                        try:
-                            a, b = xr.align(cumulative, step_da, join="inner")
-                            cumulative = a + b
-                        except Exception:
-                            cumulative = cumulative + step_da
-
-                data_dict["precip_accum"] = (
-                    xr.Dataset({"precip_accum": cumulative}) if cumulative is not None else None
-                )
+                if int(lead_time) > 0 and data_dict.get("precip_accum") is None:
+                    raise RuntimeError("Accumulated precipitation unavailable")
 
                 valid_time = self.forecast_cycle + timedelta(hours=int(lead_time))
                 create_chart_from_data(

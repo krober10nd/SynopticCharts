@@ -2,7 +2,7 @@
 Surface feature detection for synoptic meteorological analysis.
 
 This module provides functions for detecting and filtering surface pressure
-features (highs and lows) from MSLP data using spatial filtering techniques.
+features (highs and lows) from MSLP data using a closed-isobar test.
 """
 
 import logging
@@ -11,7 +11,7 @@ from typing import List, Tuple, Dict
 
 import numpy as np
 import xarray as xr
-from scipy.ndimage import maximum_filter, minimum_filter
+from scipy.ndimage import label, minimum_filter
 
 from ..constants import EARTH_RADIUS
 
@@ -61,135 +61,123 @@ def calculate_haversine_distance(
     return distance_km
 
 
+def find_closed_minima(
+    values: np.ndarray,
+    lats: np.ndarray,
+    lons: np.ndarray,
+    min_depth: float,
+    max_radius_km: float = 2500.0,
+) -> List[Tuple[int, int]]:
+    """Find minima enclosed by a contour at least ``min_depth`` above them.
+
+    A local minimum is kept when the connected region lying below
+    (minimum + min_depth) is closed, and holds nothing deeper. This is what an
+    analyst does by eye when looking for a closed isobar. It measures the
+    system itself, so the answer does not depend on grid spacing or on how
+    broad the system is.
+
+    Args:
+        values: 2-D field; NaN is treated as a wall.
+        lats, lons: 1-D axes, or 2-D coordinate arrays for a curvilinear grid.
+        min_depth: Required depth, in the units of ``values``.
+        max_radius_km: Half-width of the area searched for closure
+            (1-D axes only).
+
+    Returns:
+        (row, column) indices.
+    """
+    field = np.where(np.isfinite(values), values, np.inf)
+    n_lat, n_lon = field.shape
+    regular = np.ndim(lats) == 1 and np.ndim(lons) == 1
+
+    # A full circle of longitude has no east or west edge.
+    dlon = abs(float(lons[1] - lons[0])) if regular else 0.0
+    periodic = regular and np.isclose(dlon * n_lon, 360.0, atol=dlon / 2)
+    local = minimum_filter(field, size=3, mode=("nearest", "wrap" if periodic else "nearest"))
+    # Tied neighbors form one flat-bottomed candidate, not one per grid cell.
+    flats, _ = label((field == local) & np.isfinite(field), structure=np.ones((3, 3)))
+    tied = np.argwhere(flats)
+    order = np.argsort(flats[tuple(tied.T)], kind="stable")
+    groups = np.split(tied[order], np.cumsum(np.bincount(flats[flats > 0])[1:])[:-1])
+    candidates = [group[len(group) // 2] for group in groups if len(group)]
+
+    found = []
+    for i, j in candidates:
+        # A center on the edge of the grid cannot be enclosed.
+        if i in (0, n_lat - 1) or (not periodic and j in (0, n_lon - 1)):
+            continue
+        if regular:
+            km_per_degree = math.radians(1.0) * EARTH_RADIUS
+            half_i = math.ceil(max_radius_km / (km_per_degree * abs(float(lats[1] - lats[0]))))
+            cos_lat = max(math.cos(math.radians(float(lats[i]))), 1e-3)
+            half_j = math.ceil(max_radius_km / (km_per_degree * cos_lat * dlon))
+        else:
+            half_i, half_j = n_lat, n_lon
+
+        rows = np.arange(max(0, i - half_i), min(n_lat, i + half_i + 1))
+        if periodic:
+            half_j = min(half_j, (n_lon - 1) // 2)
+            cols = np.arange(j - half_j, j + half_j + 1) % n_lon
+        else:
+            cols = np.arange(max(0, j - half_j), min(n_lon, j + half_j + 1))
+
+        window = field[np.ix_(rows, cols)]
+        center = field[i, j]
+        regions, _ = label(window < center + min_depth)
+        row, col = int(np.flatnonzero(rows == i)[0]), int(np.flatnonzero(cols == j)[0])
+        inside = regions == regions[row, col]
+        open_edge = inside[0].any() or inside[-1].any() or inside[:, 0].any() or inside[:, -1].any()
+        if not open_edge and window[inside].min() >= center:
+            found.append((int(i), int(j)))
+    return found
+
+
 def detect_surface_features(
     mslp_data: xr.DataArray,
-    min_pressure_difference: float = 4.0,
-    search_radius: int = 10
+    min_pressure_difference: float = 2.0,
 ) -> Dict[str, List[Tuple[float, float, float]]]:
     """
     Detect surface high and low pressure centers.
-    
-    Uses morphological filtering to find local pressure extrema that represent
-    surface pressure systems. Returns coordinates and pressure values of detected
-    features.
-    
+
+    A center is reported when a closed isobar at least
+    ``min_pressure_difference`` away from its central pressure surrounds it.
+
     Args:
         mslp_data: Smoothed MSLP data in hPa with lat/lon coordinates
-        min_pressure_difference: Minimum pressure difference from surroundings in hPa (default: 4.0)
-        search_radius: Radius in grid points for local extrema search (default: 10)
-        
+        min_pressure_difference: Depth of the closed isobar in hPa (default: 2.0)
+
     Returns:
         Dictionary with keys 'highs' and 'lows', each containing a list of
         (latitude, longitude, pressure) tuples
-        
+
     Raises:
-        ValueError: If MSLP data lacks required coordinates
-        
-    Example:
-        >>> from synoptic_charts.calculations import smooth_mslp, detect_surface_features
-        >>> 
-        >>> # Smooth MSLP first
-        >>> smoothed = smooth_mslp(mslp_data, sigma=2.0)
-        >>> 
-        >>> # Detect features
-        >>> features = detect_surface_features(smoothed, min_pressure_difference=4.0)
-        >>> 
-        >>> print(f"Found {len(features['highs'])} highs:")
-        >>> for lat, lon, pressure in features['highs']:
-        ...     print(f"  High at ({lat:.1f}°N, {lon:.1f}°E): {pressure:.1f} hPa")
+        ValueError: If MSLP data is empty or lacks required coordinates
     """
-    logger.info(
-        f"Detecting surface features (min_diff={min_pressure_difference} hPa, "
-        f"radius={search_radius} grid points)"
-    )
-    
-    # Validate input
     if mslp_data is None or mslp_data.size == 0:
         raise ValueError("MSLP data is None or empty")
-    
     if 'lat' not in mslp_data.coords or 'lon' not in mslp_data.coords:
         raise ValueError("MSLP data must have 'lat' and 'lon' coordinates")
-    
-    # Extract data and coordinates
-    pressure_values = mslp_data.values
-    lats = mslp_data.coords['lat'].values
-    lons = mslp_data.coords['lon'].values
-    
-    # Handle NaN values
-    nan_mask = np.isnan(pressure_values)
-    if nan_mask.all():
-        logger.warning("All MSLP values are NaN, no features can be detected")
-        return {'highs': [], 'lows': []}
-    
-    # Calculate filter size from radius: size = 2*radius + 1
-    filter_size = 2 * search_radius + 1
-    logger.debug(f"Using filter size {filter_size} for radius {search_radius}")
-    
-    # Find local maxima (highs)
-    logger.debug("Finding local pressure maxima (highs)")
-    local_max = maximum_filter(pressure_values, size=filter_size, mode='constant', cval=np.nan)
-    high_mask = (pressure_values == local_max) & ~nan_mask
-    
-    # Find local minima (lows)
-    logger.debug("Finding local pressure minima (lows)")
-    local_min = minimum_filter(pressure_values, size=filter_size, mode='constant', cval=np.nan)
-    low_mask = (pressure_values == local_min) & ~nan_mask
-    
-    # Extract high features
-    highs = []
-    high_indices = np.argwhere(high_mask)
-    
-    for idx in high_indices:
-        i, j = idx
-        pressure = float(pressure_values[i, j])
-        
-        # Get surrounding values for pressure difference check (using radius)
-        i_min = max(0, i - search_radius)
-        i_max = min(pressure_values.shape[0], i + search_radius + 1)
-        j_min = max(0, j - search_radius)
-        j_max = min(pressure_values.shape[1], j + search_radius + 1)
-        
-        surrounding = pressure_values[i_min:i_max, j_min:j_max]
-        surrounding_mean = np.nanmean(surrounding)
-        
-        # Check if pressure difference is significant
-        if pressure - surrounding_mean >= min_pressure_difference:
-            lat = float(lats[i] if lats.ndim == 1 else lats[i, j])
-            lon = float(lons[j] if lons.ndim == 1 else lons[i, j])
-            
-            # Validate coordinates
-            if -90 <= lat <= 90 and -180 <= lon <= 360:
-                highs.append((lat, lon, pressure))
-    
-    # Extract low features
-    lows = []
-    low_indices = np.argwhere(low_mask)
-    
-    for idx in low_indices:
-        i, j = idx
-        pressure = float(pressure_values[i, j])
-        
-        # Get surrounding values for pressure difference check (using radius)
-        i_min = max(0, i - search_radius)
-        i_max = min(pressure_values.shape[0], i + search_radius + 1)
-        j_min = max(0, j - search_radius)
-        j_max = min(pressure_values.shape[1], j + search_radius + 1)
-        
-        surrounding = pressure_values[i_min:i_max, j_min:j_max]
-        surrounding_mean = np.nanmean(surrounding)
-        
-        # Check if pressure difference is significant
-        if surrounding_mean - pressure >= min_pressure_difference:
-            lat = float(lats[i] if lats.ndim == 1 else lats[i, j])
-            lon = float(lons[j] if lons.ndim == 1 else lons[i, j])
-            
-            # Validate coordinates
-            if -90 <= lat <= 90 and -180 <= lon <= 360:
-                lows.append((lat, lon, pressure))
-    
-    logger.info(f"Detected {len(highs)} highs and {len(lows)} lows (before filtering)")
-    
-    return {'highs': highs, 'lows': lows}
+
+    pressure = np.asarray(mslp_data.values, dtype=float)
+    lats = np.asarray(mslp_data.coords['lat'].values)
+    lons = np.asarray(mslp_data.coords['lon'].values)
+
+    def centers(field: np.ndarray) -> List[Tuple[float, float, float]]:
+        return [
+            (
+                float(lats[i] if lats.ndim == 1 else lats[i, j]),
+                float(lons[j] if lons.ndim == 1 else lons[i, j]),
+                float(pressure[i, j]),
+            )
+            for i, j in find_closed_minima(field, lats, lons, min_pressure_difference)
+        ]
+
+    features = {'highs': centers(-pressure), 'lows': centers(pressure)}
+    logger.info(
+        f"Detected {len(features['highs'])} highs and {len(features['lows'])} lows "
+        f"(before filtering)"
+    )
+    return features
 
 
 def filter_nearby_features(

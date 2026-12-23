@@ -9,7 +9,7 @@ import logging
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import xarray as xr
@@ -17,6 +17,11 @@ from herbie import Herbie
 
 from ..config import Config
 from ..constants import MODELS
+from .accumulation import (
+    parse_accumulation_window,
+    plan_windows,
+    window_search_string,
+)
 
 # Configure logging
 logger = logging.getLogger("synoptic_charts.data")
@@ -380,198 +385,115 @@ class ModelDownloader:
         logger.info("Successfully fetched precipitation rate data")
         return dataset
 
+    def _is_ecmwf(self) -> bool:
+        return self.model_name == "ECMWF"
+
+    def _at_lead(self, lead_time: int) -> "ModelDownloader":
+        """Downloader for the same run at another lead time."""
+        if int(lead_time) == int(self.lead_time):
+            return self
+        return ModelDownloader(
+            model_name=self.model_name,
+            forecast_cycle=self.forecast_cycle,
+            config=self.config,
+            lead_time=int(lead_time),
+        )
+
+    def _accumulation_windows(self) -> List[Tuple[int, int]]:
+        """Accumulation windows (start, end) listed in this file's inventory."""
+        inventory = self._herbie.inventory(":APCP:surface:")
+        found = (parse_accumulation_window(r) for r in inventory["search_this"])
+        return sorted({w for w in found if w is not None})
+
+    def _fetch_accumulation_field(
+        self, search_string: str, use_cache: bool
+    ) -> Optional[xr.DataArray]:
+        """Fetch one accumulation record in mm, without scalar time coords."""
+        dataset = self._fetch_with_retry(search_string, use_cache)
+        if dataset is None or not self._validate_dataset(dataset):
+            return None
+        dataset = self._standardize_coordinates(dataset)
+        names = [n for n in ("tp", "APCP", "apcp") if n in dataset.data_vars]
+        field = dataset[names[0] if names else list(dataset.data_vars)[0]]
+        return self._to_mm(field).reset_coords(drop=True)
+
     def fetch_precipitation_accumulation(
         self,
         use_cache: bool = True,
     ) -> Optional[xr.Dataset]:
-        """Fetch accumulated precipitation (init -> lead time).
+        """Fetch precipitation accumulated from initialization to lead time.
 
-        Returns a dataset containing a single variable "precip_accum" in mm.
+        Returns a dataset with one variable, "precip_accum", in mm. Returns
+        None at initialization, and also when the records available do not
+        cover the whole period: a partial total is never returned.
 
-        Notes:
-                        - For GFS, this uses APCP (accumulated precipitation at the surface)
-                            which is typically in kg/m^2 (numerically equivalent to mm of water).
-                        - For ECMWF, this uses tp (total precipitation) which is typically
-                            an accumulation in meters of water equivalent; we convert to mm.
+        ECMWF "tp" is already a run total. GFS records are chosen by their
+        time window (see :mod:`synoptic_charts.data.accumulation`).
         """
-
-        logger.info(
-            f"Fetching precipitation accumulation for {self.model_name} fxx={self.lead_time}h"
-        )
-
-        dataset = None
-        model_u = (self.model_name or "").upper()
-
-        # Best-effort fast path: some GRIB inventories include a 0-{lead} accumulation record.
-        if model_u != "ECMWF" and self.lead_time and self.lead_time > 0:
-            specific = f":APCP:surface:0-{int(self.lead_time)} hour acc fcst:"
-            dataset = self._fetch_with_retry(specific, use_cache)
-
-        if dataset is not None:
-            try:
-                if self._validate_dataset(dataset):
-                    dataset = self._standardize_coordinates(dataset)
-                    accum_var = None
-                    for var_name in ["APCP", "apcp", "tp", "precip_accum"]:
-                        if var_name in dataset.data_vars:
-                            accum_var = dataset[var_name]
-                            break
-                    if accum_var is None:
-                        data_vars = list(dataset.data_vars)
-                        if data_vars:
-                            accum_var = dataset[data_vars[0]]
-                    if accum_var is not None:
-                        da_mm = self._to_mm(accum_var)
-                        da_mm.attrs["long_name"] = "Accumulated Precipitation"
-                        da_mm.attrs["description"] = "Accumulated precipitation from initialization through valid time"
-                        out = xr.Dataset({"precip_accum": da_mm})
-                        self._download_stats["variables_fetched"].append("precip_accum")
-                        return out
-            except Exception:
-                # Fall back to the robust cumulative computation below.
-                pass
-
-        # Robust path: compute init->lead accumulation by summing per-interval increments.
-        if not self.lead_time or int(self.lead_time) <= 0:
-            # No accumulation at init time.
+        lead = int(self.lead_time or 0)
+        if lead <= 0:
             return None
 
-        lead_list = [lt for lt in self.available_lead_times if 0 < int(lt) <= int(self.lead_time)]
-        lead_list = sorted(set(int(lt) for lt in lead_list))
+        logger.info(f"Fetching precipitation accumulation for {self.model_name} fxx={lead}h")
 
-        cumulative = None
-        for lt in lead_list:
-            step_downloader = ModelDownloader(
-                model_name=self.model_name,
-                forecast_cycle=self.forecast_cycle,
-                config=self.config,
-                lead_time=int(lt),
+        if self._is_ecmwf():
+            total = self._fetch_accumulation_field(
+                self._get_search_string("precip_accum"), use_cache
             )
-            step_ds = step_downloader.fetch_precipitation_accumulation_increment(use_cache=use_cache)
-            if step_ds is None:
-                continue
-            step_da = step_ds.get("precip_step") if hasattr(step_ds, "data_vars") else None
-            if step_da is None:
-                try:
-                    data_vars = list(step_ds.data_vars)
-                    step_da = step_ds[data_vars[0]] if data_vars else None
-                except Exception:
-                    step_da = None
-            if step_da is None:
-                continue
+        else:
+            plan = plan_windows(lead, lambda t: self._at_lead(t)._accumulation_windows())
+            if plan is None:
+                logger.error(f"Accumulation records do not cover 0-{lead}h; not plotting a partial total")
+                return None
+            total = None
+            for window in plan:
+                part = self._at_lead(window[1])._fetch_accumulation_field(
+                    window_search_string(window), use_cache
+                )
+                if part is None:
+                    logger.error(f"Missing accumulation record for {window[0]}-{window[1]}h")
+                    return None
+                total = part if total is None else total + part
 
-            if cumulative is None:
-                cumulative = step_da
-            else:
-                try:
-                    a, b = xr.align(cumulative, step_da, join="inner")
-                    cumulative = a + b
-                except Exception:
-                    cumulative = cumulative + step_da
-
-        if cumulative is None:
+        if total is None:
             logger.warning("Precipitation accumulation data unavailable")
             return None
 
-        cumulative = cumulative.assign_attrs(cumulative.attrs.copy() if hasattr(cumulative, "attrs") else {})
-        cumulative.attrs["units"] = "mm"
-        cumulative.attrs["long_name"] = "Accumulated Precipitation"
-        cumulative.attrs["description"] = "Accumulated precipitation from initialization through valid time"
-
-        out = xr.Dataset({"precip_accum": cumulative})
+        total.attrs.update(
+            units="mm",
+            long_name="Accumulated Precipitation",
+            description=f"Accumulated precipitation, 0-{lead} h",
+        )
         self._download_stats["variables_fetched"].append("precip_accum")
-        logger.info("Successfully fetched precipitation accumulation data")
-        return out
+        return xr.Dataset({"precip_accum": total})
 
     def fetch_precipitation_accumulation_increment(
         self,
         use_cache: bool = True,
     ) -> Optional[xr.Dataset]:
-        """Fetch per-interval precipitation accumulation ending at this lead time.
+        """Fetch precipitation since the previous available lead time.
 
-        Returns a dataset containing a single variable "precip_step" in mm.
-        This is the increment for the interval since the previous available lead.
+        Returns a dataset with one variable, "precip_step", in mm, formed as
+        the difference of two run totals.
         """
-
-        model_u = (self.model_name or "").upper()
-        logger.info(
-            f"Fetching precipitation accumulation increment for {self.model_name} fxx={self.lead_time}h"
+        current = self.fetch_precipitation_accumulation(use_cache)
+        if current is None:
+            return None
+        step = current["precip_accum"]
+        previous_lead = max(lt for lt in self.available_lead_times if lt < self.lead_time)
+        if previous_lead > 0:
+            previous = self._at_lead(previous_lead).fetch_precipitation_accumulation(use_cache)
+            if previous is None:
+                return None
+            # GRIB packing can leave tiny negative differences.
+            step = (step - previous["precip_accum"]).clip(min=0.0)
+        step.attrs.update(
+            units="mm",
+            long_name="Precipitation Increment",
+            description=f"Precipitation, {previous_lead}-{int(self.lead_time)} h",
         )
-
-        if not self.lead_time or int(self.lead_time) <= 0:
-            return None
-
-        search_string = self._get_search_string("precip_accum")
-        dataset = self._fetch_with_retry(search_string, use_cache)
-        if dataset is None:
-            logger.warning("Precipitation increment data unavailable")
-            return None
-        if not self._validate_dataset(dataset):
-            logger.error("Precipitation increment dataset validation failed")
-            return None
-        dataset = self._standardize_coordinates(dataset)
-
-        # Extract variable
-        var = None
-        for var_name in ["APCP", "apcp", "tp", "precip_accum"]:
-            if var_name in dataset.data_vars:
-                var = dataset[var_name]
-                break
-        if var is None:
-            data_vars = list(dataset.data_vars)
-            var = dataset[data_vars[0]] if data_vars else None
-        if var is None:
-            logger.warning("Could not extract precipitation increment variable")
-            return None
-
-        if model_u == "ECMWF" or self._herbie_name == "ecmwf":
-            # ECMWF tp is commonly an accumulation since init; difference to get per-step.
-            prev_candidates = [lt for lt in self.available_lead_times if int(lt) < int(self.lead_time)]
-            prev_lt = max(prev_candidates) if prev_candidates else None
-            if prev_lt is None:
-                step = var * 0.0
-            else:
-                prev_herbie = Herbie(
-                    self.forecast_cycle,
-                    model=self._herbie_name,
-                    fxx=int(prev_lt),
-                    save_dir=str(self.config.cache_dir),
-                )
-                try:
-                    prev_ds = prev_herbie.xarray(search_string)
-                except TypeError:
-                    prev_ds = prev_herbie.xarray(search_string, remove_grib=False)
-
-                if isinstance(prev_ds, list):
-                    prev_ds = [ds for ds in prev_ds if ds is not None]
-                    prev_ds = xr.merge(prev_ds, compat="override") if prev_ds else None
-                if prev_ds is not None:
-                    prev_ds = self._standardize_coordinates(prev_ds)
-                prev_var = None
-                if prev_ds is not None and hasattr(prev_ds, "data_vars"):
-                    for vn in ["tp", "TP", "precip_accum"]:
-                        if vn in prev_ds.data_vars:
-                            prev_var = prev_ds[vn]
-                            break
-                    if prev_var is None:
-                        dvs = list(prev_ds.data_vars)
-                        prev_var = prev_ds[dvs[0]] if dvs else None
-
-                if prev_var is None or prev_var.shape != var.shape:
-                    step = var * 0.0
-                else:
-                    step = var - prev_var
-                    step = xr.where(step >= 0, step, 0.0)
-        else:
-            # GFS APCP is typically a period accumulation (increment).
-            step = var
-
-        step_mm = self._to_mm(step)
-        step_mm.attrs["long_name"] = "Precipitation Increment"
-        step_mm.attrs["description"] = "Per-interval precipitation accumulation ending at valid time"
-
         self._download_stats["variables_fetched"].append("precip_step")
-        return xr.Dataset({"precip_step": step_mm})
+        return xr.Dataset({"precip_step": step})
 
     def _to_mm(self, da: xr.DataArray) -> xr.DataArray:
         """Convert precipitation-like fields to mm (best-effort)."""

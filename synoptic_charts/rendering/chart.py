@@ -577,8 +577,7 @@ class SynopticChart:
             # Detect features
             features = detect_surface_features(
                 smoothed_mslp,
-                min_pressure_difference=4.0,
-                search_radius=10
+                min_pressure_difference=2.0,
             )
             
             # Filter nearby features

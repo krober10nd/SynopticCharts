@@ -1,0 +1,46 @@
+"""Checks against real files. Run with: pytest -m network -s"""
+
+import os
+from datetime import datetime, timedelta, timezone
+
+import numpy as np
+import pytest
+
+from synoptic_charts import Config, ModelDownloader, create_chart
+from synoptic_charts.data.accumulation import window_search_string
+
+pytestmark = pytest.mark.network
+
+DAY = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
+CYCLE = DAY - timedelta(days=1)
+
+
+@pytest.fixture(scope="module")
+def config(tmp_path_factory):
+    root = tmp_path_factory.mktemp("live")
+    return Config(cache_dir=root, output_dir=root)
+
+
+@pytest.mark.parametrize("lead", [24, 27])
+def test_run_total_equals_sum_of_disjoint_buckets(config, lead):
+    downloader = ModelDownloader("GFS", CYCLE, config, lead)
+    print(lead, downloader._accumulation_windows())
+    total = downloader.fetch_precipitation_accumulation()["precip_accum"]
+    buckets = [(s, min(s + 6, lead)) for s in range(0, lead, 6)]
+    parts = [
+        downloader._at_lead(w[1])._fetch_accumulation_field(window_search_string(w), True)
+        for w in buckets
+    ]
+    summed = sum(p.values for p in parts)
+    print("mean", float(total.mean()), summed.mean())
+    np.testing.assert_allclose(total.values, summed, atol=0.5)
+
+
+@pytest.mark.parametrize("model, mode", [("GFS", "rate"), ("GFS", "accumulated"), ("ECMWF", "accumulated")])
+def test_real_chart(config, model, mode):
+    from dataclasses import replace
+
+    out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"{model}_{mode}.png")
+    create_chart(model, CYCLE, 24, region="NORTHEAST", output_path=out,
+                 config=replace(config, precip_mode=mode))
+    assert os.path.getsize(out) > 10_000

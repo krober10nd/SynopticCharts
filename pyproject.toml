@@ -26,7 +26,6 @@ dependencies = [
     "herbie-data>=2024.0.0",
     "matplotlib>=3.7.0",
     "cartopy>=0.22.0",
-    "metpy>=1.5.0",
     "xarray>=2023.0.0",
     "numpy>=1.24.0",
     "scipy>=1.10.0",
@@ -55,5 +54,10 @@ Homepage = "https://github.com/krober10nd/SynopticCharts"
 Repository = "https://github.com/krober10nd/SynopticCharts"
 Documentation = "https://github.com/krober10nd/SynopticCharts#readme"
 
-[tool.setuptools]
-packages = ["synoptic_charts"]
+[tool.setuptools.packages.find]
+include = ["synoptic_charts*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not network'"
+markers = ["network: downloads real model data"]
