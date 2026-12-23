@@ -65,3 +65,17 @@ def test_each_search_matches_exactly_one_record(config, model):
     if set(counts.values()) != {1}:
         print("INVENTORY", len(everything), everything[:150])
     assert counts == dict.fromkeys(FIELDS[model], 1)
+
+
+def test_probe_ecmwf_sources(config):
+    from herbie import Herbie
+    for days in (1, 2, 3):
+        for source in ("ecmwf", "aws", "azure", "google"):
+            try:
+                h = Herbie(DAY - timedelta(days=days), model="ifs", product="oper", fxx=24,
+                           priority=[source], save_dir=config.cache_dir / f"{source}{days}", verbose=False)
+                inv = h.inventory()
+                levels = [r for r in inv["search_this"] if ":pl:" in r]
+                print("PROBE", days, source, len(inv), len(levels), [r for r in levels if "gh" in r or ":z:" in r][:20], h.grib)
+            except Exception as error:
+                print("PROBE", days, source, type(error).__name__, str(error)[:150])
