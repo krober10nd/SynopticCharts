@@ -384,6 +384,54 @@ class ModelDownloader:
         self._download_stats["variables_fetched"].append(f"{name}_{level or 'surface'}")
         return field.transpose("lat", "lon")
 
+    def fetch_levels(self, name: str, levels: List[int]) -> Optional[xr.DataArray]:
+        """Fetch one field on several pressure levels in a single request.
+
+        Args:
+            name: "height" (m), "temperature" (K), "q" (kg/kg), "u" or "v" (m/s).
+            levels: Pressure levels in hPa.
+
+        Returns:
+            Field shaped (level, lat, lon) in the order asked, or None.
+        """
+        codes = {"height": ("HGT", "gh"), "temperature": ("TMP", "t"), "q": ("SPFH", "q"),
+                 "u": ("UGRD", "u"), "v": ("VGRD", "v")}
+        gfs, ecmwf = codes[name]
+        choice = "|".join(str(level) for level in levels)
+        if self._is_ecmwf():
+            search = f":{ecmwf}:(?:{choice}):pl:"
+        else:
+            search = rf":{gfs}:(?:{choice}) mb:(?:anl|\d+ (?:hour|day) fcst)"
+        dataset = self._fetch_with_retry(search)
+        if dataset is None or not self._validate_dataset(dataset):
+            return None
+        dataset = self._standardize_coordinates(dataset)
+        field = dataset[list(dataset.data_vars)[0]]
+        found = {int(p) for p in np.atleast_1d(field["isobaricInhPa"].values)}
+        if not found.issuperset(levels):
+            logger.warning(f"{name}: levels {sorted(set(levels) - found)} are missing")
+            return None
+        return field.sel(isobaricInhPa=levels).transpose("isobaricInhPa", "lat", "lon")
+
+    def fetch_near_surface(self, name: str) -> Optional[xr.DataArray]:
+        """Fetch a field at or just above the ground.
+
+        Args:
+            name: "temperature" (2 m, K), "q" (2 m, kg/kg), "u" or "v"
+                (10 m, m/s), "gust" (m/s) or "cape" (J/kg).
+        """
+        codes = {"temperature": ("TMP:2 m above ground", "2t"), "q": ("SPFH:2 m above ground", "2d"),
+                 "u": ("UGRD:10 m above ground", "10u"), "v": ("VGRD:10 m above ground", "10v"),
+                 "gust": ("GUST:surface", "10fg"), "cape": ("CAPE:surface", "mucape")}
+        gfs, ecmwf = codes[name]
+        search = f":{ecmwf}:sfc:" if self._is_ecmwf() else rf":{gfs}:(?:anl|\d+ (?:hour|day) fcst)"
+        dataset = self._fetch_with_retry(search)
+        if dataset is None or not self._validate_dataset(dataset):
+            return None
+        dataset = self._standardize_coordinates(dataset)
+        field = dataset[list(dataset.data_vars)[0]].reset_coords(drop=True)
+        return field.transpose("lat", "lon")
+
     def _is_ecmwf(self) -> bool:
         return self.model_name == "ECMWF"
 

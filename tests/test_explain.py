@@ -58,7 +58,7 @@ def panel(result, key):
 
 
 def test_every_diagnostic_has_a_reminder():
-    assert {"surface"} | {s.key for s in SPECS} == set(REMINDERS)
+    assert {"surface", "mixing"} | {s.key for s in SPECS} == set(REMINDERS)
 
 
 @pytest.mark.parametrize("key, trough", [("vorticity_advection", -80), ("q_vector", -77),
@@ -118,3 +118,36 @@ def test_surface_low_is_marked_where_it_is():
     lows = [c for c in explanation().surface.centers if c[0] == "L"]
     assert len(lows) == 1
     assert abs(lows[0][2] + 70) < 2
+
+
+def with_mixing():
+    """The storm with a jet over a shallow inversion, strongest near 41N 72W."""
+    from synoptic_charts.explain import add_mixing
+    from synoptic_charts.mixing import Columns
+
+    result = explanation()
+    grid = result.grid
+    LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
+    z = np.array([10.0, 150, 380, 600, 830, 1300, 1800, 2300, 2900, 3500])[:, None, None] * np.ones(LAT.shape)
+    core = np.exp(-(((LAT - 41) / 4) ** 2) - ((LON + 72) / 5) ** 2)
+    u = 6 + 34 * core * np.exp(-(((z - 700) / 450) ** 2)) + z / 400
+    theta = 285 + np.minimum(z, 500) * 0.007 + z * 0.0025
+    add_mixing(result, Columns(grid.lat, grid.lon, z, theta, u, u * 0, z * 0 + 97,
+                               gust=20 * core + 8, cape=core * 400))
+    return result
+
+
+def test_mixing_map_marks_the_jet_and_gives_a_range():
+    result = with_mixing()
+    first = result.mixing_examples[0]
+    assert abs(first.lat - 41) <= 1 and abs(first.lon + 72) <= 1
+    i, j = np.argmin(abs(result.grid.lat - 41)), np.argmin(abs(result.grid.lon + 72))
+    assert result.mixed.low[i, j] < result.mixed.high[i, j] - 10
+    assert "could mix down" in first.sentence and "model’s own gust" in first.sentence
+
+
+def test_page_with_mixing(tmp_path):
+    path = tmp_path / "page.html"
+    write_page(with_mixing(), path, lines=[])
+    text = path.read_text(encoding="utf-8")
+    assert '"title": "Wind mixing"' in text and "$profile" not in text

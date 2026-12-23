@@ -32,6 +32,10 @@ button:focus-visible, summary:focus-visible { outline:3px solid #2a78d6; outline
 details { border-top:1px solid var(--line); padding:4px 0; }
 summary { cursor:pointer; font-weight:600; padding:10px 0; }
 dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
+.here { position:absolute; transform:translate(-50%,-50%) rotate(45deg); width:16px; height:16px; background:#eda100; border:2px solid var(--ink); pointer-events:none; }
+#profile { border-top:1px solid var(--line); padding:12px 0; } #profile p { margin:4px 0; } #plot { width:100%; max-width:520px; height:auto; display:block; margin:8px 0; }
+#plot text { font:12px system-ui, sans-serif; fill:var(--soft); } #plot .value { fill:none; stroke:#2a78d6; stroke-width:2; } #plot .axis { stroke:var(--line); }
+#profile label { display:block; } input[type=range] { width:100%; max-width:520px; min-height:44px; accent-color:var(--ink); } #image { cursor:crosshair; }
 .inside h1, .inside .times { display:none; } .inside main { padding-top:0; }
 @media (min-width:861px) { .inside .layout { grid-template-columns:minmax(0, max(420px, calc((100vh - 250px) * 1000 / $height))) minmax(320px, 1fr); } }
 [hidden] { display:none !important; }
@@ -54,10 +58,22 @@ dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
 <aside>
 <h2 id="heading"></h2>
 <div id="examples"></div>
+<div id="profile" hidden>
+<h2 id="where">Profile</h2>
+<div id="sounding" hidden>
+<svg id="plot" viewBox="0 0 520 300" role="img"></svg>
+<label for="warming">Surface air: <output id="warmer"></output></label>
+<input id="warming" type="range" min="-3" max="8" step="0.5" value="0">
+<p id="verdict" aria-live="polite"></p>
+<div id="cautions" class="soft"></div>
+</div>
+<p id="hint" class="soft">Tap anywhere on the map for the low-level wind and stability there.</p>
+</div>
 <details id="reminder"><summary>Remind me</summary><dl id="card"></dl></details>
 </aside>
 </div>
 </main>
+<script>$profilejs</script>
 <script>
 const panels = $data;
 const $$ = id => document.getElementById(id);
@@ -77,7 +93,11 @@ function choices(id, names, active, pick) {
     return button;
   }));
 }
-function select(i) { chosen = i; draw(); }
+function select(i) {
+  chosen = i; draw();
+  const e = panels[panel].examples[i];
+  if (e.lat !== undefined) probe(e.x / 100, e.y / 100);
+}
 function draw() {
   const p = panels[panel], v = p.views[view];
   choices("tabs", panels.map(q => q.title), panel, i => { panel = i; view = 0; chosen = 0; if (window.parent !== window) window.parent.postMessage({map: panels[i].title}, window.location.origin); });
@@ -123,7 +143,68 @@ function draw() {
   }));
   $$("card").replaceChildren(...Object.entries(p.reminder).flatMap(([k, t]) => [make("dt", k), make("dd", t)]));
   $$("tip").hidden = true;
+  drawProfile();
 }
+// Low-level profile where the reader taps.
+const profiles = $profiles && Profile.load($profiles), projection = $projection;
+let column = null;
+function inverse(x, y) {
+  const q = projection, px = x * q.width + q.x0, py = (1 - y) * q.height + q.y0, r = Math.hypot(px, py);
+  return [2 * Math.atan((q.f / r) ** (1 / q.n)) * 180 / Math.PI - 90, q.lon0 + Math.atan2(px, -py) * 180 / Math.PI / q.n];
+}
+const kt = v => Math.round(v * 1.943844), one = v => v.toFixed(1).replace("-", "−");
+function drawProfile() {
+  document.querySelectorAll(".here").forEach(n => n.remove());
+  $$("profile").hidden = !profiles;
+  if (!column) return;
+  const mark = make("div", null, {class: "here"});
+  mark.style.left = column.x * 100 + "%"; mark.style.top = column.y * 100 + "%"; $$("map").append(mark);
+  const warming = +$$("warming").value, now = Profile.mix(column.levels, warming), jet = Profile.mix(column.levels, 0);
+  $$("where").textContent = "Profile near " + Math.abs(column.lat).toFixed(1) + "°N " + Math.abs(column.lon).toFixed(1) + "°W";
+  $$("sounding").hidden = false; $$("hint").textContent = "Tap another place to compare.";
+  $$("warmer").textContent = warming === 0 ? "as forecast" : one(Math.abs(warming)) + " °C " + (warming > 0 ? "warmer" : "cooler") + " than forecast";
+  const shown = column.levels.filter((l, i, a) => i === 0 || a[i - 1].z < 3000), H = 240, TOP = 24, Y = z => TOP + H * (1 - Math.min(z, 3000) / 3000);
+  const parts = [];
+  const add = (tag, at, text) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); if (text != null) n.textContent = text; parts.push(n); };
+  const base = column.levels[0].theta + warming, temps = shown.map(l => l.theta).concat(base);
+  for (const [left, wide, title, get, lo, hi, step] of [
+    [44, 214, "Virtual potential temperature (°C)", l => l.theta - 273.15, Math.floor((Math.min(...temps) - 273.15) / 5) * 5, Math.ceil((Math.max(...temps) - 273.15) / 5) * 5, 5],
+    [290, 214, "Wind (kt)", l => l.speed * 1.943844, 0, Math.max(40, Math.ceil(Math.max(...shown.map(l => l.speed)) * 1.943844 / 20) * 20), 20]]) {
+    const X = v => left + wide * (v - lo) / (hi - lo);
+    add("rect", {x: left, y: Y(now.highDepth), width: wide, height: Y(0) - Y(now.highDepth), fill: "#ecebe6"});
+    add("rect", {x: left, y: Y(now.lowDepth), width: wide, height: Y(0) - Y(now.lowDepth), fill: "#f3c98b"});
+    for (const z of [0, 1000, 2000, 3000]) { add("line", {class: "axis", x1: left, x2: left + wide, y1: Y(z), y2: Y(z)}); if (left < 100) add("text", {x: left - 6, y: Y(z) + 4, "text-anchor": "end"}, z / 1000 + (z ? "" : " km")); }
+    const every = (hi - lo) / step > 5 ? step * 2 : step;
+    for (let v = lo; v <= hi; v += every) add("text", {x: X(v), y: Y(0) + 16, "text-anchor": "middle"}, v);
+    add("text", {x: left, y: 14}, title);
+    add("clipPath", {id: "clip" + left}); parts[parts.length - 1].innerHTML = '<rect x="' + left + '" y="' + TOP + '" width="' + wide + '" height="' + H + '"/>';
+    const at = l => X(get(l)) + "," + (TOP + H * (1 - l.z / 3000));
+    add("polyline", {class: "value", points: shown.map(at).join(" "), "clip-path": "url(#clip" + left + ")"});
+    for (const l of shown) if (l.z <= 3000) add("circle", {cx: X(get(l)), cy: Y(l.z), r: 3, fill: "#2a78d6"});
+    if (left < 100 && warming) add("line", {x1: X(base - 273.15), x2: X(base - 273.15), y1: Y(0), y2: Y(now.lowDepth), stroke: "#b3361d", "stroke-width": 2, "stroke-dasharray": "5 4"});
+  }
+  $$("plot").replaceChildren(...parts);
+  $$("plot").setAttribute("aria-label", "Profiles of virtual potential temperature and wind to 3 km");
+  $$("verdict").textContent = "Buoyancy alone mixes down " + kt(now.low) + " kt (orange, " + Math.round(now.lowDepth / 10) * 10 + " m deep). With shear, up to " + kt(now.high) + " kt (gray, " + Math.round(now.highDepth / 10) * 10 + " m). The strongest wind in the lowest 1500 m is " + kt(jet.jet) + " kt at " + Math.round(jet.jetHeight / 10) * 10 + " m. " +
+    (jet.warming > 0.05 ? "For buoyancy to reach it, the surface air would need to be " + one(jet.warming) + " °C warmer than forecast." : "Buoyancy already reaches it.");
+  const notes = [], below = column.levels.filter(l => l.z <= Math.max(jet.jetHeight, 100));
+  if (Number.isFinite(column.gust)) notes.push("The model’s own gust: " + kt(column.gust) + " kt.");
+  if (below.reduce((s, l) => s + l.rh, 0) / below.length > 95) notes.push("The air below the jet is saturated, so mixing is easier than this dry estimate suggests.");
+  if (column.cape > 250) notes.push("CAPE (convective available potential energy) is " + Math.round(column.cape) + " J/kg. Showers could bring down more.");
+  if (profiles.coarse) notes.push("This model publishes few low levels, so a shallow inversion may be missed. GFS shows more detail.");
+  $$("cautions").replaceChildren(...notes.map(t => make("p", t)));
+}
+function probe(x, y) {
+  const c = profiles && Profile.column(profiles, ...inverse(x, y));
+  if (!c) return;
+  column = Object.assign(c, {x, y});
+  drawProfile();
+}
+$$("warming").oninput = drawProfile;
+$$("image").onclick = event => {
+  const box = $$("image").getBoundingClientRect();
+  probe((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
+};
 $$("map").onpointermove = event => {
   const box = $$("image").getBoundingClientRect(), p = panels[panel], r = p.views[view].readout;
   const x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height;

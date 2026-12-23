@@ -1,0 +1,198 @@
+"""How much of the low-level wind could mix down to the surface: a range.
+
+Low estimate, buoyancy only. Air from the surface rises until its surroundings
+are 0.5 K warmer (in virtual potential temperature, Tv). The strongest wind in
+that layer is what thermal mixing alone could carry down.
+
+High estimate, shear as well. The layer extends to where the bulk Richardson
+number, Ri = (g / Tv0) (Tv(z) - Tv0) z / |V(z)|^2, passes 0.25. In strong wind
+this is generous: a 70 kt jet passes the test through an inversion of several
+degrees. Turbulence reaching the jet also does not mean that all of its momentum
+arrives at the surface. That is why it is an upper bound and not the answer.
+
+``profile.js`` repeats the calculation for the place a reader taps, and the
+tests hold the two together.
+"""
+
+import base64
+from dataclasses import dataclass
+from typing import Mapping, Optional, Sequence
+
+import numpy as np
+
+from .dynamics.diagnostics import DRY_AIR_GAS_CONSTANT, KAPPA
+from .dynamics.sphere import GRAVITY
+
+CRITICAL_RICHARDSON = 0.25
+EXCESS_K = 0.5
+TOP_M = 3000.0  # nothing above this is considered
+JET_TOP_M = 1500.0  # "aloft" means the strongest wind below this
+KNOTS = 1.943844
+
+# Pressure levels published by each model, hPa.
+LEVELS = {
+    "GFS": [1000, 975, 950, 925, 900, 850, 800, 750, 700, 650],
+    "ECMWF": [1000, 925, 850, 700, 600],
+}
+
+
+@dataclass
+class Columns:
+    """Profiles above ground. Level 0 is the surface: 2 m air, 10 m wind."""
+
+    lat: np.ndarray
+    lon: np.ndarray
+    height: np.ndarray  # m above ground, (level, lat, lon); NaN below ground
+    theta_v: np.ndarray  # K
+    u: np.ndarray  # m/s
+    v: np.ndarray
+    humidity: np.ndarray  # relative, percent
+    gust: Optional[np.ndarray] = None  # the model's own, m/s
+    cape: Optional[np.ndarray] = None  # J/kg
+
+
+@dataclass
+class Mixed:
+    """What the mixing calculation gives at each place."""
+
+    low_depth: np.ndarray  # m, buoyancy only
+    low: np.ndarray  # strongest wind in that layer, m/s
+    high_depth: np.ndarray  # m, shear as well
+    high: np.ndarray
+    jet: np.ndarray  # strongest wind below JET_TOP_M, m/s
+    jet_height: np.ndarray  # m
+    warming: np.ndarray  # surface warming for buoyancy alone to reach the jet, K
+
+
+def saturation_vapor_pressure(kelvin):
+    """Over water, hPa (Bolton 1980)."""
+    c = np.asarray(kelvin) - 273.15
+    return 6.112 * np.exp(17.67 * c / (c + 243.5))
+
+
+def relative_humidity(q, kelvin, hpa):
+    vapor = q * hpa / (0.622 + 0.378 * q)
+    return np.clip(100 * vapor / saturation_vapor_pressure(kelvin), 0, 100)
+
+
+def make_columns(
+    lat, lon, levels: Sequence[int],
+    height, temperature, q, u, v,
+    surface: Mapping[str, np.ndarray],
+) -> Columns:
+    """Assemble profiles from pressure-level and surface fields.
+
+    Args:
+        levels: Pressure levels in hPa, matching the first axis of the fields.
+        height, temperature, q, u, v: (level, lat, lon), in m, K, kg/kg, m/s.
+        surface: "pressure" (Pa), "temperature" (2 m, K), "q" (2 m, kg/kg),
+            "u" and "v" (10 m, m/s); optionally "gust" (m/s) and "cape".
+    """
+    order = np.argsort(levels)[::-1]
+    p = np.asarray(levels, dtype=float)[order]
+    height, temperature, q, u, v = (np.asarray(a, dtype=float)[order] for a in (height, temperature, q, u, v))
+    ps = np.asarray(surface["pressure"], dtype=float) / 100
+
+    # Height above ground from the hypsometric equation, starting at the surface:
+    # it needs no terrain file, and stays consistent with the model's pressure.
+    tv = temperature * (1 + 0.608 * q)
+    tv_below = np.broadcast_to(surface["temperature"] * (1 + 0.608 * surface["q"]), ps.shape)
+    p_below, z = ps, np.zeros(ps.shape)
+    above_ground = np.empty(height.shape)
+    for k in range(p.size):
+        below = p[k] >= ps - 1
+        step = DRY_AIR_GAS_CONSTANT * 0.5 * (tv[k] + tv_below) / GRAVITY * np.log(p_below / p[k])
+        level = z + step
+        above_ground[k] = np.where(below, np.nan, level)
+        z = np.where(below, z, level)
+        tv_below = np.where(below, tv_below, tv[k])
+        p_below = np.where(below, p_below, p[k])
+
+    # A level closer to the ground than the 10 m wind adds nothing.
+    valid = above_ground > 20
+    exner = (1000 / p[:, None, None]) ** KAPPA
+
+    def stack(bottom, values):
+        return np.concatenate([np.asarray(bottom, dtype=float)[None], np.where(valid, values, np.nan)])
+
+    return Columns(
+        np.asarray(lat, dtype=float), np.asarray(lon, dtype=float),
+        stack(np.full(ps.shape, 10.0), above_ground),
+        stack(surface["temperature"] * (1 + 0.608 * surface["q"]) * (1000 / ps) ** KAPPA, tv * exner),
+        stack(surface["u"], u), stack(surface["v"], v),
+        stack(relative_humidity(surface["q"], surface["temperature"], ps),
+              relative_humidity(q, temperature, p[:, None, None])),
+        surface.get("gust"), surface.get("cape"),
+    )
+
+
+def _layer(z, speed, measure, limit):
+    """Depth of, and strongest wind in, the layer below where measure passes limit."""
+    depth, wind = np.full(z.shape[1:], np.nan), speed[0].copy()
+    last_m, last_z, last_speed = np.zeros(depth.shape), z[0].copy(), speed[0].copy()
+    done = np.zeros(depth.shape, dtype=bool)
+    for k in range(1, z.shape[0]):
+        valid = np.isfinite(z[k])
+        zk, sk, mk = (np.where(valid, a, 0.0) for a in (z[k], speed[k], measure[k]))
+        open_ = valid & ~done
+        crosses = open_ & (mk > limit)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            part = np.clip(np.where(crosses, (limit - last_m) / (mk - last_m), 0), 0, 1)
+        top = last_z + part * (zk - last_z)
+        over = open_ & ~crosses & (zk > TOP_M)
+        depth = np.where(crosses, np.minimum(top, TOP_M), np.where(over, TOP_M, depth))
+        wind = np.where(crosses, np.maximum(wind, last_speed + part * (sk - last_speed)), wind)
+        wind = np.where(open_ & ~crosses & ~over, np.maximum(wind, sk), wind)
+        done |= crosses | over
+        last_m, last_z, last_speed = (np.where(valid, a, b) for a, b in ((mk, last_m), (zk, last_z), (sk, last_speed)))
+    return np.where(np.isnan(depth), np.minimum(last_z, TOP_M), depth), wind
+
+
+def mix(columns: Columns, warming: float = 0.0) -> Mixed:
+    """Range of mixing depth and strength, optionally with a warmer surface."""
+    z, theta = columns.height, columns.theta_v
+    speed = np.hypot(columns.u, columns.v)
+    base = theta[0] + warming
+    difference = theta - base
+    difference[0] = 0
+    richardson = GRAVITY / base * difference * z / np.maximum(speed**2, 0.01)
+    low_depth, low = _layer(z, speed, difference, EXCESS_K)
+    shear_depth, sheared = _layer(z, speed, richardson, CRITICAL_RICHARDSON)
+
+    # Strongest wind in the lowest JET_TOP_M, and the most stable air below it.
+    near = np.where(np.isfinite(z) & (z <= JET_TOP_M), speed, -np.inf)
+    level = near.argmax(axis=0)[None]
+    warmest = np.fmax.accumulate(theta - theta[0], axis=0)
+    needed = np.maximum(np.take_along_axis(warmest, level, 0)[0] - EXCESS_K, 0)
+    return Mixed(low_depth, low, np.maximum(low_depth, shear_depth), np.maximum(low, sheared),
+                 np.take_along_axis(speed, level, 0)[0], np.take_along_axis(z, level, 0)[0], needed)
+
+
+def pack_columns(columns: Columns, region: dict, coarse_levels: bool, most: int = 6000) -> dict:
+    """Encode the profiles inside a region for the page."""
+    west, east, south, north = region["extent"]
+    rows = np.flatnonzero((columns.lat >= south - 0.5) & (columns.lat <= north + 0.5))
+    cols = np.flatnonzero((columns.lon >= west - 0.5) & (columns.lon <= east + 0.5))
+    stride = int(np.ceil(np.sqrt(rows.size * cols.size / most)))
+    rows, cols = rows[::stride], cols[::stride]
+    index = np.ix_(rows, cols)
+
+    def encode(values, scale, offset=0.0):
+        scaled = np.rint((np.asarray(values, dtype=float) - offset) * scale)
+        whole = np.where(np.isfinite(scaled), np.clip(scaled, -32000, 32000), -32768).astype("<i2")
+        return base64.b64encode(np.ascontiguousarray(whole).tobytes()).decode()
+
+    def cut(field):
+        return np.stack([level[index] for level in field])
+
+    packed = {
+        "lat": [round(float(x), 3) for x in columns.lat[rows]],
+        "lon": [round(float(x), 3) for x in columns.lon[cols]],
+        "levels": int(columns.height.shape[0]), "coarse": coarse_levels,
+        "z": encode(cut(columns.height), 1), "theta": encode(cut(columns.theta_v), 100, 300),
+        "u": encode(cut(columns.u), 100), "v": encode(cut(columns.v), 100), "rh": encode(cut(columns.humidity), 10),
+    }
+    for name in ("gust", "cape"):
+        field = getattr(columns, name)
+        packed[name] = None if field is None else encode(field[index], 100 if name == "gust" else 1)
+    return packed

@@ -49,11 +49,14 @@ chart is strong enough, it says so.
    variable, place and time; the page finds the earlier features that go with the
    ensemble spread, outlines them, and says how much they explain when tested on
    members left out. The box only reads the question. Every statement about the
-   weather is computed. Later: the European ensemble, and local drivers such as how
-   far a low-level jet mixes down.
-5. **Forecast discussion reader.** Splits a National Weather Service discussion
+   weather is computed. Later: the European ensemble.
+5. **Wind mixing.** How much of a low-level jet could reach the surface, as a range:
+   buoyancy alone, and with shear. Tap a place for its profile and see how a warmer
+   or cooler surface changes the answer. Later: the same across ensemble members,
+   checked against observed gusts.
+6. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
-6. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
+7. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
    maps, marked examples, reminders and questions. To come: the discussion reader and
    feature tracks inside it.
 

@@ -177,3 +177,34 @@ def test_app_from_the_command_line(tmp_path):
     finally:
         process.terminate()
         process.wait(20)
+
+
+@pytest.mark.parametrize("model", ["GFS", "ECMWF"])
+def test_mixing_on_real_profiles(config, model, monkeypatch):
+    from synoptic_charts import viewer
+    from synoptic_charts.mixing import KNOTS, mix
+
+    seen = {}
+    write = viewer.write_page
+    monkeypatch.setattr(viewer, "write_page", lambda e, path: (seen.update(e=e), write(e, path)))
+    out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"{model}_mixing.html")
+    create_explanation(model, CYCLE, 60, out, region="NORTHEAST", config=config)
+    e = seen["e"]
+    c, now = e.columns, e.mixed
+    # Heights from the hypsometric equation must be physical and increase upward.
+    assert np.nanmin(np.diff(c.height, axis=0)) > 0
+    assert (now.low <= now.high + 1e-6).all()
+    print("MIX", model, "page MB", round(os.path.getsize(out) / 1e6, 1), "CAPE", c.cape is not None, "gust", c.gust is not None)
+    for name, lat, lon in (("Montauk", 41.0, -72.0), ("Islip", 40.75, -73.0), ("Boston", 42.25, -71.0), ("offshore", 39.5, -71.0)):
+        i, j = np.argmin(abs(c.lat - lat)), np.argmin(abs(c.lon - lon))
+        gust = c.gust[i, j] * KNOTS if c.gust is not None else np.nan
+        print("MIX", model, name, *(f"{n} {getattr(now, n)[i, j] * f:.0f}" for n, f in (
+            ("low", KNOTS), ("low_depth", 1), ("high", KNOTS), ("high_depth", 1), ("jet", KNOTS), ("jet_height", 1))),
+            f"needs {now.warming[i, j]:.1f} K, gust {gust:.0f}",
+            "low if warmer by 1/2/3:", *(f"{mix(c, w).low[i, j] * KNOTS:.0f}" for w in (1, 2, 3)))
+        print("MIX", model, name, "z", np.round(c.height[:7, i, j]), "theta_v-T0", np.round(c.theta_v[:7, i, j] - c.theta_v[0, i, j], 1),
+              "kt", np.round(np.hypot(c.u, c.v)[:7, i, j] * KNOTS), "rh", np.round(c.humidity[:7, i, j]))
+    if c.gust is not None:
+        between = (c.gust >= now.low - 1) & (c.gust <= now.high + 1)
+        windy = now.jet * KNOTS > 40
+        print("MIX", model, "model gust inside the range where the jet tops 40 kt:", round(float(between[windy].mean()), 2), int(windy.sum()))

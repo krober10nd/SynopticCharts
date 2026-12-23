@@ -17,7 +17,8 @@ from matplotlib.figure import Figure
 from scipy.interpolate import RegularGridInterpolator
 from scipy.ndimage import binary_dilation
 
-from .explain import Example, Explanation, Panel, format_place
+from .explain import MIXING_FRACTION, Example, Explanation, Panel, format_place
+from .mixing import KNOTS, pack_columns
 from .reminders import REMINDERS
 
 logger = logging.getLogger("synoptic_charts.viewer")
@@ -162,15 +163,15 @@ def _render(grid, view: LambertMap, values, levels, colors, extend, contours: Li
     return base64.b64encode(buffer.getvalue()).decode()
 
 
-def _outline(explanation: Explanation, panel: Panel, example: Example, view: LambertMap) -> str:
+def _outline(explanation: Explanation, field, example: Example, fraction: float, view: LambertMap) -> str:
     """SVG path around an example, in a 1000-wide picture."""
     import contourpy
 
     grid = explanation.grid
     # Keep one cell beyond the area so its edge is interpolated, not stepped.
     nearby = binary_dilation(example.mask, structure=np.ones((3, 3)))
-    values = np.where(nearby, np.nan_to_num(panel.result.total * panel.spec.scale), 0.0)
-    lines = contourpy.contour_generator(grid.lon, grid.lat, values).lines(example.value / 2)
+    values = np.where(nearby, np.nan_to_num(field), 0.0)
+    lines = contourpy.contour_generator(grid.lon, grid.lat, values).lines(example.value * fraction)
     path = []
     for line in lines:
         x, y = view.forward(line[:, 1], line[:, 0])
@@ -232,6 +233,34 @@ def _surface_panel(explanation: Explanation, view: LambertMap, coast) -> dict:
     }
 
 
+def _mixing_panel(explanation: Explanation, view: LambertMap, coast) -> dict:
+    grid, mixed, columns = explanation.grid, explanation.mixed, explanation.columns
+    contours = [Lines(explanation.surface.mslp, 4, "#0b0b0b", 1.0)] if explanation.surface else []
+    fields = {"Low estimate": mixed.low, "High estimate": mixed.high, "Strongest aloft": mixed.jet}
+    if columns.gust is not None:
+        fields["Model gust"] = columns.gust
+    examples = []
+    for number, e in enumerate(explanation.mixing_examples, 1):
+        x, y = view.forward(e.lat, e.lon)
+        examples.append({"x": float(x) * 100, "y": (1 - float(y)) * 100, "label": str(number),
+                         "place": format_place(e.lat, e.lon), "name": f"Near {format_place(e.lat, e.lon)}",
+                         "sentence": e.sentence, "elsewhere": "", "lat": e.lat, "lon": e.lon,
+                         "outline": _outline(explanation, mixed.high * KNOTS, e, MIXING_FRACTION, view)})
+    views = []
+    for name, values in fields.items():
+        knots = np.asarray(values) * KNOTS
+        views.append({"name": name, "readout": _readout(explanation, knots, view),
+                      "image": _render(grid, view, np.where(knots < 20, np.nan, knots), np.arange(20, 81, 5),
+                                       PRECIPITATION, "max", contours, coast, background="#f5f4f0")})
+    return {
+        "title": "Wind mixing", "units": "kt", "low": "20", "high": "80", "gradient": _gradient(PRECIPITATION),
+        "caption": "Color: wind that could mix down (low and high estimates), the strongest wind in the lowest 1500 m, "
+                   "or the model’s own gust. Lines: sea-level pressure (hPa). Outlines: strongest high estimates.",
+        "empty": "No high estimate above 35 kt on this chart",
+        "views": views, "examples": examples, "reminder": _card("mixing"),
+    }
+
+
 def _diagnostic_panel(explanation: Explanation, panel: Panel, view: LambertMap, coast) -> dict:
     spec, grid = panel.spec, explanation.grid
     contours = [Lines(panel.height / 10, 6 if spec.level == 500 else 3, "#0b0b0b", 1.1)]
@@ -244,7 +273,7 @@ def _diagnostic_panel(explanation: Explanation, panel: Panel, view: LambertMap, 
             "x": float(x) * 100, "y": (1 - float(y)) * 100, "label": str(number),
             "place": format_place(e.lat, e.lon), "name": f"Near {format_place(e.lat, e.lon)}",
             "sentence": e.sentence, "elsewhere": e.elsewhere,
-            "outline": _outline(explanation, panel, e, view),
+            "outline": _outline(explanation, panel.result.total * spec.scale, e, 0.5, view),
             "ask": f"What drives the uncertainty in {spec.ask} at {abs(e.lat):.1f}N {abs(e.lon):.1f}W "
                    f"at {explanation.lead_time} hours?" if e.lat > 0 > e.lon and explanation.lead_time else "",
         })
@@ -273,12 +302,21 @@ def write_page(explanation: Explanation, path: Path, lines: Iterable = None) -> 
     view = LambertMap(explanation.region)
     coast = natural_earth_lines(explanation.region) if lines is None else list(lines)
     panels = [_surface_panel(explanation, view, coast)] if explanation.surface else []
+    if explanation.columns is not None:
+        panels.append(_mixing_panel(explanation, view, coast))
     panels += [_diagnostic_panel(explanation, panel, view, coast) for panel in explanation.panels]
-    page = Template((Path(__file__).parent / "viewer.html").read_text(encoding="utf-8")).substitute(
+    profiles = None
+    if explanation.columns is not None:
+        profiles = pack_columns(explanation.columns, explanation.region, explanation.coarse_levels)
+    here = Path(__file__).parent
+    page = Template((here / "viewer.html").read_text(encoding="utf-8")).substitute(
         title=html.escape(f"{explanation.model} {explanation.lead_time}-hour forecast"),
         times=html.escape(f"Valid {explanation.valid_time:%a %d %b %Y %H} UTC, from the "
                           f"{explanation.cycle:%d %b %H} UTC run"),
         height=f"{1000 / view.aspect:.0f}",
+        profilejs=(here / "profile.js").read_text(encoding="utf-8"),
+        profiles=json.dumps(profiles),
+        projection=json.dumps({k: float(getattr(view, k)) for k in ("n", "f", "lon0", "x0", "y0", "width", "height")}),
         # "</" would end the script element early.
         data=json.dumps(panels, ensure_ascii=False).replace("</", "<\\/"),
     )

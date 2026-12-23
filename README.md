@@ -62,6 +62,9 @@ with Control-C.
 - **Maps:** surface analysis, vorticity advection, temperature advection, Q-vector
   forcing and frontogenesis. Choose a model, run, region and time. Pressure centers
   and the clearest example of each concept are marked, with a short reminder.
+- **Wind mixing:** how much of the wind aloft could reach the surface, as a low and a
+  high estimate. Tap any place for its profile, and move the slider to see what a
+  warmer or cooler surface would do.
 - **Ask:** type a question such as "What's driving the uncertainty in 925 mb wind
   near Montauk at 48 hours?" and the map highlights the features responsible.
   "Ask what drives this" on a marked example takes you there directly.
