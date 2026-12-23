@@ -122,6 +122,30 @@ synoptic-charts video frames/frame_%03d.png --output forecast.mp4 --fps 10
 synoptic-charts animate GFS 2024011500 --start 0 --end 48 --interval 3 --output animation.mp4
 ```
 
+### Explained charts
+
+`explain` writes one web page that marks the clearest examples of vorticity
+advection, temperature advection, Q-vector forcing and frontogenesis on a
+forecast. Each has a short reminder of the basics that you can open.
+
+```bash
+synoptic-charts explain --model GFS --cycle 2026122200 --lead-time 48 --region NORTHEAST --output explained.html
+```
+
+### Ask what drives the uncertainty
+
+`ask` downloads the Global Ensemble Forecast System and writes one page with a
+question box. Ask, for example, "What's driving the uncertainty in 925 mb wind
+near Montauk at 48 hours?" and the map outlines the earlier features that the
+spread goes with. Follow up with "what about rain?" or tap another place.
+
+```bash
+synoptic-charts ask --cycle 2026122200 --max-lead 48 --output ask.html
+```
+
+The page works offline and uses no language model: it reads the question for a
+variable, place and time, then computes the answer from the members.
+
 See the [examples directory](examples/) for more detailed usage examples.
 
 ## Configuration

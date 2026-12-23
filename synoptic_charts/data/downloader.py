@@ -345,6 +345,45 @@ class ModelDownloader:
         logger.info("Successfully fetched precipitation rate data")
         return dataset
 
+    def fetch_field(
+        self, name: str, level: Optional[int] = None, use_cache: bool = True
+    ) -> Optional[xr.DataArray]:
+        """Fetch one field on a pressure level (hPa), or at the surface.
+
+        Args:
+            name: "height" (m), "temperature" (K), "u" or "v" (m/s), or
+                "pressure" (Pa, surface only).
+            level: Pressure level in hPa; None for the surface.
+
+        Returns:
+            Field shaped (lat, lon), or None if unavailable.
+        """
+        codes = {
+            "height": ("HGT", "gh"),
+            "temperature": ("TMP", "t"),
+            "u": ("UGRD", "u"),
+            "v": ("VGRD", "v"),
+            "pressure": ("PRES", "sp"),
+        }
+        if name not in codes:
+            raise ValueError(f"Unknown field '{name}'. Available: {', '.join(codes)}")
+        if (level is None) != (name == "pressure"):
+            raise ValueError("'pressure' is a surface field; the others need a level")
+        gfs, ecmwf = codes[name]
+        if self._is_ecmwf():
+            search = f":{ecmwf}:sfc:" if level is None else f":{ecmwf}:{level}:pl:"
+        else:
+            instant = r"(?:anl|\d+ (?:hour|day) fcst)"
+            place = "surface" if level is None else f"{level} mb"
+            search = f":{gfs}:{place}:{instant}"
+        dataset = self._fetch_with_retry(search, use_cache)
+        if dataset is None or not self._validate_dataset(dataset):
+            return None
+        dataset = self._standardize_coordinates(dataset)
+        field = dataset[list(dataset.data_vars)[0]].reset_coords(drop=True)
+        self._download_stats["variables_fetched"].append(f"{name}_{level or 'surface'}")
+        return field.transpose("lat", "lon")
+
     def _is_ecmwf(self) -> bool:
         return self.model_name == "ECMWF"
 

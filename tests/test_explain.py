@@ -1,0 +1,111 @@
+"""Examples must be where the concept really is, on a storm we built."""
+
+import json
+import re
+from datetime import datetime
+
+import numpy as np
+import pytest
+
+from synoptic_charts.dynamics import SphereGrid
+from synoptic_charts.explain import FIELDS, SPECS, explain_fields, find_examples
+from synoptic_charts.reminders import REMINDERS
+from synoptic_charts.viewer import LambertMap, write_page
+
+REGION = {
+    "extent": [-90.0, -60.0, 32.0, 50.0],
+    "projection_params": {"central_longitude": -75.0, "standard_parallels": (36.0, 46.0)},
+}
+
+
+def storm(mountain=False):
+    """Baroclinic wave tilting west with height; upper trough at 80W."""
+    lat, lon = np.arange(20, 62.1, 0.5), np.arange(-105, -44.9, 0.5)
+    LAT, LON = np.meshgrid(lat, lon, indexing="ij")
+    grid = SphereGrid(lat, lon)
+    y = (LAT - 41) / 9
+
+    def wave(trough, amplitude):
+        return -amplitude * np.exp(-(y**2)) * np.cos(np.radians(LON - trough) * 9)
+
+    fields = {}
+    for level, base, slope, amplitude, trough in ((500, 5580, 260, 110, -80), (700, 3010, 150, 70, -77),
+                                                  (850, 1460, 80, 50, -74)):
+        z = base - slope * np.tanh(y) + wave(trough, amplitude)
+        fields[("height", level)] = z
+        u, v = grid.geostrophic_wind(z)
+        fields[("u", level)], fields[("v", level)] = u, v
+        fields[("temperature", level)] = (
+            {500: 255, 700: 270, 850: 280}[level] - 11 * np.tanh(y) + wave(trough - 10, 4)
+        )
+    pressure = np.full(LAT.shape, 101000.0)
+    if mountain:
+        pressure[(np.abs(LON + 70) < 2)] = 80000.0
+    fields[("pressure", None)] = pressure
+    return {key: fields[key] for key in FIELDS}, lat, lon
+
+
+def explanation(**kwargs):
+    fields, lat, lon = storm(**kwargs)
+    return explain_fields(fields, lat, lon, REGION, "TEST", datetime(2026, 12, 22), 48)
+
+
+def panel(result, key):
+    return next(p for p in result.panels if p.spec.key == key)
+
+
+def test_every_diagnostic_has_a_reminder():
+    assert {s.key for s in SPECS} == set(REMINDERS)
+
+
+@pytest.mark.parametrize("key, trough", [("vorticity_advection", -80), ("q_vector", -77),
+                                         ("temperature_advection", -74)])
+def test_examples_lie_ahead_of_the_trough(key, trough):
+    examples = panel(explanation(), key).examples
+    assert examples
+    # The wavelength is 40 degrees, so "ahead" is the next 20.
+    assert 0 < examples[0].lon - trough < 20
+
+
+def test_examples_are_inside_the_region_and_positive():
+    for p in explanation().panels:
+        for e in p.examples:
+            assert -90 < e.lon < -60 and 32 < e.lat < 50
+            assert e.value >= p.spec.floor
+            assert np.nanmin(p.result.total[e.mask]) > 0
+            assert e.sentence
+
+
+def test_nothing_is_marked_below_ground():
+    result = explanation(mountain=True)
+    column = np.argmin(np.abs(result.grid.lon + 70))
+    low = panel(result, "temperature_advection")
+    assert np.isnan(low.result.total[:, column]).all()
+    assert not any(e.mask[:, column].any() for e in low.examples)
+    assert np.isfinite(panel(result, "vorticity_advection").result.total[:, column]).all()
+
+
+def test_quiet_chart_has_no_example():
+    lat, lon = np.arange(30, 50, 0.5), np.arange(-90, -60, 0.5)
+    grid = SphereGrid(lat, lon)
+    assert find_examples(grid, np.full((40, 60), 0.1), np.ones((40, 60), bool), floor=1.0) == []
+
+
+def test_projection_round_trip():
+    view = LambertMap(REGION)
+    lat, lon = np.meshgrid(np.linspace(32, 50, 7), np.linspace(-90, -60, 7))
+    x, y = view.forward(lat, lon)
+    assert min(x.min(), y.min()) > -1e-4 and max(x.max(), y.max()) < 1 + 1e-4
+    back = view.inverse(x, y)
+    np.testing.assert_allclose(back[0], lat)
+    np.testing.assert_allclose(back[1], lon)
+
+
+def test_page_is_complete(tmp_path):
+    path = tmp_path / "page.html"
+    write_page(explanation(), path, lines=[])
+    text = path.read_text(encoding="utf-8")
+    data = json.loads(re.search(r"const panels = (.*);\n", text).group(1))
+    assert [p["title"] for p in data] == [s.title for s in SPECS]
+    assert all(p["views"][0]["image"] and p["reminder"]["Careful"] for p in data)
+    assert "http://" not in text.replace("http://www.w3.org/2000/svg", "") and "https://" not in text

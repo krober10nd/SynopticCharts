@@ -32,6 +32,10 @@ course. It fits on one small card:
 - **Look for:** the pattern that matters on this map.
 - **Careful:** when the assumptions fail.
 
+Next to the card, the viewer marks the clearest example of the concept on the
+chart being read, with an outline and its measured values. If nothing on the
+chart is strong enough, it says so.
+
 ## Pull requests
 
 1. **Foundation.** Packaging, pressure centers, accumulated precipitation,
@@ -41,10 +45,12 @@ course. It fits on one small card:
    reminder card.
 3. **Features.** Jets, troughs, fronts and moisture plumes, with outlines,
    strength and tracks.
-4. **Uncertainty drivers.** Ensemble spread and sensitivity to a physical target
-   the user picks. Includes significance testing, and flags cases where a linear
-   estimate is unsafe. Local drivers, such as how far a low-level jet mixes down,
-   are assessed separately from upstream ones.
+4. **Ask what drives the uncertainty.** A question box on the map. Name a
+   variable, place and time; the page finds the earlier features that go with the
+   ensemble spread, outlines them, and says how much they explain when tested on
+   members left out. The box only reads the question. Every statement about the
+   weather is computed. Later: the European ensemble, and local drivers such as how
+   far a low-level jet mixes down.
 5. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
 6. **Briefing page.** The interactive page that joins all of this.

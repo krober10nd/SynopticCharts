@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import numpy as np
 import pytest
 
+from synoptic_charts.explain import create_explanation
 from synoptic_charts import Config, ModelDownloader, create_chart
 from synoptic_charts.data.accumulation import window_search_string
 
@@ -76,3 +77,63 @@ def test_models_broadly_agree(config):
         means.append(float(band.mean()))
     print("mean 24 h precipitation, mm:", means)
     assert 0.6 < means[0] / means[1] < 1.6
+
+
+@pytest.mark.parametrize("model", ["GFS", "ECMWF"])
+def test_explain_page(config, model, monkeypatch):
+    from synoptic_charts import viewer
+
+    seen = {}
+    write = viewer.write_page
+    monkeypatch.setattr(viewer, "write_page", lambda e, path: (seen.update(e=e), write(e, path)))
+    out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"{model}_explained.html")
+    create_explanation(model, CYCLE, 48, out, region="NORTHEAST", config=config)
+    for panel in seen["e"].panels:
+        values = np.abs(panel.result.total * panel.spec.scale)
+        print("SCALE", model, panel.spec.key, "50/95/99/99.9%:",
+              np.nanpercentile(values, [50, 95, 99, 99.9]).round(1), "limit", panel.spec.limit)
+        for e in panel.examples:
+            print("EXAMPLE", model, panel.spec.key, round(e.lat, 1), round(e.lon, 1), e.sentence, "|", e.elsewhere)
+    assert sum(bool(p.examples) for p in seen["e"].panels) >= 2
+    assert os.path.getsize(out) > 100_000
+
+
+def test_ask_page(config):
+    """Real members, a real question, answered by the engine in the page."""
+    import json
+    import subprocess
+    from pathlib import Path
+
+    import synoptic_charts
+    from synoptic_charts.uncertainty import fetch_ensemble, pack, write_ask_page
+
+    fields, lat, lon = fetch_ensemble(CYCLE, range(0, 49, 12), config.cache_dir)
+    for (name, lead), values in sorted(fields.items()):
+        print("ENSEMBLE", name, lead, values.shape, round(float(values.min()), 1), round(float(values.mean()), 1),
+              round(float(values.max()), 1), "spread", round(float(values.std(axis=0).mean()), 2))
+    data = pack(fields, lat, lon, CYCLE)
+    print("FEATURES", data["features"]["24"])
+    out = Path(os.environ.get("CHART_DIR", str(config.output_dir))) / "ask.html"
+    write_ask_page(data, out)
+    print("PAGE MB", out.stat().st_size / 1e6)
+    packed = config.output_dir / "ensemble.json"
+    packed.write_text(json.dumps(data))
+    here = Path(synoptic_charts.__path__[0])
+    script = f"""
+    const S = require('{here}/sensitivity.js'), Q = require('{here}/questions.js');
+    const E = S.load(JSON.parse(require('fs').readFileSync('{packed}')));
+    for (const t of ['925 wind near Montauk at 48 hours', 'rain near Boston at 48 hours', 'pressure near Buffalo at 48 hours']) {{
+      const q = Q.read(t, null, E.leads, E.cycle), from = [0, 12, 24, 36];
+      const start = Date.now();
+      const v = S.target(E, q.field, q.lead, q.lat, q.lon), s = from.map(h => S.skill(E, h, v, 2).toFixed(2));
+      console.log('ASK', t, '| explained at 0/12/24/36 h', s.join(' '), '|', Date.now() - start, 'ms');
+      for (const h of from) {{
+        const a = S.analyze(E, q.field, q.lead, q.lat, q.lon, h);
+        console.log('  ASK from', h, 'mean', a.average.toFixed(1), 'range', a.low.toFixed(1), a.high.toFixed(1),
+          a.drivers.map(d => [d.field, d.lat, d.lon, 'r', d.total.toFixed(2), d.change || '', d.feature ? d.feature.kind + ' ' + d.feature.lat + ' ' + d.feature.lon : '', 'typical', d.typical.toFixed(1), 'effect', d.effect.toFixed(1)].join(' ')).join(' || '));
+      }}
+    }}"""
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    print(done.stdout, done.stderr)
+    assert done.returncode == 0
+    assert data["members"] >= 25
