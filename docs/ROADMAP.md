@@ -1,8 +1,4 @@
-> # ⚠️ DRAFT ⚠️
-
 # SynopticCharts roadmap
-
-**Keith Roberts, K Coastal LLC. Created December 22, 2026.**
 
 ## Purpose
 
@@ -59,7 +55,3 @@ chart is strong enough, it says so.
 7. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
    maps, marked examples, reminders and questions. To come: the discussion reader and
    feature tracks inside it.
-
----
-
-*DRAFT. Keith Roberts, K Coastal LLC. Created December 22, 2026.*

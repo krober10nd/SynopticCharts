@@ -1,7 +1,5 @@
 <img src="docs/images/logo.svg" alt="SynopticCharts" width="420" />
 
-**DRAFT. Keith Roberts, K Coastal LLC. December 23, 2026.**
-
 SynopticCharts explains a forecast instead of only plotting it. It marks the features
 that matter on each map, shows what drives the uncertainty, and reminds you of the
 dynamics when you ask. It is written for experienced meteorologists.
@@ -118,7 +116,3 @@ pytest -m network   # also downloads real forecasts
 Plans are in the [roadmap](docs/ROADMAP.md). Data access is by
 [Herbie](https://github.com/blaylockbk/Herbie), and airport reports come from the
 [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/). MIT License.
-
----
-
-*DRAFT. Keith Roberts, K Coastal LLC. December 23, 2026.*
