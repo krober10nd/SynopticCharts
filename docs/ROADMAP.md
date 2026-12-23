@@ -6,8 +6,8 @@
 
 ## Purpose
 
-Explain a forecast, show what drives its uncertainty, and teach the dynamics
-behind both. Viewing charts is the means, not the product.
+Explain a forecast and show what drives its uncertainty, for experienced
+meteorologists. Viewing charts is the means, not the product.
 
 ## Principles
 
@@ -21,31 +21,24 @@ behind both. Viewing charts is the means, not the product.
 4. **Every statement is traceable.** Text links to the field, level, time and place
    that support it. "Not testable with this data" is a valid answer.
 
-## Teaching
+## Reminders
 
-The same page serves three depths. The expert view stays uncluttered.
+Each diagnostic carries a short reminder of the basics, closed by default and
+opened from the map. It is a memory aid for people who know the subject, not a
+course. It fits on one small card:
 
-| Depth | What the reader sees |
-| --- | --- |
-| Read | The annotated map and a one-line reason for each feature |
-| Why | The equation, a map of each term, the assumptions, and when they fail |
-| Try | An idealized case with controls, such as the tilt between a surface low and its upper trough, using the same code as the real map |
-
-Two practice modes use real cases:
-
-- **Predict, then reveal.** Mark where you expect ascent or deepening before the
-  diagnostic is shown.
-- **Look back.** Compare what the ensemble said would matter with what happened.
-
-A diagnostic is not finished until it has its lesson: equation, terms, how to read
-it, common misreadings, and an idealized case.
+- **Shows:** what the field means, in a sentence.
+- **Equation:** the form used here, with sign convention and units.
+- **Look for:** the pattern that matters on this map.
+- **Careful:** when the assumptions fail.
 
 ## Pull requests
 
 1. **Foundation.** Packaging, pressure centers, accumulated precipitation,
    removal of MetPy, tests.
-2. **Dynamics core and first lessons.** Spherical derivatives, vorticity and its
-   advection, Q-vectors, frontogenesis. Lessons ship with them.
+2. **Dynamics core.** Spherical derivatives, vorticity and its
+   advection, Q-vectors, frontogenesis, each with its
+   reminder card.
 3. **Features.** Jets, troughs, fronts and moisture plumes, with outlines,
    strength and tracks.
 4. **Uncertainty drivers.** Ensemble spread and sensitivity to a physical target
