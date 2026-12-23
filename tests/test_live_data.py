@@ -137,3 +137,43 @@ def test_ask_page(config):
     print(done.stdout, done.stderr)
     assert done.returncode == 0
     assert data["members"] >= 25
+
+
+def test_app_from_the_command_line(tmp_path):
+    """Start the installed command, request real maps, and read the finished page."""
+    import json
+    import re
+    import subprocess
+    import time
+    from urllib.request import Request, urlopen
+
+    settings = tmp_path / "config.json"
+    settings.write_text(json.dumps({"cache_dir": str(tmp_path / "cache"), "output_dir": str(tmp_path)}))
+    process = subprocess.Popen(
+        ["synoptic-charts", "app", "--no-browser", "--port", "8799", "--config", str(settings), "--quiet"]
+    )
+    try:
+        base = "http://127.0.0.1:8799"
+        for _ in range(60):
+            try:
+                urlopen(base + "/", timeout=2)
+                break
+            except OSError:
+                time.sleep(1)
+        for model in ("GFS", "ECMWF"):
+            body = {"kind": "maps", "model": model, "cycle": f"{CYCLE:%Y%m%d%H}", "lead": 48, "region": "NORTHEAST"}
+            begun = time.time()
+            reply = json.load(urlopen(Request(base + "/api/build", json.dumps(body).encode(), {"Content-Type": "application/json"})))
+            key = reply["key"]
+            while reply["state"] in ("waiting", "working") and time.time() - begun < 240:
+                time.sleep(1)
+                reply = json.load(urlopen(f"{base}/api/status?key={key}"))
+            print("APP", model, reply, round(time.time() - begun), "s")
+            assert reply["state"] == "ready", reply
+            page = urlopen(base + reply["url"]).read().decode()
+            assert '"title": "Surface"' in page
+            for low in re.findall(r'"name": "((?:Low|High), [^"]*)"', page):
+                print("APP", model, low)
+    finally:
+        process.terminate()
+        process.wait(20)

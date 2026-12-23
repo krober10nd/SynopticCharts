@@ -50,6 +50,25 @@ pip install "git+https://github.com/krober10nd/SynopticCharts.git#egg=synoptic-c
 - Python 3.10 or higher
 - All dependencies are automatically installed via pip
 
+## The app
+
+```bash
+synoptic-charts
+```
+
+This opens SynopticCharts in your browser. It runs on your own computer; stop it
+with Control-C.
+
+- **Maps:** surface analysis, vorticity advection, temperature advection, Q-vector
+  forcing and frontogenesis. Choose a model, run, region and time. Pressure centers
+  and the clearest example of each concept are marked, with a short reminder.
+- **Ask:** type a question such as "What's driving the uncertainty in 925 mb wind
+  near Montauk at 48 hours?" and the map highlights the features responsible.
+  "Ask what drives this" on a marked example takes you there directly.
+
+The first look at a time downloads data. After that it opens from the cache.
+Everything below is optional: scripts, single charts and videos.
+
 ## Quick Start
 
 ### Single Chart Generation

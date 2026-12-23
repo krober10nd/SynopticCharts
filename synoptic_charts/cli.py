@@ -213,6 +213,15 @@ def cmd_chart(args: argparse.Namespace) -> int:
         return 1
 
 
+def cmd_app(args: argparse.Namespace) -> int:
+    """Handle 'app' subcommand, and running with no subcommand."""
+    from .app import DEFAULT_PORT, run
+
+    run(getattr(args, "port", DEFAULT_PORT), not getattr(args, "no_browser", False),
+        load_config(getattr(args, "config", None)))
+    return 0
+
+
 def cmd_explain(args: argparse.Namespace) -> int:
     """Handle 'explain' subcommand."""
     try:
@@ -725,6 +734,19 @@ def main() -> int:
     # Subcommands
     subparsers = parser.add_subparsers(dest="command", help="Available commands")
     
+    # ========================================================================
+    # app subcommand
+    # ========================================================================
+    parser_app = subparsers.add_parser(
+        "app",
+        help="Open the app in your browser (also what running with no command does)"
+    )
+    _add_common_globalish_args(parser_app)
+    parser_app.add_argument("--port", type=int, default=8765, help="Port on this computer (default: 8765)")
+    parser_app.add_argument("--no-browser", action="store_true", help="Do not open a browser window")
+    parser_app.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
+    parser_app.set_defaults(func=cmd_app)
+
     # ========================================================================
     # chart subcommand
     # ========================================================================
@@ -1321,10 +1343,9 @@ def main() -> int:
     # Parse arguments
     args = parser.parse_args()
     
-    # Check if subcommand was provided
+    # With no subcommand, open the app.
     if not hasattr(args, 'func'):
-        parser.print_help()
-        return 1
+        args.func = cmd_app
     
     # Setup logging
     setup_logging_from_args(args)

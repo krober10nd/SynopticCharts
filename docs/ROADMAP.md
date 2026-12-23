@@ -53,7 +53,9 @@ chart is strong enough, it says so.
    far a low-level jet mixes down.
 5. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
-6. **Briefing page.** The interactive page that joins all of this.
+6. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
+   maps, marked examples, reminders and questions. To come: the discussion reader and
+   feature tracks inside it.
 
 ---
 

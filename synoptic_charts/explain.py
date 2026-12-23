@@ -9,6 +9,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Tuple
 import numpy as np
 from scipy.ndimage import label, minimum_filter
 
+from .calculations.features import find_closed_minima
 from .dynamics import (
     Diagnostic,
     SphereGrid,
@@ -28,6 +29,8 @@ FIELDS = [
     ("height", 850), ("temperature", 850), ("u", 850), ("v", 850),
     ("pressure", None),
 ]
+# Added when available, for the surface map: hPa, m and mm.
+SURFACE_FIELDS = [("mslp", None), ("height", 1000), ("precipitation", None)]
 
 
 @dataclass(frozen=True)
@@ -45,21 +48,22 @@ class Spec:
     positive: str
     negative: str
     peak: str
+    ask: str  # the ensemble variable closest to this diagnostic
     compute: Callable[..., Diagnostic]
 
 
 SPECS = [
     Spec("vorticity_advection", "Vorticity advection", 500, 100, "× 10⁻⁹ s⁻²", 1e9, 10, 1.5,
-         "cyclonic", "anticyclonic", "cyclonic advection",
+         "cyclonic", "anticyclonic", "cyclonic advection", "500 mb height",
          lambda g, f: vorticity_advection(g, f["u"], f["v"])),
     Spec("temperature_advection", "Temperature advection", 850, 75, "K per 6 h", 21600, 12, 2,
-         "warming", "cooling", "warm advection",
+         "warming", "cooling", "warm advection", "850 mb temperature",
          lambda g, f: temperature_advection(g, f["u"], f["v"], f["temperature"])),
     Spec("q_vector", "Q-vector forcing", 700, 150, "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 1e18, 25, 4,
-         "ascent", "descent", "forcing for ascent",
+         "ascent", "descent", "forcing for ascent", "sea-level pressure",
          lambda g, f: q_vector_forcing(g, f["height"], f["temperature"], 700)),
     Spec("frontogenesis", "Frontogenesis", 850, 50, "K per 100 km per 3 h", 1.08e9, 3, 1,
-         "tightening", "weakening", "frontogenesis",
+         "tightening", "weakening", "frontogenesis", "850 mb temperature",
          lambda g, f: frontogenesis(g, f["u"], f["v"], f["temperature"], 850)),
 ]
 
@@ -87,6 +91,17 @@ class Panel:
 
 
 @dataclass
+class Surface:
+    """Surface map: pressure, thickness and recent precipitation."""
+
+    mslp: np.ndarray  # hPa
+    thickness: np.ndarray  # dam
+    precipitation: Optional[np.ndarray]  # mm
+    hours: int  # length of the precipitation period
+    centers: List[Tuple[str, float, float, float]]  # "H" or "L", lat, lon, hPa
+
+
+@dataclass
 class Explanation:
     model: str
     cycle: datetime
@@ -94,6 +109,7 @@ class Explanation:
     region: dict
     grid: SphereGrid
     panels: List[Panel]
+    surface: Optional[Surface] = None
 
     @property
     def valid_time(self) -> datetime:
@@ -196,11 +212,13 @@ def explain_fields(
     model: str,
     cycle: datetime,
     lead_time: int,
+    precipitation_hours: int = 0,
 ) -> Explanation:
     """Compute all diagnostics and find their clearest examples.
 
     Args:
-        fields: Arrays keyed as in ``FIELDS``, in m, m/s, K and Pa.
+        fields: Arrays keyed as in ``FIELDS``, in m, m/s, K and Pa. The keys in
+            ``SURFACE_FIELDS`` add the surface map.
         lat, lon: Uniform 1-D axes in degrees.
         region: Entry from ``REGIONS``.
     """
@@ -232,7 +250,25 @@ def explain_fields(
     for panel in panels:
         for example in panel.examples:
             _describe(example, panel, panels, weights)
-    return Explanation(model, cycle, lead_time, region, grid, panels)
+    surface = _surface(grid, fields, inside, precipitation_hours) if ("mslp", None) in fields else None
+    return Explanation(model, cycle, lead_time, region, grid, panels, surface)
+
+
+def _surface(grid: SphereGrid, fields, inside: np.ndarray, hours: int) -> Surface:
+    mslp = grid.smooth(fields[("mslp", None)], 50)
+    centers = []
+    for letter, sign in (("L", 1), ("H", -1)):
+        found = [(float(mslp[i, j]), i, j)
+                 for i, j in find_closed_minima(sign * mslp, grid.lat, grid.lon, 2.0) if inside[i, j]]
+        # Strongest first; weaker centers within 400 km belong to the same system.
+        kept: List[Tuple[str, float, float, float]] = []
+        for value, i, j in sorted(found, key=lambda c: sign * c[0]):
+            lat, lon = float(grid.lat[i]), float(grid.lon[j])
+            if all(_distance_km(lat, lon, k[1], k[2]) > 400 for k in kept):
+                kept.append((letter, lat, lon, value))
+        centers += kept[:3]
+    thickness = grid.smooth(fields[("height", 500)] - fields[("height", 1000)], 50) / 10
+    return Surface(mslp, thickness, fields.get(("precipitation", None)), hours, centers)
 
 
 def create_explanation(
@@ -261,11 +297,24 @@ def create_explanation(
     # Ten degrees of margin keeps edge differences and smoothing off the map.
     west, east, south, north = REGIONS[region]["extent"]
     margin = 10.0
-    fields, axes = {}, None
-    for name, level in FIELDS:
-        data = downloader.fetch_field(name, level)
+    downloads = {key: downloader.fetch_field(*key) for key in FIELDS + [("height", 1000)]}
+    mslp = downloader.fetch_mslp()
+    downloads[("mslp", None)] = mslp[list(mslp.data_vars)[0]] if mslp is not None else None
+    for (name, level), data in downloads.items():
         if data is None:
-            raise DataFetchError(f"{model} has no {name} at {level or 'the surface'}")
+            raise DataFetchError(
+                f"{model} {forecast_cycle:%d %b %H} UTC has no {name} at {level or 'the surface'} for "
+                f"{lead_time} hours. The run may not be published yet."
+            )
+    hours = 0
+    if lead_time > 0:
+        step = downloader.fetch_precipitation_accumulation_increment()
+        if step is not None:
+            downloads[("precipitation", None)] = step["precip_step"]
+            hours = lead_time - max(t for t in downloader.available_lead_times if t < lead_time)
+
+    fields, axes = {}, None
+    for (name, level), data in downloads.items():
         data = data.sortby("lat").sel(
             lat=slice(south - margin, north + margin), lon=slice(west - margin, east + margin)
         )
@@ -274,7 +323,9 @@ def create_explanation(
             axes = data["lat"].values, data["lon"].values
         elif fields[(name, level)].shape != (axes[0].size, axes[1].size):
             raise DataFetchError(f"{model} {name} at {level} is on a different grid")
-    explanation = explain_fields(fields, *axes, REGIONS[region], model, forecast_cycle, lead_time)
+    explanation = explain_fields(
+        fields, *axes, REGIONS[region], model, forecast_cycle, lead_time, hours
+    )
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_page(explanation, path)
