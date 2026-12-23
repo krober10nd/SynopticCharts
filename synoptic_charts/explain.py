@@ -55,10 +55,10 @@ SPECS = [
     Spec("temperature_advection", "Temperature advection", 850, 75, "K per 6 h", 21600, 12, 2,
          "warming", "cooling", "warm advection",
          lambda g, f: temperature_advection(g, f["u"], f["v"], f["temperature"])),
-    Spec("q_vector", "Q-vector forcing", 700, 150, "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 1e18, 40, 4,
+    Spec("q_vector", "Q-vector forcing", 700, 150, "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 1e18, 25, 4,
          "ascent", "descent", "forcing for ascent",
          lambda g, f: q_vector_forcing(g, f["height"], f["temperature"], 700)),
-    Spec("frontogenesis", "Frontogenesis", 850, 50, "K per 100 km per 3 h", 1.08e9, 6, 1,
+    Spec("frontogenesis", "Frontogenesis", 850, 50, "K per 100 km per 3 h", 1.08e9, 3, 1,
          "tightening", "weakening", "frontogenesis",
          lambda g, f: frontogenesis(g, f["u"], f["v"], f["temperature"], 850)),
 ]
