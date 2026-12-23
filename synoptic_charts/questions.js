@@ -94,7 +94,7 @@ function read(text, last, leads, cycle) {
     const before = named.filter(v => v[1] === named[0][1]);
     q.field = before[0][0]; changed = true;
     if (/\bsnow/.test(s) && q.field === "precip") q.notes.push("This is liquid precipitation; it does not separate snow from rain.");
-    if (/\bgust/.test(s) && q.field === "wind925") q.notes.push("This is the wind at 925 mb. How much of it mixes down as gusts is a separate, local question that this page cannot answer.");
+    if (/\bgust/.test(s) && q.field === "wind925") q.notes.push("This is the wind at 925 mb. How much of it mixes down is a separate, local question: see the Wind mixing map, and tap a place there for its profile.");
   } else if (/\b(fog|visib\w*|ceiling|cloud\w*|surge|waves?|flood\w*|cape|thunder\w*|tornado\w*|ice|sleet)\b/.test(s)) {
     return {problem: "This page does not hold that variable. It has precipitation, 925 mb wind, sea-level pressure, 850 mb temperature, 500 mb height and precipitable water."};
   }

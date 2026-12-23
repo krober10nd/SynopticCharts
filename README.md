@@ -62,6 +62,9 @@ with Control-C.
 - **Maps:** surface analysis, vorticity advection, temperature advection, Q-vector
   forcing and frontogenesis. Choose a model, run, region and time. Pressure centers
   and the clearest example of each concept are marked, with a short reminder.
+- **Wind mixing:** how much of the wind aloft could reach the surface, as a low and a
+  high estimate. Tap any place for its profile, and move the slider to see what a
+  warmer or cooler surface would do.
 - **Ask:** type a question such as "What's driving the uncertainty in 925 mb wind
   near Montauk at 48 hours?" and the map highlights the features responsible.
   "Ask what drives this" on a marked example takes you there directly.
@@ -149,6 +152,15 @@ forecast. Each has a short reminder of the basics that you can open.
 
 ```bash
 synoptic-charts explain --model GFS --cycle 2026122200 --lead-time 48 --region NORTHEAST --output explained.html
+```
+
+### Check the wind mixing against observations
+
+After a storm, or for any past one, `check` compares the forecast range and the
+model's own gust with the peak winds airports reported.
+
+```bash
+synoptic-charts check --cycle 2026122200 --stations KISP KMTP --start 2026122400 --end 2026122512 --output check.html
 ```
 
 ### Ask what drives the uncertainty

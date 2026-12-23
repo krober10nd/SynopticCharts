@@ -24,6 +24,7 @@ from typing import Optional
 from dataclasses import replace
 
 from .api import create_chart, get_available_lead_times
+from .check import create_check
 from .explain import create_explanation
 from .uncertainty import create_ask_page
 from .batch import BatchChartGenerator
@@ -244,6 +245,19 @@ def cmd_ask(args: argparse.Namespace) -> int:
         config = load_config(args.config) or Config()
         with _silence_third_party_output(args):
             path = create_ask_page(args.cycle, args.output, args.max_lead, args.interval, config)
+        print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
+        return 0
+    except (SynopticChartsError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    """Handle 'check' subcommand."""
+    try:
+        config = load_config(args.config) or Config()
+        with _silence_third_party_output(args):
+            path = create_check(args.model, args.cycle, args.stations, args.start, args.end, args.output, config)
         print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
         return 0
     except (SynopticChartsError, ValueError) as e:
@@ -832,6 +846,23 @@ def main() -> int:
     parser_ask.add_argument("--output", type=str, required=True, help="Output HTML path")
     parser_ask.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
     parser_ask.set_defaults(func=cmd_ask)
+
+    # ========================================================================
+    # check subcommand
+    # ========================================================================
+    parser_check = subparsers.add_parser(
+        "check",
+        help="Compare forecast wind mixing with observed gusts after the event"
+    )
+    _add_common_globalish_args(parser_check)
+    parser_check.add_argument("--model", type=validate_model, default="GFS", help="Model name (default: GFS)")
+    parser_check.add_argument("--cycle", type=parse_cycle, required=True, help="Forecast run to check (YYYYMMDDHH)")
+    parser_check.add_argument("--stations", nargs="+", required=True, help="Airport codes, such as KISP KMTP")
+    parser_check.add_argument("--start", type=parse_cycle, required=True, help="Start of the event, UTC (YYYYMMDDHH)")
+    parser_check.add_argument("--end", type=parse_cycle, required=True, help="End of the event, UTC (YYYYMMDDHH)")
+    parser_check.add_argument("--output", type=str, required=True, help="Output HTML path")
+    parser_check.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
+    parser_check.set_defaults(func=cmd_check)
 
     # ========================================================================
     # batch subcommand

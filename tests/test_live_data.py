@@ -177,3 +177,65 @@ def test_app_from_the_command_line(tmp_path):
     finally:
         process.terminate()
         process.wait(20)
+
+
+@pytest.mark.parametrize("model", ["GFS", "ECMWF"])
+def test_mixing_on_real_profiles(config, model, monkeypatch):
+    from dataclasses import replace
+
+    from synoptic_charts import viewer
+    from synoptic_charts.mixing import KNOTS, mix
+
+    seen = {}
+    write = viewer.write_page
+    monkeypatch.setattr(viewer, "write_page", lambda e, path: (seen.update(e=e), write(e, path)))
+    out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"{model}_mixing.html")
+    create_explanation(model, CYCLE, 60, out, region="NORTHEAST", config=config)
+    e = seen["e"]
+    c, now = e.columns, e.mixed
+    dry = mix(replace(c, allowance=c.allowance * 0))
+    assert (now.low >= dry.low - 1e-6).all() and (now.warming <= now.dry_warming + 1e-6).all()
+    # Heights from the hypsometric equation must be physical and increase upward.
+    assert np.nanmin(np.diff(c.height, axis=0)) > 0
+    assert (now.low <= now.high + 1e-6).all()
+    print("MIX", model, "page MB", round(os.path.getsize(out) / 1e6, 1), "CAPE", c.cape is not None, "gust", c.gust is not None)
+    for name, lat, lon in (("Montauk", 41.0, -72.0), ("Islip", 40.75, -73.0), ("Boston", 42.25, -71.0), ("offshore", 39.5, -71.0)):
+        i, j = np.argmin(abs(c.lat - lat)), np.argmin(abs(c.lon - lon))
+        gust = c.gust[i, j] * KNOTS if c.gust is not None else np.nan
+        print("MIX", model, name, *(f"{n} {getattr(now, n)[i, j] * f:.0f}" for n, f in (
+            ("low", KNOTS), ("low_depth", 1), ("high", KNOTS), ("high_depth", 1), ("jet", KNOTS), ("jet_height", 1))),
+            f"needs {now.warming[i, j]:.1f} K (dry {now.dry_warming[i, j]:.1f}), dry low {dry.low[i, j] * KNOTS:.0f} high {dry.high[i, j] * KNOTS:.0f}, gust {gust:.0f}",
+            "low if warmer by 1/2/3:", *(f"{mix(c, w).low[i, j] * KNOTS:.0f}" for w in (1, 2, 3)))
+        print("MIX", model, name, "z", np.round(c.height[:7, i, j]), "theta_v-T0", np.round(c.theta_v[:7, i, j] - c.theta_v[0, i, j], 1),
+              "kt", np.round(np.hypot(c.u, c.v)[:7, i, j] * KNOTS), "rh", np.round(c.humidity[:7, i, j]), "allowance", np.round(c.allowance[:7, i, j], 1))
+    if c.gust is not None:
+        between = (c.gust >= now.low - 1) & (c.gust <= now.high + 1)
+        windy = now.jet * KNOTS > 40
+        print("MIX", model, "model gust inside the range where the jet tops 40 kt:", round(float(between[windy].mean()), 2), int(windy.sum()))
+        print("MIX", model, "mean over those points: low dry/moist", *(round(float(m.low[windy].mean() * KNOTS), 1) for m in (dry, now)),
+              "high dry/moist", *(round(float(m.high[windy].mean() * KNOTS), 1) for m in (dry, now)),
+              "warming dry/moist", round(float(now.dry_warming[windy].mean()), 1), round(float(now.warming[windy].mean()), 1),
+              "gust", round(float(c.gust[windy].mean() * KNOTS), 1))
+
+
+# Southerly windstorms around New York, chosen before looking at any result.
+STORMS = {
+    "2023-12-18": (datetime(2023, 12, 17, 0), datetime(2023, 12, 18, 0), datetime(2023, 12, 19, 0)),
+    "2024-01-10": (datetime(2024, 1, 9, 0), datetime(2024, 1, 9, 18), datetime(2024, 1, 10, 18)),
+    "2022-12-23": (datetime(2022, 12, 22, 0), datetime(2022, 12, 23, 0), datetime(2022, 12, 24, 0)),
+}
+
+
+@pytest.mark.parametrize("storm", STORMS)
+def test_check_against_past_storms(config, storm):
+    from synoptic_charts.check import collect, summarize, write_check_page
+
+    cycle, start, end = STORMS[storm]
+    rows = collect("GFS", cycle, ["KISP", "KMTP", "KJFK", "KBDR"], start, end, config)
+    for r in rows:
+        print("CHECK", storm, r.station, f"{r.time:%d/%H}", "obs", r.observed, "low", r.low, "high", r.high, "gust", r.gust,
+              "jet", r.jet, "T", r.temperature, r.observed_temperature, "corrected", r.low_corrected)
+    print("SCORE", storm, summarize(rows))
+    write_check_page(rows, f"GFS wind mixing against observations, {storm}",
+                     os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"check_{storm}.html"))
+    assert len(rows) >= 20

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<style>
+:root { color-scheme: light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; }
+* { box-sizing:border-box; } body { margin:0; background:#f9f9f7; color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:960px; margin:auto; padding:16px; } h1 { font-size:1.25rem; margin:0 0 8px; } h2 { font-size:1.05rem; margin:28px 0 4px; }
+p { margin:6px 0; max-width:70ch; } .soft { color:var(--soft); font-size:.9rem; }
+.key { display:flex; flex-wrap:wrap; gap:4px 18px; font-size:.9rem; margin:12px 0; } .key span { display:flex; align-items:center; gap:6px; }
+.chart { position:relative; } svg { width:100%; height:auto; display:block; } svg text { font:13px system-ui, sans-serif; fill:var(--soft); }
+.tip { position:absolute; top:0; background:#fff; border:1px solid var(--line); border-radius:4px; padding:6px 10px; font-size:.85rem; line-height:1.4; pointer-events:none; white-space:pre-line; }
+.wide { overflow-x:auto; } table { border-collapse:collapse; font-size:.9rem; font-variant-numeric:tabular-nums; } th, td { padding:4px 10px; text-align:right; border-bottom:1px solid var(--line); } th:first-child, td:first-child { text-align:left; white-space:nowrap; }
+summary { cursor:pointer; min-height:44px; padding:10px 0; font-weight:600; } summary:focus-visible { outline:3px solid #2a78d6; } [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1>$title</h1>
+<div id="overall"></div>
+<div class="key">
+<span><svg style="width:22px" viewBox="0 0 22 14"><rect width="22" height="14" fill="#b7d3f6"/></svg>Low to high estimate</span>
+<span><svg style="width:22px" viewBox="0 0 22 14"><path d="M0 7H22" stroke="#1c5cab" stroke-width="2" stroke-dasharray="5 3"/></svg>Low estimate at the observed temperature</span>
+<span><svg style="width:22px" viewBox="0 0 22 14"><path d="M0 7H22" stroke="#c2570c" stroke-width="2"/></svg>Model’s own gust</span>
+<span><svg style="width:14px" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#0b0b0b"/></svg>Observed peak wind</span>
+</div>
+<div id="stations"></div>
+<p class="soft">Observed peak: the strongest wind or gust reported within 90 minutes of each time. The forecast is for the nearest model grid point, and stations differ in exposure, so a few knots either way mean little. A wide range is easy to fall inside: compare its width with the error of the model’s own gust.</p>
+</main>
+<script>
+"use strict";
+const D = $data;
+const make = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+const svg = (tag, at, text) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const when = t => { const d = new Date(t); return DAY[d.getUTCDay()] + " " + String(d.getUTCHours()).padStart(2, "0") + " UTC"; };
+const show = v => v == null ? "–" : Math.round(v), signed = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(1);
+function words(s) {
+  if (!s.tested) return ["The wind aloft never reached " + D.jet + " kt, so this does not test the method."];
+  const out = ["Observed peaks fell inside the range at " + s.inside + " of the " + s.tested + " times with at least " + D.jet + " kt aloft (" + s.above + " above it, " + s.below + " below). The range was " + Math.round(s.width) + " kt wide on average."];
+  const g = s.errors.gust;
+  if (g) out.push("The model’s own gust was off by " + g.typical.toFixed(1) + " kt on average (bias " + signed(g.bias) + ").");
+  if (s.place != null) out.push("The observed peak typically sat " + (s.place <= 0 ? "at or below the low estimate." : s.place >= 1 ? "at or above the high estimate." : Math.round(s.place * 100) + "% of the way from the low estimate to the high."));
+  if (s.errors.low && s.errors.low_corrected) out.push("Using the observed temperature changed the low estimate’s average error from " + s.errors.low.typical.toFixed(1) + " to " + s.errors.low_corrected.typical.toFixed(1) + " kt.");
+  return out;
+}
+const overall = document.getElementById("overall");
+for (const t of words(D.all)) overall.append(make("p", t));
+for (const s of D.stations) {
+  const root = document.getElementById("stations"), W = 900, H = 320, L = 44, R = 12, T = 14, B = 34, rows = s.rows;
+  root.append(make("h2", s.name));
+  if (D.stations.length > 1) root.append(make("p", words(s.summary)[0], "soft"));
+  const times = rows.map(r => +new Date(r.time)), t0 = times[0], t1 = Math.max(times[times.length - 1], t0 + 1);
+  const top = Math.ceil(Math.max(...rows.flatMap(r => [r.high, r.observed, r.gust || 0])) / 20) * 20;
+  const X = t => L + (W - L - R) * (t - t0) / (t1 - t0), Y = v => T + (H - T - B) * (1 - v / top);
+  const g = svg("svg", {viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Winds at " + s.name + "; the table below has the values"});
+  for (let v = 0; v <= top; v += 20) g.append(svg("line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#d5d4cf"}), svg("text", {x: L - 8, y: Y(v) + 4, "text-anchor": "end"}, v + (v === top ? " kt" : "")));
+  const every = Math.ceil(rows.length / 8);
+  rows.forEach((r, i) => { if (i % every === 0) g.append(svg("text", {x: X(times[i]), y: H - 10, "text-anchor": i === 0 ? "start" : X(times[i]) > W - 60 ? "end" : "middle"}, when(r.time))); });
+  const line = (key, more) => {
+    let d = "", pen = false;
+    rows.forEach((r, i) => { if (r[key] == null) { pen = false; return; } d += (pen ? "L" : "M") + X(times[i]) + " " + Y(r[key]); pen = true; });
+    g.append(svg("path", Object.assign({d, fill: "none", "stroke-width": 2}, more)));
+  };
+  g.append(svg("path", {d: "M" + rows.map((r, i) => X(times[i]) + " " + Y(r.high)).concat(rows.map((r, i) => X(times[i]) + " " + Y(r.low)).reverse()).join("L") + "Z", fill: "#b7d3f6"}));
+  line("low_corrected", {stroke: "#1c5cab", "stroke-dasharray": "6 4"}); line("gust", {stroke: "#c2570c"});
+  rows.forEach((r, i) => g.append(svg("circle", {cx: X(times[i]), cy: Y(r.observed), r: 5, fill: "#0b0b0b", stroke: "#fff", "stroke-width": 2})));
+  const box = make("div", null, "chart"), tip = make("div", null, "tip"); tip.hidden = true; box.append(g, tip); root.append(box);
+  g.onpointermove = event => {
+    const b = g.getBoundingClientRect(), x = (event.clientX - b.left) / b.width * W;
+    const i = times.reduce((best, t, k) => Math.abs(X(t) - x) < Math.abs(X(times[best]) - x) ? k : best, 0), r = rows[i];
+    tip.textContent = when(r.time) + "\nObserved " + show(r.observed) + " kt\nRange " + show(r.low) + " to " + show(r.high) + " kt\nModel gust " + show(r.gust) + " kt";
+    tip.hidden = false;
+    const at = X(times[i]) / W * b.width; tip.style.left = (at > b.width / 2 ? at - tip.offsetWidth - 12 : at + 12) + "px";
+  };
+  g.onpointerleave = () => { tip.hidden = true; };
+  const more = make("details"); more.append(make("summary", "Values")); const wide = make("div", null, "wide"), table = make("table"), head = make("tr");
+  for (const h of ["Time", "Observed", "Low", "High", "Model gust", "Aloft", "Forecast °C", "Observed °C", "Low, corrected"]) head.append(make("th", h));
+  table.append(head);
+  for (const r of rows) {
+    const row = make("tr");
+    for (const c of [when(r.time), show(r.observed), show(r.low), show(r.high), show(r.gust), show(r.jet), r.temperature.toFixed(1), r.observed_temperature == null ? "–" : r.observed_temperature.toFixed(1), show(r.low_corrected)]) row.append(make("td", c));
+    table.append(row);
+  }
+  wide.append(table); more.append(wide); root.append(more);
+}
+</script>
+</body>
+</html>

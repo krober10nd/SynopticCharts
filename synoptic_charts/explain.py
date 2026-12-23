@@ -19,8 +19,11 @@ from .dynamics import (
     vorticity_advection,
 )
 from .dynamics.sphere import EARTH_RADIUS_M
+from .mixing import KNOTS, LEVELS, Columns, Mixed, make_columns, mix, saturation_vapor_pressure
 
 logger = logging.getLogger("synoptic_charts.explain")
+
+MIXING_FRACTION = 0.85  # wind varies less than the other fields, so outline nearer its peak
 
 # (variable, level in hPa) needed for an explanation. Level None is the surface.
 FIELDS = [
@@ -110,6 +113,10 @@ class Explanation:
     grid: SphereGrid
     panels: List[Panel]
     surface: Optional[Surface] = None
+    columns: Optional[Columns] = None  # low-level profiles, for wind mixing
+    mixed: Optional[Mixed] = None
+    mixing_examples: List[Example] = field(default_factory=list)
+    coarse_levels: bool = False
 
     @property
     def valid_time(self) -> datetime:
@@ -123,11 +130,12 @@ def find_examples(
     floor: float,
     count: int = 2,
     min_separation_km: float = 500.0,
+    fraction: float = 0.5,
 ) -> List[Example]:
     """Outline the strongest coherent positive areas.
 
-    Each area is the connected region above half of its own peak, so a weaker
-    system is judged against itself. Areas smaller than a circle 100 km across
+    Each area is the connected region above a fraction (half, unless given) of
+    its own peak, so a weaker system is judged against itself. Areas smaller than a circle 100 km across
     are ignored as noise.
     """
     field_in = np.where(inside & np.isfinite(values), values, -np.inf)
@@ -143,7 +151,7 @@ def find_examples(
         peak = available[i, j]
         if not peak >= floor:
             break
-        regions, _n = label(field_in >= peak / 2)
+        regions, _n = label(field_in >= peak * fraction)
         mask = regions == regions[i, j]
         available[mask] = -np.inf
         near = any(
@@ -271,6 +279,45 @@ def _surface(grid: SphereGrid, fields, inside: np.ndarray, hours: int) -> Surfac
     return Surface(mslp, thickness, fields.get(("precipitation", None)), hours, centers)
 
 
+def add_mixing(explanation: Explanation, columns: Columns, coarse_levels: bool = False) -> None:
+    """Add the wind mixing map and the profiles behind it."""
+    grid = explanation.grid
+    mixed = mix(columns)
+    west, east, south, north = explanation.region["extent"]
+    LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
+    inside = (LON > west) & (LON < east) & (LAT > south) & (LAT < north)
+    examples = find_examples(grid, mixed.high * KNOTS, inside, 35, fraction=MIXING_FRACTION)
+    for e in examples:
+        i, j = np.argmin(np.abs(grid.lat - e.lat)), np.argmin(np.abs(grid.lon - e.lon))
+        e.sentence = describe_mixing(*(float(getattr(mixed, n)[i, j]) for n in ("low", "high", "jet")))
+        if columns.gust is not None and np.isfinite(columns.gust[i, j]):
+            e.sentence += f" The model’s own gust is {columns.gust[i, j] * KNOTS:.0f} kt."
+    explanation.columns, explanation.mixed = columns, mixed
+    explanation.mixing_examples, explanation.coarse_levels = examples, coarse_levels
+
+
+def describe_mixing(low, high, jet) -> str:
+    return (f"Between {low * KNOTS:.0f} and {high * KNOTS:.0f} kt could mix down. "
+            f"The strongest wind in the lowest 1500 m is {jet * KNOTS:.0f} kt.")
+
+
+def fetch_columns(downloader, model: str, crop: Callable) -> Optional[Columns]:
+    """Profiles for the mixing map, or None if the model lacks a field."""
+    levels = LEVELS[model]
+    profile = {name: downloader.fetch_levels(name, levels) for name in ("height", "temperature", "q", "u", "v")}
+    near = {name: downloader.fetch_near_surface(name) for name in ("temperature", "q", "u", "v", "gust", "cape")}
+    near["pressure"] = downloader.fetch_field("pressure")
+    if any(v is None for v in profile.values()) or any(near[k] is None for k in ("temperature", "q", "u", "v", "pressure")):
+        logger.warning(f"{model} lacks a field needed for the wind mixing map")
+        return None
+    surface = {k: crop(v)[0] for k, v in near.items() if v is not None}
+    if model == "ECMWF":  # gives the dew point rather than the humidity
+        vapor = saturation_vapor_pressure(surface["q"])
+        surface["q"] = 0.622 * vapor / (surface["pressure"] / 100 - 0.378 * vapor)
+    (_, lat, lon) = crop(near["pressure"])
+    return make_columns(lat, lon, levels, *(crop(profile[n])[0] for n in ("height", "temperature", "q", "u", "v")), surface)
+
+
 def create_explanation(
     model: str,
     forecast_cycle: datetime,
@@ -313,19 +360,25 @@ def create_explanation(
             downloads[("precipitation", None)] = step["precip_step"]
             hours = lead_time - max(t for t in downloader.available_lead_times if t < lead_time)
 
-    fields, axes = {}, None
-    for (name, level), data in downloads.items():
+    def crop(data):
         data = data.sortby("lat").sel(
             lat=slice(south - margin, north + margin), lon=slice(west - margin, east + margin)
         )
-        fields[(name, level)] = np.asarray(data.values, dtype=float)
+        return np.asarray(data.values, dtype=float), data["lat"].values, data["lon"].values
+
+    fields, axes = {}, None
+    for (name, level), data in downloads.items():
+        fields[(name, level)], *found = crop(data)
         if axes is None:
-            axes = data["lat"].values, data["lon"].values
+            axes = found
         elif fields[(name, level)].shape != (axes[0].size, axes[1].size):
             raise DataFetchError(f"{model} {name} at {level} is on a different grid")
     explanation = explain_fields(
         fields, *axes, REGIONS[region], model, forecast_cycle, lead_time, hours
     )
+    columns = fetch_columns(downloader, model, crop)
+    if columns is not None:
+        add_mixing(explanation, columns, coarse_levels=model == "ECMWF")
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_page(explanation, path)
