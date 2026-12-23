@@ -18,7 +18,7 @@ from scipy.interpolate import RegularGridInterpolator
 from scipy.ndimage import binary_dilation
 
 from .explain import MIXING_FRACTION, Example, Explanation, Panel, format_place
-from .mixing import KNOTS, pack_columns
+from .mixing import KNOTS, OBSERVED_ABOVE, OBSERVED_BELOW, TESTED_JET_KT, pack_columns
 from .reminders import REMINDERS
 
 logger = logging.getLogger("synoptic_charts.viewer")
@@ -236,7 +236,7 @@ def _surface_panel(explanation: Explanation, view: LambertMap, coast) -> dict:
 def _mixing_panel(explanation: Explanation, view: LambertMap, coast) -> dict:
     grid, mixed, columns = explanation.grid, explanation.mixed, explanation.columns
     contours = [Lines(explanation.surface.mslp, 4, "#0b0b0b", 1.0)] if explanation.surface else []
-    fields = {"Low estimate": mixed.low, "High estimate": mixed.high, "Strongest aloft": mixed.jet}
+    fields = {"Mixed down": mixed.wind, "Strongest aloft": mixed.jet}
     if columns.gust is not None:
         fields["Model gust"] = columns.gust
     examples = []
@@ -245,7 +245,7 @@ def _mixing_panel(explanation: Explanation, view: LambertMap, coast) -> dict:
         examples.append({"x": float(x) * 100, "y": (1 - float(y)) * 100, "label": str(number),
                          "place": format_place(e.lat, e.lon), "name": f"Near {format_place(e.lat, e.lon)}",
                          "sentence": e.sentence, "elsewhere": "", "lat": e.lat, "lon": e.lon,
-                         "outline": _outline(explanation, mixed.high * KNOTS, e, MIXING_FRACTION, view)})
+                         "outline": _outline(explanation, mixed.wind * KNOTS, e, MIXING_FRACTION, view)})
     views = []
     for name, values in fields.items():
         knots = np.asarray(values) * KNOTS
@@ -254,9 +254,9 @@ def _mixing_panel(explanation: Explanation, view: LambertMap, coast) -> dict:
                                        PRECIPITATION, "max", contours, coast, background="#f5f4f0")})
     return {
         "title": "Wind mixing", "units": "kt", "low": "20", "high": "80", "gradient": _gradient(PRECIPITATION),
-        "caption": "Color: wind that could mix down (low and high estimates), the strongest wind in the lowest 1500 m, "
-                   "or the model’s own gust. Lines: sea-level pressure (hPa). Outlines: strongest high estimates.",
-        "empty": "No high estimate above 35 kt on this chart",
+        "caption": "Color: wind that could mix down, the strongest wind in the lowest 1500 m, "
+                   "or the model’s own gust. Lines: sea-level pressure (hPa). Outlines: most wind mixed down.",
+        "empty": "Less than 35 kt mixes down anywhere on this chart",
         "views": views, "examples": examples, "reminder": _card("mixing"),
     }
 
@@ -316,6 +316,7 @@ def write_page(explanation: Explanation, path: Path, lines: Iterable = None) -> 
         height=f"{1000 / view.aspect:.0f}",
         profilejs=(here / "profile.js").read_text(encoding="utf-8"),
         profiles=json.dumps(profiles),
+        band=json.dumps([OBSERVED_BELOW, OBSERVED_ABOVE, TESTED_JET_KT]),
         projection=json.dumps({k: float(getattr(view, k)) for k in ("n", "f", "lon0", "x0", "y0", "width", "height")}),
         # "</" would end the script element early.
         data=json.dumps(panels, ensure_ascii=False).replace("</", "<\\/"),

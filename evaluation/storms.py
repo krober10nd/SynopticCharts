@@ -63,7 +63,7 @@ def score(folder: str) -> dict:
             print(f"{name:24s} nothing with {JET_KT:.0f} kt aloft")
             return {}
         seen = np.array([r["observed"] for r in rows])
-        guesses = {"estimate": [r["low"] for r in rows], "model gust": [r["gust"] for r in rows],
+        guesses = {"estimate": [r["estimate"] for r in rows], "model gust": [r["gust"] for r in rows],
                    "share of jet": [JET_SHARE * r["jet"] for r in rows]}
         result = {k: np.asarray(v, dtype=float) - seen for k, v in guesses.items()}
         print(f"{name:24s} n={len(rows):3d} " + "  ".join(
@@ -85,20 +85,25 @@ def score(folder: str) -> dict:
         if totals[group]:
             d = totals[group]["estimate"]
             print(f"{group}: observed minus estimate, 10/50/90%:", np.percentile(-d, [10, 50, 90]).round(1))
+        both = [r for r in rows if r["jet"] >= JET_KT and r["corrected"] is not None]
+        if both:
+            print(f"{group}: at the observed temperature the estimate's error is",
+                  round(np.mean([abs(r["corrected"] - r["observed"]) for r in both]), 1), "instead of",
+                  round(np.mean([abs(r["estimate"] - r["observed"]) for r in both]), 1))
         # Peak of each storm at each station, whatever its timing.
         peaks = []
         for s in have:
             for station in {r["station"] for r in data[s]}:
                 at = [r for r in data[s] if r["station"] == station and r["gust"] is not None]
                 if at and max(r["jet"] for r in at) >= JET_KT:
-                    peaks.append([max(r[k] for r in at) for k in ("observed", "low", "gust", "jet")])
+                    peaks.append([max(r[k] for r in at) for k in ("observed", "estimate", "gust", "jet")])
         if peaks:
             o, e, g, j = np.array(peaks).T
             print(f"{group}: storm peaks n={len(o)}", *(f"{n} {np.abs(v - o).mean():.1f} ({(v - o).mean():+.1f})" for n, v in (
                 ("estimate", e), ("model gust", g), ("share of jet", JET_SHARE * j))))
         # Times within a storm are not independent, so resample whole storms.
         if len(have) >= 3 and totals[group]:
-            gains = {s: [abs(r["gust"] - r["observed"]) - abs(r["low"] - r["observed"]) for r in data[s]
+            gains = {s: [abs(r["gust"] - r["observed"]) - abs(r["estimate"] - r["observed"]) for r in data[s]
                          if r["jet"] >= JET_KT and r["gust"] is not None] for s in have}
             pools = [g for g in gains.values() if g]
             rng = np.random.default_rng(0)

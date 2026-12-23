@@ -120,7 +120,7 @@ def test_surface_low_is_marked_where_it_is():
     assert abs(lows[0][2] + 70) < 2
 
 
-def with_mixing():
+def with_mixing(inversion=0.0025):
     """The storm with a jet over a shallow inversion, strongest near 41N 72W."""
     from synoptic_charts.explain import add_mixing
     from synoptic_charts.mixing import Columns
@@ -131,19 +131,19 @@ def with_mixing():
     z = np.array([10.0, 150, 380, 600, 830, 1300, 1800, 2300, 2900, 3500])[:, None, None] * np.ones(LAT.shape)
     core = np.exp(-(((LAT - 41) / 4) ** 2) - ((LON + 72) / 5) ** 2)
     u = 6 + 34 * core * np.exp(-(((z - 700) / 450) ** 2)) + z / 400
-    theta = 285 + np.minimum(z, 500) * 0.007 + z * 0.0025
+    theta = 285 + np.minimum(z, 500) * inversion + z * 0.0025
     add_mixing(result, Columns(grid.lat, grid.lon, z, theta, u, u * 0, z * 0 + 97, z * 0.003,
                                gust=20 * core + 8, cape=core * 400))
     return result
 
 
-def test_mixing_map_marks_the_jet_and_gives_a_range():
+def test_mixing_map_marks_the_wind_and_its_error():
     result = with_mixing()
     first = result.mixing_examples[0]
     assert abs(first.lat - 41) <= 1 and abs(first.lon + 72) <= 1
     i, j = np.argmin(abs(result.grid.lat - 41)), np.argmin(abs(result.grid.lon + 72))
-    assert result.mixed.low[i, j] < result.mixed.high[i, j] - 10
-    assert "could mix down" in first.sentence and "model’s own gust" in first.sentence
+    assert 35 / 1.94 < result.mixed.wind[i, j] < result.mixed.jet[i, j]
+    assert "could mix down (in past storms" in first.sentence and "model’s own gust" in first.sentence
 
 
 def test_page_with_mixing(tmp_path):
@@ -151,3 +151,9 @@ def test_page_with_mixing(tmp_path):
     write_page(with_mixing(), path, lines=[])
     text = path.read_text(encoding="utf-8")
     assert '"title": "Wind mixing"' in text and "$profile" not in text
+
+
+def test_jet_trapped_above_an_inversion_is_not_marked():
+    result = with_mixing(inversion=0.012)
+    assert result.mixed.jet.max() * 1.94 > 70
+    assert result.mixing_examples == []
