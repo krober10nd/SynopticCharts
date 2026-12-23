@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$title</title>
+<style>
+:root { color-scheme: light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; --mark:#0b0b0b; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:1360px; margin:auto; padding:16px; }
+h1 { font-size:1.25rem; margin:0; } h2 { font-size:1.05rem; margin:0 0 4px; }
+.times, .soft { color:var(--soft); font-size:.9rem; margin:0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+button { font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:6px; padding:8px 12px; min-height:44px; cursor:pointer; }
+button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+button:focus-visible, summary:focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
+.layout { display:grid; gap:20px; grid-template-columns:minmax(0,1fr) 340px; }
+.map { position:relative; line-height:0; }
+.map img { width:100%; height:auto; }
+.map svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.map path { fill:none; stroke:#fff; stroke-width:7; stroke-linejoin:round; }
+.map path + path { stroke:var(--mark); stroke-width:3; stroke-dasharray:10 5; }
+.pin { position:absolute; transform:translate(-50%,-50%); width:44px; height:44px; min-height:0; padding:0; border:0; background:none; line-height:1; }
+.pin span { display:grid; place-items:center; width:28px; height:28px; margin:auto; border-radius:50%; background:#fff; border:2px solid var(--mark); font-weight:700; }
+.pin[aria-pressed=true] { background:none; } .pin[aria-pressed=true] span { background:var(--mark); color:#fff; }
+.tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:4px; padding:4px 8px; font-size:.85rem; line-height:1.3; white-space:nowrap; }
+.bar { height:12px; margin-top:12px; background:linear-gradient(90deg, $gradient); }
+.scale { display:flex; justify-content:space-between; font-size:.85rem; color:var(--soft); }
+.example { border-top:1px solid var(--line); padding:12px 0; } .example p { margin:4px 0; }
+.example button { width:100%; text-align:left; }
+details { border-top:1px solid var(--line); padding:4px 0; }
+summary { cursor:pointer; font-weight:600; padding:10px 0; }
+dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
+[hidden] { display:none !important; }
+@media (max-width:860px) { .layout { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<main>
+<h1>$title</h1>
+<p class="times">$times</p>
+<div class="row" id="tabs" role="group" aria-label="Diagnostic"></div>
+<div class="layout">
+<section>
+<div class="map" id="map"><img id="image" alt=""><svg viewBox="0 0 1000 $height" preserveAspectRatio="none" aria-hidden="true" id="outline"></svg><div class="tip" id="tip" hidden></div></div>
+<div class="bar"></div>
+<div class="scale"><span id="low"></span><span id="units"></span><span id="high"></span></div>
+<div class="row" id="views" role="group" aria-label="Term"></div>
+<p class="soft" id="caption"></p>
+</section>
+<aside>
+<h2 id="heading"></h2>
+<div id="examples"></div>
+<details id="reminder"><summary>Remind me</summary><dl id="card"></dl></details>
+</aside>
+</div>
+</main>
+<script>
+const panels = $data;
+const $$ = id => document.getElementById(id);
+let panel = 0, view = 0, chosen = 0;
+function make(tag, text, attributes) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  for (const [key, value] of Object.entries(attributes || {})) node.setAttribute(key, value);
+  return node;
+}
+function choices(id, names, active, pick) {
+  $$(id).replaceChildren(...names.map((name, i) => {
+    const button = make("button", name, {"aria-pressed": i === active, type: "button"});
+    button.onclick = () => { pick(i); draw(); $$(id).children[i].focus(); };
+    return button;
+  }));
+}
+function select(i) { chosen = i; draw(); }
+function draw() {
+  const p = panels[panel], v = p.views[view];
+  choices("tabs", panels.map(q => q.title), panel, i => { panel = i; view = 0; chosen = 0; });
+  $$("views").hidden = p.views.length < 2;
+  choices("views", p.views.map(q => q.name), view, i => { view = i; });
+  $$("image").src = "data:image/png;base64," + v.image;
+  $$("image").alt = p.title + " at " + p.level + " mb. " + p.examples.map(e => e.place + ": " + e.sentence).join(" ");
+  $$("low").textContent = "−" + p.limit + " " + p.negative;
+  $$("high").textContent = p.positive + " +" + p.limit;
+  $$("units").textContent = p.units;
+  $$("caption").textContent = "Solid lines: " + p.level + " mb height (dam). " +
+    (p.isotherms ? "Dashed lines: temperature (°C). " : "") +
+    (p.vectors && view === 0 ? "Arrows: Q-vectors. " : "") +
+    "Gray: level below ground. Smoothed over about " + p.smoothing + " km.";
+  $$("heading").textContent = p.examples.length ? "On this chart" : "No clear example on this chart";
+  document.querySelectorAll(".pin").forEach(n => n.remove());
+  $$("outline").replaceChildren();
+  p.examples.forEach((e, i) => {
+    const pin = make("button", null, {class: "pin", type: "button", "aria-pressed": i === chosen, "aria-label": "Example " + (i + 1) + ", " + e.place});
+    pin.append(make("span", i + 1));
+    pin.style.left = e.x + "%"; pin.style.top = e.y + "%";
+    pin.onclick = () => { select(i); document.querySelectorAll(".pin")[i].focus(); };
+    $$("map").append(pin);
+  });
+  if (p.examples[chosen]) for (let i = 0; i < 2; i++) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", p.examples[chosen].outline);
+    $$("outline").append(path);
+  }
+  $$("examples").replaceChildren(...p.examples.map((e, i) => {
+    const box = make("div", null, {class: "example"});
+    const button = make("button", (i + 1) + ". Near " + e.place, {type: "button", "aria-pressed": i === chosen});
+    button.onclick = () => { select(i); $$("examples").children[i].firstChild.focus(); };
+    box.append(button);
+    if (i === chosen) {
+      box.append(make("p", e.sentence));
+      if (e.elsewhere) box.append(make("p", "Same area: " + e.elsewhere + ".", {class: "soft"}));
+    }
+    return box;
+  }));
+  $$("card").replaceChildren(...Object.entries(p.reminder).flatMap(([k, t]) => [make("dt", k), make("dd", t)]));
+  $$("tip").hidden = true;
+}
+$$("map").onpointermove = event => {
+  const box = $$("image").getBoundingClientRect(), p = panels[panel], r = p.views[view].readout;
+  const x = (event.clientX - box.left) / box.width, y = (event.clientY - box.top) / box.height;
+  const tip = $$("tip");
+  if (x < 0 || y < 0 || x >= 1 || y >= 1) { tip.hidden = true; return; }
+  const value = r.values[Math.floor(y * r.rows) * r.columns + Math.floor(x * r.columns)];
+  tip.textContent = value == null ? "Below ground" : (value > 0 ? "+" : "") + value + " " + p.units;
+  tip.hidden = false;
+  tip.style.left = Math.min(x * box.width + 14, box.width - tip.offsetWidth - 4) + "px";
+  tip.style.top = Math.max(y * box.height - 34, 4) + "px";
+};
+$$("map").onpointerleave = () => { $$("tip").hidden = true; };
+draw();
+</script>
+</body>
+</html>

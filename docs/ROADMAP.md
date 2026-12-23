@@ -32,6 +32,10 @@ course. It fits on one small card:
 - **Look for:** the pattern that matters on this map.
 - **Careful:** when the assumptions fail.
 
+Next to the card, the viewer marks the clearest example of the concept on the
+chart being read, with an outline and its measured values. If nothing on the
+chart is strong enough, it says so.
+
 ## Pull requests
 
 1. **Foundation.** Packaging, pressure centers, accumulated precipitation,

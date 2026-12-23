@@ -122,6 +122,16 @@ synoptic-charts video frames/frame_%03d.png --output forecast.mp4 --fps 10
 synoptic-charts animate GFS 2024011500 --start 0 --end 48 --interval 3 --output animation.mp4
 ```
 
+### Explained charts
+
+`explain` writes one web page that marks the clearest examples of vorticity
+advection, temperature advection, Q-vector forcing and frontogenesis on a
+forecast. Each has a short reminder of the basics that you can open.
+
+```bash
+synoptic-charts explain --model GFS --cycle 2026122200 --lead-time 48 --region NORTHEAST --output explained.html
+```
+
 See the [examples directory](examples/) for more detailed usage examples.
 
 ## Configuration

@@ -24,6 +24,7 @@ from typing import Optional
 from dataclasses import replace
 
 from .api import create_chart, get_available_lead_times
+from .explain import create_explanation
 from .batch import BatchChartGenerator
 from .video import VideoGenerator, create_video_from_batch
 from .config import Config
@@ -208,6 +209,22 @@ def cmd_chart(args: argparse.Namespace) -> int:
         return 1
     except Exception as e:
         print(f"Unexpected error: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_explain(args: argparse.Namespace) -> int:
+    """Handle 'explain' subcommand."""
+    try:
+        config = load_config(args.config) or Config()
+        with _silence_third_party_output(args):
+            path = create_explanation(
+                args.model, args.cycle, args.lead_time, args.output,
+                region=args.region, config=config,
+            )
+        print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
+        return 0
+    except (SynopticChartsError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
         return 1
 
 
@@ -749,6 +766,22 @@ def main() -> int:
     )
     parser_chart.set_defaults(func=cmd_chart)
     
+    # ========================================================================
+    # explain subcommand
+    # ========================================================================
+    parser_explain = subparsers.add_parser(
+        "explain",
+        help="Create a page that marks and explains examples of each concept"
+    )
+    _add_common_globalish_args(parser_explain)
+    parser_explain.add_argument("--model", type=validate_model, required=True, help="Model name (GFS, ECMWF)")
+    parser_explain.add_argument("--cycle", type=parse_cycle, required=True, help="Forecast cycle (YYYYMMDDHH)")
+    parser_explain.add_argument("--lead-time", type=int, required=True, help="Forecast hour")
+    parser_explain.add_argument("--region", type=str, default="CONUS", help="Region name (default: CONUS)")
+    parser_explain.add_argument("--output", type=str, required=True, help="Output HTML path")
+    parser_explain.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
+    parser_explain.set_defaults(func=cmd_explain)
+
     # ========================================================================
     # batch subcommand
     # ========================================================================
