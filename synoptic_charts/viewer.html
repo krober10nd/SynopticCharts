@@ -25,13 +25,15 @@ button:focus-visible, summary:focus-visible { outline:3px solid #2a78d6; outline
 .pin span { display:grid; place-items:center; width:28px; height:28px; margin:auto; border-radius:50%; background:#fff; border:2px solid var(--mark); font-weight:700; }
 .pin[aria-pressed=true] { background:none; } .pin[aria-pressed=true] span { background:var(--mark); color:#fff; }
 .tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:4px; padding:4px 8px; font-size:.85rem; line-height:1.3; white-space:nowrap; }
-.bar { height:12px; margin-top:12px; background:linear-gradient(90deg, $gradient); }
+.bar { height:12px; margin-top:12px; background:#ccc; }
 .scale { display:flex; justify-content:space-between; font-size:.85rem; color:var(--soft); }
 .example { border-top:1px solid var(--line); padding:12px 0; } .example p { margin:4px 0; }
 .example button { width:100%; text-align:left; }
 details { border-top:1px solid var(--line); padding:4px 0; }
 summary { cursor:pointer; font-weight:600; padding:10px 0; }
 dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
+.inside h1, .inside .times { display:none; } .inside main { padding-top:0; }
+@media (min-width:861px) { .inside .layout { grid-template-columns:minmax(0, max(420px, calc((100vh - 250px) * 1000 / $height))) minmax(320px, 1fr); } }
 [hidden] { display:none !important; }
 @media (max-width:860px) { .layout { grid-template-columns:minmax(0,1fr); } }
 </style>
@@ -44,7 +46,7 @@ dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
 <div class="layout">
 <section>
 <div class="map" id="map"><img id="image" alt=""><svg viewBox="0 0 1000 $height" preserveAspectRatio="none" aria-hidden="true" id="outline"></svg><div class="tip" id="tip" hidden></div></div>
-<div class="bar"></div>
+<div class="bar" id="bar"></div>
 <div class="scale"><span id="low"></span><span id="units"></span><span id="high"></span></div>
 <div class="row" id="views" role="group" aria-label="Term"></div>
 <p class="soft" id="caption"></p>
@@ -59,7 +61,9 @@ dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
 <script>
 const panels = $data;
 const $$ = id => document.getElementById(id);
-let panel = 0, view = 0, chosen = 0;
+// In the app, stay on the same map when the time changes.
+let panel = Math.max(0, panels.findIndex(p => p.title === decodeURIComponent(window.location.hash.slice(1)))), view = 0, chosen = 0;
+if (window.parent !== window) document.body.className = "inside";
 function make(tag, text, attributes) {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -76,24 +80,22 @@ function choices(id, names, active, pick) {
 function select(i) { chosen = i; draw(); }
 function draw() {
   const p = panels[panel], v = p.views[view];
-  choices("tabs", panels.map(q => q.title), panel, i => { panel = i; view = 0; chosen = 0; });
+  choices("tabs", panels.map(q => q.title), panel, i => { panel = i; view = 0; chosen = 0; if (window.parent !== window) window.parent.postMessage({map: panels[i].title}, window.location.origin); });
   $$("views").hidden = p.views.length < 2;
   choices("views", p.views.map(q => q.name), view, i => { view = i; });
   $$("image").src = "data:image/png;base64," + v.image;
-  $$("image").alt = p.title + " at " + p.level + " mb. " + p.examples.map(e => e.place + ": " + e.sentence).join(" ");
-  $$("low").textContent = "−" + p.limit + " " + p.negative;
-  $$("high").textContent = p.positive + " +" + p.limit;
+  $$("image").alt = p.title + " map. " + p.examples.map(e => e.name + ", " + e.place + ". " + e.sentence).join(" ");
+  $$("low").textContent = p.low;
+  $$("high").textContent = p.high;
+  $$("bar").style.background = "linear-gradient(90deg, " + p.gradient + ")";
   $$("units").textContent = p.units;
-  $$("caption").textContent = "Solid lines: " + p.level + " mb height (dam). " +
-    (p.isotherms ? "Dashed lines: temperature (°C). " : "") +
-    (p.vectors && view === 0 ? "Arrows: Q-vectors. " : "") +
-    "Gray: level below ground. Smoothed over about " + p.smoothing + " km.";
-  $$("heading").textContent = p.examples.length ? "On this chart" : "No clear example on this chart";
+  $$("caption").textContent = p.caption;
+  $$("heading").textContent = p.examples.length ? "On this chart" : p.empty;
   document.querySelectorAll(".pin").forEach(n => n.remove());
   $$("outline").replaceChildren();
   p.examples.forEach((e, i) => {
-    const pin = make("button", null, {class: "pin", type: "button", "aria-pressed": i === chosen, "aria-label": "Example " + (i + 1) + ", " + e.place});
-    pin.append(make("span", i + 1));
+    const pin = make("button", null, {class: "pin", type: "button", "aria-pressed": i === chosen, "aria-label": e.name + ", " + e.place});
+    pin.append(make("span", e.label));
     pin.style.left = e.x + "%"; pin.style.top = e.y + "%";
     pin.onclick = () => { select(i); document.querySelectorAll(".pin")[i].focus(); };
     $$("map").append(pin);
@@ -105,12 +107,17 @@ function draw() {
   }
   $$("examples").replaceChildren(...p.examples.map((e, i) => {
     const box = make("div", null, {class: "example"});
-    const button = make("button", (i + 1) + ". Near " + e.place, {type: "button", "aria-pressed": i === chosen});
+    const button = make("button", (/\d/.test(e.label) ? e.label + ". " + e.name : e.name + " near " + e.place), {type: "button", "aria-pressed": i === chosen});
     button.onclick = () => { select(i); $$("examples").children[i].firstChild.focus(); };
     box.append(button);
     if (i === chosen) {
-      box.append(make("p", e.sentence));
+      if (e.sentence) box.append(make("p", e.sentence));
       if (e.elsewhere) box.append(make("p", "Same area: " + e.elsewhere + ".", {class: "soft"}));
+      if (e.ask && window.parent !== window) {
+        const go = make("button", "Ask what drives this", {type: "button"});
+        go.onclick = () => window.parent.postMessage({ask: e.ask}, window.location.origin);
+        box.append(go);
+      }
     }
     return box;
   }));
@@ -123,7 +130,7 @@ $$("map").onpointermove = event => {
   const tip = $$("tip");
   if (x < 0 || y < 0 || x >= 1 || y >= 1) { tip.hidden = true; return; }
   const value = r.values[Math.floor(y * r.rows) * r.columns + Math.floor(x * r.columns)];
-  tip.textContent = value == null ? "Below ground" : (value > 0 ? "+" : "") + value + " " + p.units;
+  tip.textContent = value == null ? "No data" : (value > 0 ? "+" : "") + value + " " + p.units;
   tip.hidden = false;
   tip.style.left = Math.min(x * box.width + 14, box.width - tip.offsetWidth - 4) + "px";
   tip.style.top = Math.max(y * box.height - 34, 4) + "px";

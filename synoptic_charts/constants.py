@@ -52,6 +52,46 @@ REGIONS = {
         },
         "figure_size": (16, 12),  # keep consistent with CONUS for now
     },
+    "SOUTHEAST": {
+        "name": "Southeast US",
+        "extent": [-93.0, -73.0, 24.0, 38.5],
+        "projection_params": {
+            "central_longitude": -83.0,
+            "central_latitude": 31.5,
+            "standard_parallels": (27.0, 36.0),
+        },
+        "figure_size": (16, 12),
+    },
+    "MIDWEST": {
+        "name": "Midwest US",
+        "extent": [-105.0, -79.0, 36.0, 50.0],
+        "projection_params": {
+            "central_longitude": -92.0,
+            "central_latitude": 43.0,
+            "standard_parallels": (39.0, 47.0),
+        },
+        "figure_size": (16, 12),
+    },
+    "SOUTH_CENTRAL": {
+        "name": "South Central US",
+        "extent": [-108.0, -87.0, 25.0, 40.0],
+        "projection_params": {
+            "central_longitude": -97.5,
+            "central_latitude": 32.5,
+            "standard_parallels": (28.0, 37.0),
+        },
+        "figure_size": (16, 12),
+    },
+    "WEST": {
+        "name": "Western US",
+        "extent": [-127.0, -103.0, 31.0, 50.0],
+        "projection_params": {
+            "central_longitude": -115.0,
+            "central_latitude": 40.5,
+            "standard_parallels": (35.0, 46.0),
+        },
+        "figure_size": (16, 12),
+    },
 }
 
 # ============================================================================

@@ -28,6 +28,7 @@ form { display:flex; gap:8px; margin-top:10px; } input { flex:1; min-width:0; fo
 ol { margin:6px 0; padding-left:24px; } li { margin:6px 0; }
 .time { display:grid; grid-template-columns:112px 1fr 44px; gap:8px; align-items:center; width:100%; margin:4px 0; }
 .time i { display:block; height:10px; background:#2a78d6; min-width:1px; } .time[aria-pressed=true] i { background:#86b6ef; }
+.inside h1 { display:none; } .inside main { padding-top:0; }
 [hidden] { display:none !important; }
 @media (max-width:900px) { .layout { grid-template-columns:minmax(0,1fr); } #log { max-height:none; } .chat { flex-direction:column-reverse; justify-content:flex-end; } form { margin:0 0 4px; } }
 </style>
@@ -197,6 +198,7 @@ function show(box, q, from, all) {
       b.type = "button"; b.setAttribute("aria-pressed", i === 0);
       b.onclick = () => { state.focus = i; mode = "drivers"; list.querySelectorAll("button").forEach((n, k) => n.setAttribute("aria-pressed", k === i)); paint(); };
       li.append(b, node("p", "Members " + round(d.typical, d.field) + " " + s.unit + " " + WORDS[d.field][0] + " there tend to be " + round(Math.abs(d.effect), q.field) + " " + t.unit + " " + WORDS[q.field][sign ? 0 : 1] + " here (correlation " + d.total.toFixed(2).replace("-", "−") + ").", "soft"));
+      if (from < q.lead && d.field === q.field && Sensitivity.distance(d.lat, d.lon, q.lat, q.lon) < 600) li.append(node("p", "This is the same difference, already present nearby. Try an earlier time to see where it came from.", "soft"));
       list.append(li);
     });
     body.append(list);
@@ -259,6 +261,14 @@ intro.append(node("p", "Ask about precipitation, 925 mb wind, sea-level pressure
 for (const t of ["What’s driving the uncertainty in 925 mb wind near Montauk at " + end + " hours?", "Why is rain uncertain near Boston at " + end + " hours?"]) { const b = node("button", t); b.type = "button"; b.onclick = () => ask(t); const r = node("div", null, "row"); r.append(b); intro.append(r); }
 $$("log").append(intro);
 paint();
+if (window.parent !== window) {
+  document.body.className = "inside";
+  // The app passes on questions from the maps.
+  window.addEventListener("message", event => {
+    if (event.origin === window.location.origin && event.source === window.parent && typeof event.data.ask === "string") ask(event.data.ask);
+  });
+  window.parent.postMessage({ready: true}, window.location.origin);
+}
 </script>
 </body>
 </html>

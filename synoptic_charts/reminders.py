@@ -12,6 +12,15 @@ class Reminder:
 
 
 REMINDERS = {
+    "surface": Reminder(
+        "Sea-level pressure, 1000-500 mb thickness, and precipitation over the last few hours.",
+        "Thickness = (Rd Tv / g) ln(1000/500), so 6 dam is about 3 °C in layer-mean virtual temperature",
+        "Pressure lines crossing thickness lines mean warm or cold advection. The surface low "
+        "lies near the warm side of the thickness gradient, and occludes as it moves into the "
+        "cold air. The 540 line, in bold, is a rough rain-snow guide.",
+        "The 540 line is a layer mean: it misses warm layers aloft and shallow cold air. "
+        "Sea-level pressure is unreliable over high ground.",
+    ),
     "vorticity_advection": Reminder(
         "Where the 500 mb flow carries in more cyclonic absolute vorticity.",
         "−V·∇(ζ + f)",

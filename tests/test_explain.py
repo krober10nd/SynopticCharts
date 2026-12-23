@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from synoptic_charts.dynamics import SphereGrid
-from synoptic_charts.explain import FIELDS, SPECS, explain_fields, find_examples
+from synoptic_charts.explain import FIELDS, SPECS, SURFACE_FIELDS, explain_fields, find_examples
 from synoptic_charts.reminders import REMINDERS
 from synoptic_charts.viewer import LambertMap, write_page
 
@@ -42,12 +42,15 @@ def storm(mountain=False):
     if mountain:
         pressure[(np.abs(LON + 70) < 2)] = 80000.0
     fields[("pressure", None)] = pressure
-    return {key: fields[key] for key in FIELDS}, lat, lon
+    fields[("height", 1000)] = 120 - 60 * np.tanh(y) + wave(-70, 80)
+    fields[("mslp", None)] = 1013 + fields[("height", 1000)] / 8 - 15
+    fields[("precipitation", None)] = np.maximum(0, wave(-65, 14))
+    return {key: fields[key] for key in FIELDS + SURFACE_FIELDS}, lat, lon
 
 
 def explanation(**kwargs):
     fields, lat, lon = storm(**kwargs)
-    return explain_fields(fields, lat, lon, REGION, "TEST", datetime(2026, 12, 22), 48)
+    return explain_fields(fields, lat, lon, REGION, "TEST", datetime(2026, 12, 22), 48, 3)
 
 
 def panel(result, key):
@@ -55,7 +58,7 @@ def panel(result, key):
 
 
 def test_every_diagnostic_has_a_reminder():
-    assert {s.key for s in SPECS} == set(REMINDERS)
+    assert {"surface"} | {s.key for s in SPECS} == set(REMINDERS)
 
 
 @pytest.mark.parametrize("key, trough", [("vorticity_advection", -80), ("q_vector", -77),
@@ -106,6 +109,12 @@ def test_page_is_complete(tmp_path):
     write_page(explanation(), path, lines=[])
     text = path.read_text(encoding="utf-8")
     data = json.loads(re.search(r"const panels = (.*);\n", text).group(1))
-    assert [p["title"] for p in data] == [s.title for s in SPECS]
+    assert [p["title"] for p in data] == ["Surface"] + [s.title for s in SPECS]
     assert all(p["views"][0]["image"] and p["reminder"]["Careful"] for p in data)
     assert "http://" not in text.replace("http://www.w3.org/2000/svg", "") and "https://" not in text
+
+
+def test_surface_low_is_marked_where_it_is():
+    lows = [c for c in explanation().surface.centers if c[0] == "L"]
+    assert len(lows) == 1
+    assert abs(lows[0][2] + 70) < 2

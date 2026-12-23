@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SynopticCharts</title>
+<style>
+:root { color-scheme: light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; }
+* { box-sizing: border-box; }
+html, body { height:100%; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.4 system-ui, sans-serif; display:flex; flex-direction:column; }
+header { border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:12px 20px; align-items:end; }
+h1 { font-size:1.1rem; margin:0; align-self:center; }
+label { display:grid; gap:2px; font-size:.85rem; color:var(--soft); }
+select, button { font:inherit; color:var(--ink); background:#fff; border:1px solid #8c8b86; border-radius:6px; padding:6px 10px; min-height:44px; }
+button { cursor:pointer; } button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+:is(select, button, input):focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
+.group { display:flex; gap:8px; }
+.time { flex:1 1 320px; display:grid; grid-template-columns:44px 1fr 44px; gap:8px; align-items:center; }
+.time output { grid-column:1 / -1; font-size:.95rem; } .time button { padding:0; }
+input[type=range] { width:100%; min-height:44px; accent-color:var(--ink); }
+#content { flex:1; position:relative; min-height:0; padding-top:12px; }
+iframe { border:0; width:100%; height:100%; display:block; }
+#message { max-width:520px; margin:10vh auto; padding:0 16px; }
+#message p { margin:8px 0; } #message .soft { color:var(--soft); }
+progress { width:100%; accent-color:#2a78d6; }
+[hidden] { display:none !important; }
+@media (max-width:700px) { html, body { height:auto; } body { min-height:100%; } iframe { height:1400px; } }
+</style>
+</head>
+<body>
+<header>
+<h1>SynopticCharts</h1>
+<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="ask" type="button">Ask</button></div>
+<label id="modelbox">Model<select id="model"></select></label>
+<label>Run<select id="cycle"></select></label>
+<label id="regionbox">Region<select id="region"></select></label>
+<div class="time" id="timebox"><output id="valid"></output><button id="back" type="button" aria-label="Earlier">◀</button><input id="lead" type="range" min="0" step="1" aria-label="Forecast time"><button id="next" type="button" aria-label="Later">▶</button></div>
+</header>
+<div id="content">
+<div id="message" role="status"><p id="headline"></p><p id="detail" class="soft"></p><progress id="progress"></progress><button id="retry" type="button">Try again</button></div>
+<iframe id="frame" title="Maps" hidden></iframe>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+let options, view = "maps", map = "", question = null, turn = 0, delay = 0;
+const start = c => Date.UTC(+c.slice(0, 4), +c.slice(4, 6) - 1, +c.slice(6, 8), +c.slice(8));
+const day = t => { const d = new Date(t); return DAY[d.getUTCDay()] + " " + d.getUTCDate() + ", " + String(d.getUTCHours()).padStart(2, "0") + " UTC"; };
+const fill = (select, entries, keep) => { select.replaceChildren(...entries.map(([v, t]) => new Option(t, v))); if (entries.some(e => e[0] === keep)) select.value = keep; };
+const times = () => options.models[$("model").value];
+const lead = () => times()[+$("lead").value];
+
+function controls() {
+  const ensemble = view === "ask";
+  $("maps").setAttribute("aria-pressed", !ensemble); $("ask").setAttribute("aria-pressed", ensemble);
+  $("modelbox").hidden = $("regionbox").hidden = ensemble;
+  const runs = options.cycles[ensemble ? "GEFS" : $("model").value];
+  fill($("cycle"), runs.map(c => [c, day(start(c))]), $("cycle").value);
+  $("lead").max = times().length - 1;
+  label();
+}
+function label() {
+  const text = day(start($("cycle").value) + lead() * 3600e3) + " (" + lead() + " hours)";
+  $("valid").textContent = view === "ask" ? "Times up to " + day(start($("cycle").value) + Math.max(48, Math.ceil(lead() / 12) * 12) * 3600e3) : text;
+  $("lead").setAttribute("aria-valuetext", text);
+}
+function tell(headline, detail, busy, retry) {
+  $("frame").hidden = true; $("message").hidden = false;
+  $("headline").textContent = headline; $("detail").textContent = detail;
+  $("progress").hidden = !busy; $("retry").hidden = !retry;
+}
+async function show() {
+  const mine = ++turn;
+  const body = {kind: view, cycle: $("cycle").value, lead: lead()};
+  if (view === "maps") Object.assign(body, {model: $("model").value, region: $("region").value});
+  const what = view === "ask" ? "Downloading the 31 ensemble members" : "Downloading and drawing the maps";
+  const expect = view === "ask" ? "This takes a few minutes the first time. After that the page opens at once, and answers need no connection." : "About half a minute the first time. After that it opens at once.";
+  try {
+    let r = await (await fetch("/api/build", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json();
+    const key = r.key;
+    while (mine === turn && (r.state === "working" || r.state === "waiting")) {
+      tell(r.state === "waiting" ? "Waiting for earlier work to finish" : what, expect + (r.seconds > 5 ? " " + r.seconds + " seconds so far." : ""), true, false);
+      await new Promise(done => setTimeout(done, 1000));
+      if (mine === turn) r = await (await fetch("/api/status?key=" + key)).json();
+    }
+    if (mine !== turn) return;
+    if (r.state !== "ready") { tell("This could not be made.", r.message || "", false, true); return; }
+    $("frame").title = view === "ask" ? "Ask what drives the uncertainty" : "Maps";
+    $("frame").onload = () => { if (mine === turn) { $("message").hidden = true; $("frame").hidden = false; } };
+    // The frame is replaced rather than navigated, so Back leaves the app.
+    $("frame").contentWindow.location.replace(r.url + (view === "maps" && map ? "#" + encodeURIComponent(map) : ""));
+  } catch (error) {
+    if (mine === turn) tell("The app is not responding.", "Check that it is still running in the terminal where you started it.", false, true);
+  }
+}
+const soon = () => { label(); turn++; clearTimeout(delay); delay = setTimeout(show, 500); };
+function go(next) { view = next; controls(); show(); }
+function move(step) { $("lead").value = +$("lead").value + step; soon(); }
+$("maps").onclick = () => go("maps"); $("ask").onclick = () => go("ask");
+$("model").onchange = () => {
+  const old = Math.min(+$("lead").dataset.hours, 120);
+  controls(); $("lead").value = times().reduce((best, t, i) => Math.abs(t - old) < Math.abs(times()[best] - old) ? i : best, 0); label(); show();
+};
+$("cycle").onchange = $("region").onchange = () => { label(); show(); };
+$("lead").oninput = () => { $("lead").dataset.hours = lead(); soon(); };
+$("back").onclick = () => move(-1); $("next").onclick = () => move(1); $("retry").onclick = show;
+window.addEventListener("message", event => {
+  if (event.origin !== window.location.origin || event.source !== $("frame").contentWindow) return;
+  if (typeof event.data.map === "string") map = event.data.map;
+  if (typeof event.data.ask === "string") {
+    question = event.data.ask;
+    // Keep the same run if the ensemble has it.
+    const run = $("cycle").value; view = "ask"; controls();
+    if (options.cycles.GEFS.includes(run)) $("cycle").value = run;
+    else question = question.replace(/at (\d+) hours/, (all, h) => "at " + Math.round((start(run) - start($("cycle").value)) / 3600e3 + +h) + " hours");
+    label(); show();
+  }
+  if (event.data.ready && question) { $("frame").contentWindow.postMessage({ask: question}, window.location.origin); question = null; }
+});
+(async () => {
+  options = await (await fetch("/api/options")).json();
+  fill($("model"), Object.keys(options.models).map(m => [m, m])); fill($("region"), Object.entries(options.regions), "NORTHEAST");
+  $("lead").max = times().length - 1; $("lead").value = times().indexOf(24); $("lead").dataset.hours = 24;
+  go("maps");
+})();
+</script>
+</body>
+</html>
