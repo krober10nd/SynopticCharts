@@ -920,15 +920,20 @@ class ModelDownloader:
         Returns:
             GRIB2 search string for Herbie
         """
+        # GFS files hold both an instantaneous record ("24 hour fcst") and a
+        # period average ("18-24 hour ave fcst") for rate and type. Take the
+        # instantaneous one so precipitation matches the pressure field.
+        instant = r"(?:anl|\d+ (?:hour|day) fcst)"
+
         # GFS search strings
         gfs_search_strings = {
             "mslp": ":PRMSL:mean sea level:",
-            "precip_rate": ":PRATE:surface:",
+            "precip_rate": f":PRATE:surface:{instant}",
             "precip_accum": ":APCP:surface:",
-            "rain": ":CRAIN:surface:",
-            "snow": ":CSNOW:surface:",
-            "frzr": ":CFRZR:surface:",
-            "sleet": ":CICEP:surface:",
+            "rain": f":CRAIN:surface:{instant}",
+            "snow": f":CSNOW:surface:{instant}",
+            "frzr": f":CFRZR:surface:{instant}",
+            "sleet": f":CICEP:surface:{instant}",
             "height_500": ":HGT:500 mb:",
             "height_1000": ":HGT:1000 mb:"
         }

@@ -63,5 +63,5 @@ def test_each_search_matches_exactly_one_record(config, model):
         counts[name] = len(found)
         print(model, name, found)
     if set(counts.values()) != {1}:
-        print("INVENTORY", [r for r in everything if any(k in r for k in (":500", ":1000", "msl", "tp"))][:60])
+        print("INVENTORY", len(everything), everything[:150])
     assert counts == dict.fromkeys(FIELDS[model], 1)
