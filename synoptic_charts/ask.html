@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What drives the uncertainty?</title>
+<style>
+:root { color-scheme: light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:1400px; margin:auto; padding:16px; }
+h1 { font-size:1.25rem; margin:0; } p { margin:6px 0; }
+.soft { color:var(--soft); font-size:.9rem; }
+.layout { display:grid; gap:20px; grid-template-columns:minmax(0,1fr) 400px; margin-top:12px; }
+.map { position:relative; } canvas { width:100%; display:block; cursor:crosshair; background:#e4e3df; }
+.pin { position:absolute; transform:translate(-50%,-50%); width:28px; height:28px; border-radius:50%; background:var(--ink); color:#fff; border:2px solid #fff; display:grid; place-items:center; font-weight:700; pointer-events:none; }
+.place { position:absolute; transform:translate(-50%,-50%) rotate(45deg); width:16px; height:16px; background:#eda100; border:2px solid var(--ink); pointer-events:none; }
+.tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:4px; padding:4px 8px; font-size:.85rem; white-space:nowrap; }
+.bar { height:12px; margin-top:10px; } .scale { display:flex; justify-content:space-between; font-size:.85rem; color:var(--soft); }
+button { font:inherit; color:inherit; background:#fff; border:1px solid var(--line); border-radius:6px; padding:8px 12px; min-height:44px; cursor:pointer; text-align:left; }
+button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+button:focus-visible, input:focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
+.row { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+.chat { display:flex; flex-direction:column; min-height:0; }
+#log { overflow-y:auto; max-height:calc(100vh - 220px); padding-right:4px; }
+.asked { background:#e9e8e3; border-radius:6px; padding:8px 12px; margin:16px 0 8px; }
+form { display:flex; gap:8px; margin-top:10px; } input { flex:1; min-width:0; font:inherit; padding:8px 12px; min-height:44px; border:1px solid #8c8b86; border-radius:6px; background:#fff; color:inherit; }
+ol { margin:6px 0; padding-left:24px; } li { margin:6px 0; }
+.time { display:grid; grid-template-columns:112px 1fr 44px; gap:8px; align-items:center; width:100%; margin:4px 0; }
+.time i { display:block; height:10px; background:#2a78d6; min-width:1px; } .time[aria-pressed=true] i { background:#86b6ef; }
+[hidden] { display:none !important; }
+@media (max-width:900px) { .layout { grid-template-columns:minmax(0,1fr); } #log { max-height:none; } .chat { flex-direction:column-reverse; justify-content:flex-end; } form { margin:0 0 4px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>What drives the uncertainty?</h1>
+<p class="soft" id="run"></p>
+<div class="layout">
+<section>
+<div class="map" id="map"><canvas id="canvas" role="img"></canvas><div class="tip" id="tip" hidden></div></div>
+<div class="bar" id="bar"></div>
+<div class="scale"><span id="low"></span><span id="middle"></span><span id="high"></span></div>
+<div class="row" id="modes" role="group" aria-label="Map"></div>
+<p class="soft" id="caption"></p>
+</section>
+<section class="chat">
+<div id="log" aria-live="polite"></div>
+<form id="form"><input id="question" aria-label="Your question" placeholder="Ask about a variable, place and time" autocomplete="off"><button>Ask</button></form>
+</section>
+</div>
+<p class="soft">Drivers are differences between ensemble members that go with differences in the forecast you ask about. That is association, not proof of cause, and it assumes a straight-line relation. Only features that differ between the members can show up, and one ensemble can be too confident.</p>
+</main>
+<script>$sensitivity</script>
+<script>$questions</script>
+<script>
+"use strict";
+const E = Sensitivity.load($data);
+const $$ = id => document.getElementById(id);
+const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WORDS = {z500: ["higher", "lower"], mslp: ["higher", "lower"], t850: ["warmer", "colder"], pwat: ["moister", "drier"], wind925: ["stronger", "weaker"], precip: ["wetter", "drier"]};
+const time = h => { const t = new Date(E.cycle + h * 3600e3); return DAY[t.getUTCDay()] + " " + String(t.getUTCHours()).padStart(2, "0") + " UTC"; };
+const round = (v, key) => v.toFixed(E.quantities[key].decimals).replace("-", "−");
+const at = (lat, lon) => Math.abs(lat).toFixed(0) + "°" + (lat < 0 ? "S" : "N") + " " + Math.abs(lon).toFixed(0) + "°" + (lon < 0 ? "W" : "E");
+const node = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+const capital = s => s[0].toUpperCase() + s.slice(1);
+
+// Lambert conformal map of the whole domain.
+const rad = Math.PI / 180, P1 = 30 * rad, P2 = 55 * rad, LON0 = -105;
+const tan = p => Math.tan(Math.PI / 4 + p / 2);
+const N = Math.log(Math.cos(P1) / Math.cos(P2)) / Math.log(tan(P2) / tan(P1)), F = Math.cos(P1) * tan(P1) ** N / N;
+const raw = (lat, lon) => { const r = F / tan(lat * rad) ** N, a = N * (lon - LON0) * rad; return [r * Math.sin(a), r * Math.cos(a)]; };
+const box = (() => { const xs = [], ys = []; for (let i = 0; i <= 60; i++) for (const [a, o] of [[24, -140 + 80 * i / 60], [58, -140 + 80 * i / 60]]) { const [x, y] = raw(a, o); xs.push(x); ys.push(y); } return {x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)}; })();
+const W = 1100, H = Math.round(W * box.h / box.w);
+const forward = (lat, lon) => { const [x, y] = raw(lat, lon); return [(x - box.x) / box.w * W, (y - box.y) / box.h * H]; };
+const inverse = (px, py) => { const x = px / W * box.w + box.x, y = py / H * box.h + box.y, r = Math.hypot(x, y); return [2 * Math.atan((F / r) ** (1 / N)) / rad - 90, LON0 + Math.atan2(x, y) / rad / N]; };
+$$("canvas").width = W; $$("canvas").height = H;
+const NX = E.lon.length, NY = E.lat.length, DY = E.lat[1] - E.lat[0], DX = E.lon[1] - E.lon[0];
+function sample(a, lat, lon) {
+  const y = (lat - E.lat[0]) / DY, x = (lon - E.lon[0]) / DX, i = Math.floor(y), j = Math.floor(x);
+  if (i < 0 || j < 0 || i >= NY - 1 || j >= NX - 1) return NaN;
+  const t = y - i, s = x - j, p = i * NX + j;
+  return (a[p] * (1 - s) + a[p + 1] * s) * (1 - t) + (a[p + NX] * (1 - s) + a[p + NX + 1] * s) * t;
+}
+function ramp(stops) {
+  const c = stops.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
+  return u => { const x = Math.max(0, Math.min(1, u)) * (c.length - 1), i = Math.min(c.length - 2, Math.floor(x)); return c[i].map((v, k) => v + (c[i + 1][k] - v) * (x - i)); };
+}
+const DIVERGE = ["#104281", "#3987e5", "#b7d3f6", "#f0efec", "#f6c1c1", "#e34948", "#8f1f1f"], SPREAD = ["#f0efec", "#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"];
+
+function segments(a, level) {
+  const out = [], cut = (p, q, u, v) => { const t = (level - u) / (v - u); return [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]; };
+  for (let i = 0; i < NY - 1; i++) for (let j = 0; j < NX - 1; j++) {
+    const k = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], v = k.map(([y, x]) => a[y * NX + x]);
+    if (v.some(z => z !== z)) continue;
+    const hit = [];
+    for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; if (v[e] >= level !== v[f] >= level) hit.push(cut(k[e], k[f], v[e], v[f])); }
+    for (let h = 0; h + 1 < hit.length; h += 2) out.push([hit[h], hit[h + 1]].map(([y, x]) => forward(E.lat[0] + y * DY, E.lon[0] + x * DX)));
+  }
+  return out;
+}
+let state = null, mode = "drivers", shown = null;
+function spreadOf(field, lead) {
+  const b = E.blocks[field + "@" + lead], out = new Float32Array(E.points);
+  for (let p = 0; p < E.points; p++) { let s = 0; for (let m = 0; m < E.members; m++) s += (b.q[m * E.points + p] * b.scale[p]) ** 2; out[p] = Number.isFinite(b.mean[p]) ? Math.sqrt(s / (E.members - 1)) : NaN; }
+  return out;
+}
+function paint() {
+  const c = $$("canvas").getContext("2d"), image = c.createImageData(W, H);
+  const drivers = mode === "drivers" && state && state.result.maps.length;
+  const pick = state && state.result.drivers[state.focus];
+  const field = drivers ? (pick ? pick.field : E.states[0]) : (state ? state.q.field : "z500");
+  const lead = drivers ? state.from : (state ? state.q.lead : E.leads[E.leads.length - 1]);
+  const values = drivers ? (pick ? pick.map : state.result.maps[0]) : spreadOf(field, lead);
+  const q = E.quantities[field], color = ramp(drivers ? DIVERGE : SPREAD);
+  const finite = Array.from(values).filter(Number.isFinite).sort((a, b) => a - b);
+  const top = drivers ? 1 : Math.max(1e-6, finite[Math.floor(finite.length * 0.99)]);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const [lat, lon] = inverse(x, y), v = sample(values, lat, lon), k = 4 * (y * W + x);
+    const rgb = v === v ? color(drivers ? (Math.round(v * 10) / 10 + 1) / 2 : v / top) : [217, 216, 212];
+    image.data[k] = rgb[0]; image.data[k + 1] = rgb[1]; image.data[k + 2] = rgb[2]; image.data[k + 3] = 255;
+  }
+  c.putImageData(image, 0, 0);
+  c.lineJoin = "round"; c.strokeStyle = "#8c8b86"; c.lineWidth = 1; c.beginPath();
+  for (const line of E.lines) line.forEach(([lon, lat], i) => { const [x, y] = forward(lat, lon); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  c.stroke();
+  const mean = E.blocks[field + "@" + lead].mean, ok = Array.from(mean).filter(Number.isFinite);
+  const lo = ok.reduce((a, b) => Math.min(a, b)), hi = ok.reduce((a, b) => Math.max(a, b));
+  c.strokeStyle = "#0b0b0b"; c.lineWidth = 1.3; c.font = "bold 14px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+  const labels = [];
+  for (let level = Math.ceil(lo / q.step) * q.step; level <= hi; level += q.step) {
+    const s = segments(mean, level);
+    c.beginPath(); for (const [a, b] of s) { c.moveTo(...a); c.lineTo(...b); } c.stroke();
+    for (const column of [0.3, 0.72]) {
+      const spot = s.map(g => g[0]).filter(g => g[1] > 20 && g[1] < H - 20).sort((a, b) => Math.abs(a[0] - column * W) - Math.abs(b[0] - column * W))[0];
+      if (spot && Math.abs(spot[0] - column * W) < 60 && !labels.some(l => Math.hypot(l[0] - spot[0], l[1] - spot[1]) < 42)) labels.push([...spot, level]);
+    }
+  }
+  c.lineWidth = 4; c.strokeStyle = "#fff"; c.fillStyle = "#0b0b0b";
+  for (const [x, y, level] of labels) { c.strokeText(level, x, y); c.fillText(level, x, y); }
+  document.querySelectorAll(".pin, .place").forEach(n => n.remove());
+  const mark = (lat, lon, n) => { const [x, y] = forward(lat, lon); n.style.left = x / W * 100 + "%"; n.style.top = y / H * 100 + "%"; $$("map").append(n); };
+  if (drivers) state.result.drivers.forEach((d, i) => {
+    const near = new Float32Array(E.points);
+    for (const p of d.cells) for (const o of [0, 1, -1, NX, -NX]) if (p + o >= 0 && p + o < E.points) near[p + o] = Math.max(0, d.map[p + o] * Math.sign(d.r)) || 0;
+    // A shift shows as opposite signs, so outline the far side as well.
+    const far = new Float32Array(E.points);
+    if (d.change === "position") for (let p = 0; p < E.points; p++) {
+      const v = -d.map[p] * Math.sign(d.r);
+      if (v > 0 && Sensitivity.distance(d.feature.lat, d.feature.lon, E.lat[Math.floor(p / NX)], E.lon[p % NX]) < 1500) far[p] = v;
+    }
+    const edge = segments(near, d.cut).concat(segments(far, d.cut));
+    for (const [width, ink, dash] of [[7, "#fff", []], [3, "#0b0b0b", i === state.focus ? [] : [6, 5]]]) {
+      c.lineWidth = width; c.strokeStyle = ink; c.setLineDash(dash); c.beginPath();
+      for (const [a, b] of edge) { c.moveTo(...a); c.lineTo(...b); } c.stroke();
+    }
+    c.setLineDash([]);
+    mark(d.lat, d.lon, node("div", i + 1, "pin"));
+  });
+  if (state) mark(state.q.lat, state.q.lon, node("div", null, "place"));
+  shown = {values, drivers, field};
+  $$("bar").style.background = "linear-gradient(90deg," + (drivers ? DIVERGE : SPREAD) + ")";
+  if (drivers) {
+    const [up, down] = WORDS[state.q.field];
+    $$("low").textContent = "−1: " + down + " there"; $$("high").textContent = up + " there: +1"; $$("middle").textContent = "correlation";
+    $$("caption").textContent = "Color: how higher " + q.name + " at " + time(lead) + " goes with the forecast at the diamond, " + time(state.q.lead) + ". Lines: ensemble mean " + q.name + " (" + q.unit + "). Outlines: the drivers.";
+  } else {
+    $$("low").textContent = "0"; $$("high").textContent = round(top, field) + " " + q.unit; $$("middle").textContent = "spread between members";
+    $$("caption").textContent = "Color: spread in " + q.name + " at " + time(lead) + " (one standard deviation). Lines: ensemble mean (" + q.unit + ").";
+  }
+  $$("canvas").setAttribute("aria-label", $$("caption").textContent);
+  $$("modes").replaceChildren(...(state ? [["drivers", "Drivers"], ["spread", "Spread in " + E.quantities[state.q.field].name]] : []).map(([key, label]) => {
+    const b = node("button", label); b.type = "button"; b.setAttribute("aria-pressed", mode === key); b.onclick = () => { mode = key; paint(); }; return b;
+  }));
+}
+
+function describe(d) {
+  const q = E.quantities[d.field], f = d.feature;
+  if (!f) return q.name + " near " + at(d.lat, d.lon);
+  const name = "the " + f.kind + " near " + at(f.lat, f.lon);
+  return d.change === "beside" ? q.name + " near " + at(d.lat, d.lon) + ", beside " + name : "the " + d.change + " of " + name;
+}
+let last = null;
+function show(box, q, from, all) {
+  const result = Sensitivity.analyze(E, q.field, q.lead, q.lat, q.lon, from);
+  const t = E.quantities[q.field];
+  state = {q, from, result, focus: 0}; mode = "drivers";
+  const body = node("div");
+  if (!result.drivers.length || result.skill < 0.1) {
+    body.append(node("p", "No reliable driver " + (q.lead - from) + " hours earlier. " + (result.drivers.length ? "The areas outlined are correlated, but did not hold up when members were left out of the search." : "No area stands out from chance with " + E.members + " members.")));
+  } else body.append(node("p", "At " + time(from) + ", " + (q.lead - from ? (q.lead - from) + " hours earlier" : "the same time") + ", the spread goes with:"));
+  if (result.drivers.length) {
+    const list = node("ol");
+    result.drivers.forEach((d, i) => {
+      const s = E.quantities[d.field], sign = d.total > 0;
+      const li = node("li"), b = node("button", capital(describe(d)) + ".");
+      b.type = "button"; b.setAttribute("aria-pressed", i === 0);
+      b.onclick = () => { state.focus = i; mode = "drivers"; list.querySelectorAll("button").forEach((n, k) => n.setAttribute("aria-pressed", k === i)); paint(); };
+      li.append(b, node("p", "Members " + round(d.typical, d.field) + " " + s.unit + " " + WORDS[d.field][0] + " there tend to be " + round(Math.abs(d.effect), q.field) + " " + t.unit + " " + WORDS[q.field][sign ? 0 : 1] + " here (correlation " + d.total.toFixed(2).replace("-", "−") + ").", "soft"));
+      list.append(li);
+    });
+    body.append(list);
+  }
+  if (result.skill >= 0.1) body.append(node("p", (result.drivers.length > 1 ? "Together they account for" : "It accounts for") + " about " + Math.round(result.skill * 100) + "% of the spread, tested on members left out of the search."));
+  body.append(node("p", "How much of the spread each earlier time explains:", "soft"));
+  for (const [h, s] of all) {
+    const b = node("button", null, "time"), bar = node("i");
+    b.type = "button"; b.setAttribute("aria-pressed", h === from); bar.style.width = s * 100 + "%";
+    b.append(node("span", time(h)), bar, node("span", Math.round(s * 100) + "%"));
+    b.onclick = () => show(box, q, h, all);
+    body.append(b);
+  }
+  box.replaceChildren(body);
+  paint();
+}
+function ask(text) {
+  const q = Questions.read(text, last, E.leads, E.cycle);
+  const block = node("div"); block.append(node("p", text, "asked")); $$("log").append(block);
+  const say = t => block.append(node("p", t));
+  if (q.problem) { if (q.keep) last = q.keep; say(q.problem); block.scrollIntoView({block: "nearest"}); return; }
+  if (!E.blocks[q.field + "@" + q.lead]) { say("That variable starts at the first forecast time."); return; }
+  const values = Sensitivity.target(E, q.field, q.lead, q.lat, q.lon), t = E.quantities[q.field];
+  if (!values) { say("That place is outside the map, or this level is below ground there."); return; }
+  last = q;
+  const sorted = Array.from(values).sort((a, b) => a - b), avg = sorted.reduce((a, b) => a + b) / sorted.length;
+  say(capital(t.name) + " near " + q.place + ", " + time(q.lead) + " (" + q.lead + " hours): members average " + round(avg, q.field) + " " + t.unit + ", from " + round(sorted[0], q.field) + " to " + round(sorted[sorted.length - 1], q.field) + ".");
+  for (const n of q.notes) say(n);
+  if (sorted[sorted.length - 1] - sorted[0] < {precip: 1, wind925: 3, mslp: 1, t850: 0.7, z500: 1, pwat: 1.5}[q.field]) { say("The members nearly agree, so there is little uncertainty to explain."); block.scrollIntoView({block: "nearest"}); return; }
+  if (q.field === "precip") { const dry = sorted.filter(v => v < 0.25).length; if (dry > E.members / 4) say(dry + " of " + E.members + " members are nearly dry, so a straight-line estimate is weak here."); }
+  const box = node("div"); block.append(box); box.append(node("p", "Searching the members…", "soft"));
+  block.scrollIntoView({block: "nearest"});
+  setTimeout(() => {
+    const earlier = E.leads.filter(h => h < q.lead), all = earlier.concat(q.lead).map(h => [h, Sensitivity.skill(E, h, values, 2)]);
+    let from;
+    if (q.back) from = earlier.reduce((a, b) => Math.abs(b - (q.lead - q.back)) < Math.abs(a - (q.lead - q.back)) ? b : a);
+    else { const best = Math.max(...all.slice(0, -1).map(x => x[1])); from = best >= 0.1 ? all.find(x => x[1] >= Math.max(0.1, best / 2))[0] : earlier[earlier.length - 1]; }
+    show(box, q, from, all);
+    block.firstChild.scrollIntoView({block: "nearest"});
+  }, 30);
+}
+$$("form").onsubmit = event => { event.preventDefault(); const text = $$("question").value.trim(); if (text) { $$("question").value = ""; ask(text); } };
+const position = event => { const b = $$("canvas").getBoundingClientRect(); return [(event.clientX - b.left) / b.width * W, (event.clientY - b.top) / b.height * H, b]; };
+$$("canvas").onclick = event => {
+  const [x, y] = position(event), [lat, lon] = inverse(x, y);
+  const where = Math.abs(lat).toFixed(1) + "N " + Math.abs(lon).toFixed(1) + "W";
+  if (last && last.field && last.lead) ask("What about " + where + "?");
+  else { $$("question").value = "What drives the uncertainty in 925 mb wind at " + where + " at " + E.leads[E.leads.length - 1] + " hours?"; $$("question").focus(); }
+};
+$$("canvas").onpointermove = event => {
+  const [x, y, b] = position(event), v = sample(shown.values, ...inverse(x, y)), tip = $$("tip");
+  tip.hidden = v !== v; if (v !== v) return;
+  tip.textContent = shown.drivers ? "Correlation " + v.toFixed(2).replace("-", "−") : "Spread " + round(v, shown.field) + " " + E.quantities[shown.field].unit;
+  tip.style.left = Math.min(x / W * b.width + 14, b.width - tip.offsetWidth - 4) + "px"; tip.style.top = Math.max(4, y / H * b.height - 34) + "px";
+};
+$$("canvas").onpointerleave = () => { $$("tip").hidden = true; };
+$$("run").textContent = "Global Ensemble Forecast System, " + E.members + " members, " + time(0) + " run. Forecasts to " + time(E.leads[E.leads.length - 1]) + ".";
+const intro = node("div"), end = E.leads[E.leads.length - 1];
+intro.append(node("p", "Ask about precipitation, 925 mb wind, sea-level pressure, 850 mb temperature, 500 mb height or precipitable water. Tap the map to choose a place."));
+for (const t of ["What’s driving the uncertainty in 925 mb wind near Montauk at " + end + " hours?", "Why is rain uncertain near Boston at " + end + " hours?"]) { const b = node("button", t); b.type = "button"; b.onclick = () => ask(t); const r = node("div", null, "row"); r.append(b); intro.append(r); }
+$$("log").append(intro);
+paint();
+</script>
+</body>
+</html>

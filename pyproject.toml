@@ -58,7 +58,7 @@ Documentation = "https://github.com/krober10nd/SynopticCharts#readme"
 include = ["synoptic_charts*"]
 
 [tool.setuptools.package-data]
-synoptic_charts = ["viewer.html"]
+synoptic_charts = ["*.html", "*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
