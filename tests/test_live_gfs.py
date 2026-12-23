@@ -44,3 +44,24 @@ def test_real_chart(config, model, mode):
     create_chart(model, CYCLE, 24, region="NORTHEAST", output_path=out,
                  config=replace(config, precip_mode=mode))
     assert os.path.getsize(out) > 10_000
+
+
+FIELDS = {
+    "GFS": ["mslp", "height_500", "height_1000", "precip_rate", "rain", "snow", "frzr", "sleet"],
+    "ECMWF": ["mslp", "height_500", "height_1000", "precip_accum"],
+}
+
+
+@pytest.mark.parametrize("model", FIELDS)
+def test_each_search_matches_exactly_one_record(config, model):
+    """Several matches would mean an average and an instantaneous value were mixed."""
+    downloader = ModelDownloader(model, CYCLE, config, 24)
+    everything = list(downloader._herbie.inventory()["search_this"])
+    counts = {}
+    for name in FIELDS[model]:
+        found = list(downloader._herbie.inventory(downloader._get_search_string(name))["search_this"])
+        counts[name] = len(found)
+        print(model, name, found)
+    if set(counts.values()) != {1}:
+        print("INVENTORY", [r for r in everything if any(k in r for k in (":500", ":1000", "msl", "tp"))][:60])
+    assert counts == dict.fromkeys(FIELDS[model], 1)
