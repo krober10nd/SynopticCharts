@@ -52,7 +52,7 @@ chart is strong enough, it says so.
    weather is computed. Later: the European ensemble.
 5. **Wind mixing.** How much of a low-level jet could reach the surface, as a range:
    buoyancy alone, and with shear. Tap a place for its profile and see how a warmer
-   or cooler surface changes the answer. Later: the same across ensemble members,
+   or cooler surface changes the answer. Condensation in cloudy air is allowed for. Later: the same across ensemble members,
    checked against observed gusts.
 6. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.

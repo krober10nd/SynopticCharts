@@ -166,9 +166,9 @@ function drawProfile() {
   const shown = column.levels.filter((l, i, a) => i === 0 || a[i - 1].z < 3000), H = 240, TOP = 24, Y = z => TOP + H * (1 - Math.min(z, 3000) / 3000);
   const parts = [];
   const add = (tag, at, text) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); if (text != null) n.textContent = text; parts.push(n); };
-  const base = column.levels[0].theta + warming, temps = shown.map(l => l.theta).concat(base);
+  const base = column.levels[0].theta + warming, temps = shown.flatMap(l => [l.theta, l.dry]).concat(base), cloudy = shown.some(l => l.dry - l.theta > 0.2);
   for (const [left, wide, title, get, lo, hi, step] of [
-    [44, 214, "Virtual potential temperature (°C)", l => l.theta - 273.15, Math.floor((Math.min(...temps) - 273.15) / 5) * 5, Math.ceil((Math.max(...temps) - 273.15) / 5) * 5, 5],
+    [44, 214, "Virtual potential temperature (°C)", l => l.dry - 273.15, Math.floor((Math.min(...temps) - 273.15) / 5) * 5, Math.ceil((Math.max(...temps) - 273.15) / 5) * 5, 5],
     [290, 214, "Wind (kt)", l => l.speed * 1.943844, 0, Math.max(40, Math.ceil(Math.max(...shown.map(l => l.speed)) * 1.943844 / 20) * 20), 20]]) {
     const X = v => left + wide * (v - lo) / (hi - lo);
     add("rect", {x: left, y: Y(now.highDepth), width: wide, height: Y(0) - Y(now.highDepth), fill: "#ecebe6"});
@@ -180,6 +180,7 @@ function drawProfile() {
     add("clipPath", {id: "clip" + left}); parts[parts.length - 1].innerHTML = '<rect x="' + left + '" y="' + TOP + '" width="' + wide + '" height="' + H + '"/>';
     const at = l => X(get(l)) + "," + (TOP + H * (1 - l.z / 3000));
     add("polyline", {class: "value", points: shown.map(at).join(" "), "clip-path": "url(#clip" + left + ")"});
+    if (left < 100 && cloudy) add("polyline", {points: shown.map(l => X(l.theta - 273.15) + "," + (TOP + H * (1 - l.z / 3000))).join(" "), "clip-path": "url(#clip" + left + ")", fill: "none", stroke: "#0b0b0b", "stroke-width": 2, "stroke-dasharray": "3 3"});
     for (const l of shown) if (l.z <= 3000) add("circle", {cx: X(get(l)), cy: Y(l.z), r: 3, fill: "#2a78d6"});
     if (left < 100 && warming) add("line", {x1: X(base - 273.15), x2: X(base - 273.15), y1: Y(0), y2: Y(now.lowDepth), stroke: "#b3361d", "stroke-width": 2, "stroke-dasharray": "5 4"});
   }
@@ -187,9 +188,9 @@ function drawProfile() {
   $$("plot").setAttribute("aria-label", "Profiles of virtual potential temperature and wind to 3 km");
   $$("verdict").textContent = "Buoyancy alone mixes down " + kt(now.low) + " kt (orange, " + Math.round(now.lowDepth / 10) * 10 + " m deep). With shear, up to " + kt(now.high) + " kt (gray, " + Math.round(now.highDepth / 10) * 10 + " m). The strongest wind in the lowest 1500 m is " + kt(jet.jet) + " kt at " + Math.round(jet.jetHeight / 10) * 10 + " m. " +
     (jet.warming > 0.05 ? "For buoyancy to reach it, the surface air would need to be " + one(jet.warming) + " °C warmer than forecast." : "Buoyancy already reaches it.");
-  const notes = [], below = column.levels.filter(l => l.z <= Math.max(jet.jetHeight, 100));
+  const notes = [];
   if (Number.isFinite(column.gust)) notes.push("The model’s own gust: " + kt(column.gust) + " kt.");
-  if (below.reduce((s, l) => s + l.rh, 0) / below.length > 95) notes.push("The air below the jet is saturated, so mixing is easier than this dry estimate suggests.");
+  if (cloudy) notes.push("Dotted: the stability left after allowing for condensation in cloud, which the estimates use." + (jet.dryWarming - jet.warming > 0.2 ? " Without it, reaching the jet would need " + one(jet.dryWarming) + " °C." : ""));
   if (column.cape > 250) notes.push("CAPE (convective available potential energy) is " + Math.round(column.cape) + " J/kg. Showers could bring down more.");
   if (profiles.coarse) notes.push("This model publishes few low levels, so a shallow inversion may be missed. GFS shows more detail.");
   $$("cautions").replaceChildren(...notes.map(t => make("p", t)));

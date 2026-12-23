@@ -132,7 +132,7 @@ def with_mixing():
     core = np.exp(-(((LAT - 41) / 4) ** 2) - ((LON + 72) / 5) ** 2)
     u = 6 + 34 * core * np.exp(-(((z - 700) / 450) ** 2)) + z / 400
     theta = 285 + np.minimum(z, 500) * 0.007 + z * 0.0025
-    add_mixing(result, Columns(grid.lat, grid.lon, z, theta, u, u * 0, z * 0 + 97,
+    add_mixing(result, Columns(grid.lat, grid.lon, z, theta, u, u * 0, z * 0 + 97, z * 0.003,
                                gust=20 * core + 8, cape=core * 400))
     return result
 

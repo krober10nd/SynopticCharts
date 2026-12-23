@@ -56,10 +56,10 @@ REMINDERS = {
     "mixing": Reminder(
         "How strong a wind turbulence could carry down from above, as a range.",
         "Low: the layer where θv is within 0.5 K of the surface. High: up to where "
-        "Ri = (g/θv₀)(θv − θv₀) z / |V|² passes 0.25",
+        "Ri = (g/θv₀)(θv − θv₀) z / |V|² passes 0.25. In cloud, the moist-adiabatic rise in θv is not counted",
         "A strong jet just above a shallow stable layer, where a little surface warming or a "
         "shower would bring it down. Cold water and snow cover work the other way.",
-        "Potential, not a gust forecast. The high estimate is generous in strong wind. Both use "
-        "dry stability, so they understate mixing in saturated air and showers.",
+        "Potential, not a gust forecast. The high estimate is generous in strong wind. Cloud is "
+        "inferred from humidity, and downdrafts in showers can bring down more than either.",
     ),
 }

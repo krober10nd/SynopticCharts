@@ -10,6 +10,11 @@ this is generous: a 70 kt jet passes the test through an inversion of several
 degrees. Turbulence reaching the jet also does not mean that all of its momentum
 arrives at the surface. That is why it is an upper bound and not the answer.
 
+Cloud. Saturated air that is lifted releases latent heat, so the part of the
+increase in Tv that follows a moist adiabat offers no resistance. That part is
+subtracted before either estimate is made, in proportion to the cloudy share of
+each layer (``latent_allowance``). Where the air is dry, nothing changes.
+
 ``profile.js`` repeats the calculation for the place a reader taps, and the
 tests hold the two together.
 """
@@ -25,6 +30,10 @@ from .dynamics.sphere import GRAVITY
 
 CRITICAL_RICHARDSON = 0.25
 EXCESS_K = 0.5
+CLOUD_HUMIDITY = 90.0  # percent; cloud starts to form within a grid cell above this
+LATENT_HEAT = 2.5e6  # J/kg
+HEAT_CAPACITY = DRY_AIR_GAS_CONSTANT / KAPPA  # J/(kg K)
+VAPOR_GAS_CONSTANT = 461.5
 TOP_M = 3000.0  # nothing above this is considered
 JET_TOP_M = 1500.0  # "aloft" means the strongest wind below this
 KNOTS = 1.943844
@@ -47,6 +56,7 @@ class Columns:
     u: np.ndarray  # m/s
     v: np.ndarray
     humidity: np.ndarray  # relative, percent
+    allowance: np.ndarray  # K; the rise in theta_v that condensation makes free
     gust: Optional[np.ndarray] = None  # the model's own, m/s
     cape: Optional[np.ndarray] = None  # J/kg
 
@@ -62,6 +72,7 @@ class Mixed:
     jet: np.ndarray  # strongest wind below JET_TOP_M, m/s
     jet_height: np.ndarray  # m
     warming: np.ndarray  # surface warming for buoyancy alone to reach the jet, K
+    dry_warming: np.ndarray  # the same, if condensation is ignored
 
 
 def saturation_vapor_pressure(kelvin):
@@ -73,6 +84,39 @@ def saturation_vapor_pressure(kelvin):
 def relative_humidity(q, kelvin, hpa):
     vapor = q * hpa / (0.622 + 0.378 * q)
     return np.clip(100 * vapor / saturation_vapor_pressure(kelvin), 0, 100)
+
+
+def moist_theta_v_gradient(kelvin, hpa):
+    """Rise of theta_v with height along a moist adiabat, K/m. Condensate rains out."""
+    vapor = saturation_vapor_pressure(kelvin)
+    r = 0.622 * vapor / (hpa - vapor)
+    dry = GRAVITY / HEAT_CAPACITY
+    moist = GRAVITY * (1 + LATENT_HEAT * r / (DRY_AIR_GAS_CONSTANT * kelvin)) / (
+        HEAT_CAPACITY + LATENT_HEAT**2 * r / (VAPOR_GAS_CONSTANT * kelvin**2)
+    )
+    theta = kelvin * (1000 / hpa) ** KAPPA
+    # Warming by latent heat, less the vapor lost: dq = -(cp / L)(dry - moist) dz.
+    return theta * (dry - moist) * ((1 + 0.608 * r) / kelvin - 0.608 * HEAT_CAPACITY / LATENT_HEAT)
+
+
+def cloud_fraction(humidity):
+    """Cloudy share of a grid cell from its mean relative humidity (Sundqvist 1989)."""
+    clear = np.clip((100.0 - np.asarray(humidity)) / (100.0 - CLOUD_HUMIDITY), 0, 1)
+    return 1 - np.sqrt(clear)
+
+
+def latent_allowance(height, kelvin, hpa, humidity):
+    """Rise in theta_v above the surface that cloudy air does not resist, K."""
+    rate = cloud_fraction(humidity) * moist_theta_v_gradient(kelvin, hpa)
+    out = np.zeros(height.shape)
+    last_z, last_rate, total = height[0], rate[0], np.zeros(height.shape[1:])
+    for k in range(1, height.shape[0]):
+        valid = np.isfinite(height[k])
+        step = np.where(valid, 0.5 * (rate[k] + last_rate) * (height[k] - last_z), 0)
+        total = total + step
+        out[k] = np.where(valid, total, np.nan)
+        last_z, last_rate = np.where(valid, height[k], last_z), np.where(valid, rate[k], last_rate)
+    return out
 
 
 def make_columns(
@@ -115,14 +159,16 @@ def make_columns(
     def stack(bottom, values):
         return np.concatenate([np.asarray(bottom, dtype=float)[None], np.where(valid, values, np.nan)])
 
+    z = stack(np.full(ps.shape, 10.0), above_ground)
+    humidity = stack(relative_humidity(surface["q"], surface["temperature"], ps),
+                     relative_humidity(q, temperature, p[:, None, None]))
+    pressure = np.concatenate([ps[None], np.broadcast_to(p[:, None, None], temperature.shape)])
+    allowance = latent_allowance(z, stack(surface["temperature"], temperature), pressure, humidity)
     return Columns(
-        np.asarray(lat, dtype=float), np.asarray(lon, dtype=float),
-        stack(np.full(ps.shape, 10.0), above_ground),
+        np.asarray(lat, dtype=float), np.asarray(lon, dtype=float), z,
         stack(surface["temperature"] * (1 + 0.608 * surface["q"]) * (1000 / ps) ** KAPPA, tv * exner),
         stack(surface["u"], u), stack(surface["v"], v),
-        stack(relative_humidity(surface["q"], surface["temperature"], ps),
-              relative_humidity(q, temperature, p[:, None, None])),
-        surface.get("gust"), surface.get("cape"),
+        humidity, allowance, surface.get("gust"), surface.get("cape"),
     )
 
 
@@ -150,7 +196,10 @@ def _layer(z, speed, measure, limit):
 
 def mix(columns: Columns, warming: float = 0.0) -> Mixed:
     """Range of mixing depth and strength, optionally with a warmer surface."""
-    z, theta = columns.height, columns.theta_v
+    z = columns.height
+    # Levels below ground must not count, whatever values they hold.
+    dry_theta = np.where(np.isfinite(z), columns.theta_v, np.nan)
+    theta = dry_theta - columns.allowance
     speed = np.hypot(columns.u, columns.v)
     base = theta[0] + warming
     difference = theta - base
@@ -162,10 +211,14 @@ def mix(columns: Columns, warming: float = 0.0) -> Mixed:
     # Strongest wind in the lowest JET_TOP_M, and the most stable air below it.
     near = np.where(np.isfinite(z) & (z <= JET_TOP_M), speed, -np.inf)
     level = near.argmax(axis=0)[None]
-    warmest = np.fmax.accumulate(theta - theta[0], axis=0)
-    needed = np.maximum(np.take_along_axis(warmest, level, 0)[0] - EXCESS_K, 0)
+
+    def needed(profile):
+        warmest = np.fmax.accumulate(profile - profile[0], axis=0)
+        return np.maximum(np.take_along_axis(warmest, level, 0)[0] - EXCESS_K, 0)
+
     return Mixed(low_depth, low, np.maximum(low_depth, shear_depth), np.maximum(low, sheared),
-                 np.take_along_axis(speed, level, 0)[0], np.take_along_axis(z, level, 0)[0], needed)
+                 np.take_along_axis(speed, level, 0)[0], np.take_along_axis(z, level, 0)[0],
+                 needed(theta), needed(dry_theta))
 
 
 def pack_columns(columns: Columns, region: dict, coarse_levels: bool, most: int = 6000) -> dict:
@@ -191,6 +244,7 @@ def pack_columns(columns: Columns, region: dict, coarse_levels: bool, most: int 
         "levels": int(columns.height.shape[0]), "coarse": coarse_levels,
         "z": encode(cut(columns.height), 1), "theta": encode(cut(columns.theta_v), 100, 300),
         "u": encode(cut(columns.u), 100), "v": encode(cut(columns.v), 100), "rh": encode(cut(columns.humidity), 10),
+        "allowance": encode(cut(columns.allowance), 100),
     }
     for name in ("gust", "cape"):
         field = getattr(columns, name)
