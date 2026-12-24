@@ -78,6 +78,41 @@ def test_a_missing_field_is_named():
         collect(short, "GFS", CYCLE, 48)
 
 
+def test_a_trickle_is_cut_off():
+    """A server that keeps sending a little never trips an ordinary timeout."""
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Server(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            self.send_response(200)
+            self.send_header("Content-Length", str(3 << 20))
+            self.end_headers()
+            try:
+                for _ in range(48):
+                    self.wfile.write(bytes(1 << 16))
+                    time.sleep(0.1 if self.path == "/slow" else 0)
+            except OSError:
+                pass
+
+    web = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{web.server_address[1]}"
+    try:
+        assert len(fields._get(base + "/", limit=2)) == 3 << 20
+        begun = time.monotonic()
+        with pytest.raises(fields.ServerSlow):
+            fields._get(base + "/slow", tries=1, patience=5, limit=1)
+        assert time.monotonic() - begun < 3
+    finally:
+        web.shutdown()
+        web.server_close()
+
+
 def test_a_hanging_server_is_left_alone_for_a_while(monkeypatch):
     asked, clock = [], [1000.0]
 

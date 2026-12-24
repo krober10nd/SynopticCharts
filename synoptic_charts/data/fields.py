@@ -30,7 +30,9 @@ logger = logging.getLogger("synoptic_charts.data.fields")
 
 DOMAIN = (-137.0, -56.0, 14.0, 60.0)  # west, east, south, north
 PAUSE_S = 2.5  # between requests to the grib filter, in each of up to four processes
-PATIENCE_S = 15  # the grib filter usually answers in 2 to 3 s, but sometimes hangs for minutes
+# The grib filter usually takes 2 to 3 s, but sometimes hangs, or trickles, for minutes.
+PATIENCE_S = 15  # without a word
+FILTER_LIMIT_S = 45  # in all
 REST_S = 300  # then the global file is used for this long
 MISSING = 9.999e20
 Key = Tuple[str, Optional[int]]
@@ -127,17 +129,23 @@ def decode(data: bytes) -> Iterator[Record]:
             ec.codes_release(handle)
 
 
-def _get(url: str, headers: Optional[dict] = None, tries: int = 3, patience: float = 60) -> bytes:
+def _get(url: str, headers: Optional[dict] = None, tries: int = 3, patience: float = 60, limit: float = 240) -> bytes:
     import requests
 
     for attempt in range(tries):
         try:
-            reply = requests.get(url, headers=headers, timeout=patience)
-            if reply.status_code in (200, 206):
-                return reply.content
-            if reply.status_code in (403, 404):
-                raise DataFetchError(f"Not available ({reply.status_code})")
-            problem = f"the server answered {reply.status_code}"
+            begun = time.monotonic()
+            with requests.get(url, headers=headers, timeout=patience, stream=True) as reply:
+                if reply.status_code in (403, 404):
+                    raise DataFetchError(f"Not available ({reply.status_code})")
+                if reply.status_code in (200, 206):
+                    parts = []
+                    for part in reply.iter_content(1 << 16):
+                        parts.append(part)
+                        if time.monotonic() - begun > limit:
+                            raise requests.Timeout("The server is too slow")
+                    return b"".join(parts)
+                problem = f"the server answered {reply.status_code}"
         except requests.RequestException as error:
             problem = type(error).__name__
         if attempt + 1 < tries:
@@ -160,7 +168,7 @@ def _filtered(cycle: datetime, lead: int) -> bytes:
     )
     time.sleep(max(0.0, _last_request + PAUSE_S - time.monotonic()))
     _last_request = time.monotonic()
-    data = _get(url, tries=1, patience=PATIENCE_S)
+    data = _get(url, tries=1, patience=PATIENCE_S, limit=FILTER_LIMIT_S)
     if not data.startswith(b"GRIB"):
         raise DataFetchError("The grib filter sent no data")
     return data

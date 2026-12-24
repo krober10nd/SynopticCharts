@@ -221,6 +221,7 @@ def test_app_from_the_command_line(tmp_path):
         while ready < 41 and time.time() - begun < 600:
             time.sleep(5)
             ready = get(f"/days/gfs-{cycle}?lat=40.89&lon=-73.65")["ready"]
+        assert ready == 41, get("/api/progress")["messages"]
         for name, lat, lon in (("Glen Cove", 40.89, -73.65), ("Buffalo", 42.89, -78.88), ("Duluth", 46.79, -92.1), ("Denver", 39.74, -104.99),
                                ("Seattle", 47.61, -122.33), ("Houston", 29.76, -95.37), ("Miami", 25.76, -80.19), ("Caribou", 46.86, -68.01)):
             asked = time.time()
