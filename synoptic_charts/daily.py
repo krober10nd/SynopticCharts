@@ -99,16 +99,14 @@ def precipitation_kind(height, wet) -> str:
     return "rain" if warm[0] else "freezing rain"
 
 
-def feels_like(celsius: float, wind_kt: float, humidity: float) -> float:
+def feels_like(celsius, wind_kt, humidity):
     """National Weather Service wind chill or heat index, in degrees Celsius."""
     f, mph = celsius * 1.8 + 32, wind_kt * 1.15078
-    if f <= 50 and mph >= 3:
-        f = 35.74 + 0.6215 * f - 35.75 * mph**0.16 + 0.4275 * f * mph**0.16
-    elif f >= 80:
-        r = humidity
-        f = (-42.379 + 2.04901523 * f + 10.14333127 * r - 0.22475541 * f * r - 6.83783e-3 * f**2 - 5.481717e-2 * r**2
+    chill = 35.74 + 0.6215 * f - 35.75 * mph**0.16 + 0.4275 * f * mph**0.16
+    r = humidity
+    heat = (-42.379 + 2.04901523 * f + 10.14333127 * r - 0.22475541 * f * r - 6.83783e-3 * f**2 - 5.481717e-2 * r**2
              + 1.22874e-3 * f**2 * r + 8.5282e-4 * f * r**2 - 1.99e-6 * f**2 * r**2)
-    return (f - 32) / 1.8
+    return (np.where((f <= 50) & (mph >= 3), chill, np.where(f >= 80, heat, f)) - 32) / 1.8
 
 
 @dataclass
@@ -193,7 +191,7 @@ def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
     own = None if gust is None or not np.isfinite(gust) else float(gust) * KNOTS
     return Moment(
         about["lead"], datetime.fromisoformat(about["cycle"]) + timedelta(hours=about["lead"]),
-        float(celsius[0]), feels_like(float(celsius[0]), wind, float(column["humidity"][0])), wind,
+        float(celsius[0]), float(feels_like(float(celsius[0]), wind, float(column["humidity"][0]))), wind,
         max(wind, mixed if own is None or jet >= MIXING_JET_KT else own), jet,
         float(cloud) / 100,
         0.0 if cape is None or not np.isfinite(cape) else float(cape),
@@ -436,6 +434,6 @@ def days_at(paths: Sequence[Optional[str]], leads: Sequence[int], cycle: datetim
                 icon=day.icon, also=day.also, label=LABELS[day.icon] + (f"; {LABELS[day.also][0].lower()}{LABELS[day.also][1:]}" if day.also else ""),
                 high=units.temperature(max(m.temperature for m in day.moments)), low=units.temperature(min(m.temperature for m in day.moments)),
                 wet=units.liquid(total) if total >= ICE_MM else "", gust=round(day.gust.gust) if day.gust.gust >= 25 else None,
-                partial=group["total"] < 8, **describe(day, units))
+                partial=group["total"] < 8, hazard=bool(day.icons[0]), **describe(day, units))
         out.append(entry)
     return out

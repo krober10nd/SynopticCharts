@@ -142,6 +142,7 @@ def test_a_storm_day_says_what_when_and_why():
 def test_the_icon_is_what_affects_people_most(change, icon, panel):
     day = on(make(lambda h, m: m.update(change)), "2026-12-25")
     assert (day["icon"], day["panel"]) == (icon, panel)
+    assert day["hazard"] == (icon not in ("rain", "cloud"))
     assert day["text"] and "nan" not in day["text"] and "  " not in day["text"]
 
 

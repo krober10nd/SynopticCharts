@@ -2,6 +2,9 @@
 
 import json
 import os
+import re
+import shutil
+import subprocess
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -78,6 +81,29 @@ def test_what_is_looked_at_goes_first_then_the_rest_of_its_run(library):
     nexts = names([library.executor.finish() for _ in range(5)])
     assert nexts[0] == ("GFS", "2026122200", 60)
     assert {n[1] for n in nexts} == {"2026122200"} and {n[2] for n in nexts[1:]} == {57, 63, 54, 66}
+
+
+def test_members_are_counted_only_once_asked_for_and_never_fill_every_process(tmp_path):
+    library = Library(tmp_path / "library", tmp_path, ByHand(), workers=3)
+    library.plan(NOW)
+    assert not any(k.startswith("members-") for k in library.planned)
+    library.count_members(NOW)
+    made = []
+    while library.executor.jobs:
+        assert sum(k.startswith("members-") for k in library.running) <= 2
+        made.append(library.executor.finish())
+    order = [r["kind"] + r["cycle"] for r in made]
+    members = [n for n, r in enumerate(made) if r["kind"] == "members"]
+    # GFS and ECMWF at 06 UTC first, and the ensemble run that is out by 15 UTC.
+    assert len(members) == 20 and members[0] >= 80 and members[-1] < 83 + 2 * 20 + 5
+    assert [made[n]["lead"] for n in members] == list(range(6, 121, 6)) and "members2026122206" in order
+    assert [s["name"] for s in library.progress()["stages"]] == ["Latest runs", "Ensemble members for the days", "Earlier runs"]
+    assert library.progress()["times"]["members-2026122206"]["48"] == "ready"
+    # Older ensemble runs go sooner than maps do.
+    library.plan(datetime(2026, 12, 23, 3))
+    assert "members-2026122206-6" in library.done
+    library.plan(datetime(2026, 12, 23, 9))
+    assert "members-2026122206-6" not in library.done and "gfs-2026122206-6" in library.done
 
 
 def test_never_more_at_once_than_there_are_processes(library):
@@ -189,6 +215,7 @@ def test_maps_and_profile_for_a_region_and_a_place(server):
 
 def test_days_at_a_place(server):
     days = server("GET", "/days/gfs-2026122200?lat=40.9&lon=-73.6")[1]
+    assert days["days"][0]["members"] is None  # no ensemble run as old as these maps
     assert days["ready"] == 0 and len(days["days"]) >= 5 and all("icon" not in d for d in days["days"])
     assert server("GET", "/days/nam-2026122200?lat=40.9&lon=-73.6")[0] == 400
     assert server("GET", "/days/gfs-2026122200?lat=64&lon=-150")[0] == 400
@@ -243,8 +270,23 @@ def test_opening_page_and_choices(server):
     assert len(server("GET", "/cities")[1]) > 500
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")
+@pytest.mark.parametrize("page", ["app.html", "viewer.html", "trend.html", "ask.html"])
+def test_page_scripts_can_be_read(page, tmp_path):
+    """One name used twice stops a whole page from working."""
+    text = (Path(application.__file__).parent / page).read_text(encoding="utf-8")
+    scripts = [s for s in re.findall(r"<script>(.*?)</script>", text, re.S) if len(s) > 40]
+    assert scripts
+    for script in scripts:
+        # The pages are templates: $$ stands for $, and $name for data.
+        script = script if page == "app.html" else re.sub(r"\$(data|page|band)\b", "null", script.replace("$$", "\0")).replace("\0", "$")
+        (tmp_path / "page.js").write_text(script, encoding="utf-8")
+        done = subprocess.run(["node", "--check", str(tmp_path / "page.js")], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+
+
 @pytest.mark.parametrize("path", ["/page/../../etc/passwd", "/page/none", "/etc/passwd", "/data/gfs-2026122200-24/surface",
-                                  "/base/../x", "/base/other", "/lines/50m", "/page/gfs-2026122200-24"])
+                                  "/base/../x", "/base/other", "/lines/50m", "/page/gfs-2026122200-24", "/data/members-2026122200-24/surface?region=NORTHEAST"])
 def test_serves_nothing_else(server, path):
     assert server("GET", path)[0] == 404
 

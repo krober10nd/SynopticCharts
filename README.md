@@ -31,7 +31,8 @@ you are looking at always goes first.
 
 **It downloads a lot:** about 1.6 GB for the latest runs, 3.2 GB for the three before, and
 1.6 GB more each time new runs come out while it is open. *Pause* stops it from preparing
-more. Finished times are kept on disk, about 1.5 GB for all eight runs, and runs too old to
+more. Choosing a place adds about 300 MB for each ensemble run, to count its members; that is paced to
+respect the server's limit and takes about ten minutes, nearest day first. Finished times are kept on disk, about 1.5 GB for all eight runs, and runs too old to
 be offered are deleted.
 
 ## What the app does
@@ -50,6 +51,11 @@ gusts, and an icon for whatever affects people most. Click a day and the map jum
 that matters, on the chart that explains it, with a few sentences on what is happening and why.
 From there you can see how it changed from run to run, or ask what drives the uncertainty. The
 words are assembled from the same numbers the charts draw; no language model is involved.
+
+- **Official warnings** from the National Weather Service stand above the days, as issued. Click one to
+  read it. If the service cannot be reached, it says so. Your chosen place is sent to weather.gov.
+- **Agreement:** how many of the 31 ensemble members reach each hazard that day, and any hazard that
+  a third of them have but the main run does not.
 
 **Maps.**
 
@@ -150,7 +156,9 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
 - **Days.** Precipitation type comes from the wet-bulb profile (Bourgouin 2000), which has few levels
   in the European model. Snow depth assumes 10 to 1. Levels
   for wind, cold and heat are general ones, not the local National Weather Service criteria. None of
-  this has been scored against observations yet. "Thunderstorms possible" means instability while it
+  this has been scored against observations yet. Member counts are not calibrated chances: members of one
+  model agree with each other more than with the weather. Their gusts are seen only every 6 hours, so
+  brief peaks are missed. "Thunderstorms possible" means instability while it
   rains; it does not judge how severe they could be.
 - **Wind mixing.** In eight past Northeast windstorms the average error was 7.9 kt, against
   9.2 kt for the GFS gust. It did better with a strong jet and worse with less than 50 kt aloft.

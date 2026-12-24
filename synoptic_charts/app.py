@@ -34,6 +34,7 @@ DEFAULT_PORT = 8765
 # Hours after the run time when its files are normally complete.
 DELAY = {"GFS": 5, "ECMWF": 9, "GEFS": 7}
 ASK_INTERVAL = 12
+MEMBER_RUNS = 3  # ensemble runs kept for counting
 PAGES = ("ask-", "trend-")  # kept as whole pages; the rest are maps the browser draws
 MAX_LEAD = 120
 EARLIER_RUNS = 3  # prepared after the latest one
@@ -77,6 +78,8 @@ def normalize(request: dict) -> dict:
         if type(lead) is not int or lead not in TREND_LEADS:
             raise InvalidParameterError("Runs can be compared every 6 hours, from 6 to 120")
         return {"kind": kind, "cycle": cycle, "lead": lead}
+    if kind == "members" and type(lead) is int and lead in TREND_LEADS:
+        return {"kind": kind, "cycle": cycle, "lead": lead}
     if kind != "maps":
         raise InvalidParameterError("Unknown kind of request")
     model = request.get("model")
@@ -96,6 +99,13 @@ def build(request: dict, output: str, cache_dir: str) -> str:
     import tempfile
 
     cycle = datetime.strptime(request["cycle"], "%Y%m%d%H")
+    if request["kind"] == "members":
+        from .members import save_time
+
+        partial = Path(output).with_suffix(".partial")
+        save_time(cycle, request["lead"], partial)
+        partial.replace(output)
+        return output
     # A result appears only once complete, even if the process is stopped.
     partial = Path(output).with_suffix(".partial")
     # Downloads are large and not needed again.
@@ -135,6 +145,7 @@ class Library:
         self.started: Dict[str, float] = {}
         self.stages: List[Tuple[str, List[str]]] = []
         self.paused = False
+        self.counting = False  # ensemble members, once somebody looks at the days of a place
         self.lock = threading.RLock()
         self.done = {p.stem for p in self.folder.iterdir() if p.suffix in (".npz", ".html")}
 
@@ -185,14 +196,26 @@ class Library:
         latest.append({"kind": "ask", "cycle": f"{runs['GEFS'][0]:%Y%m%d%H}", "lead": MAX_LEAD})
         earlier = [r for i in range(1, 1 + EARLIER_RUNS) for m in MODELS for r in whole(m, runs[m][i])]
         oldest = min(f"{min(r):%Y%m%d%H}" for r in runs.values())
+        members = [{"kind": "members", "cycle": f"{runs['GEFS'][0]:%Y%m%d%H}", "lead": t} for t in TREND_LEADS] if self.counting else []
+        oldest_members = f"{runs['GEFS'][MEMBER_RUNS - 1]:%Y%m%d%H}"
         with self.lock:
             self.stages = [("Latest runs", [key_of(r) for r in latest]), ("Earlier runs", [key_of(r) for r in earlier])]
+            if members:
+                self.stages.insert(1, ("Ensemble members for the days", [key_of(r) for r in members]))
             for key, (_, when, tries) in list(self.failed.items()):
                 if time.time() - when > RETRY_S and tries < TRIES:
                     self.failed[key] = ("", 0.0, tries)  # keeps the count, allows another try
             for wanted in latest + earlier:
                 self._add(key_of(wanted), wanted, self.planned)
-            for key in [k for k in self.done if k.split("-")[1] < oldest or self._outdated(k, now)]:
+            # After the latest runs and before the earlier ones, nearest day first.
+            first = {key_of(r) for r in latest}
+            for wanted in members:
+                self._add(key_of(wanted), wanted, self.planned)
+            waiting = [k for k in self.planned if k.startswith("members-")]
+            others = [k for k in self.planned if not k.startswith("members-")]
+            place = max((n + 1 for n, k in enumerate(others) if k in first), default=0)
+            self.planned = deque(others[:place] + sorted(waiting, key=lambda k: int(k.split("-")[2])) + others[place:])
+            for key in [k for k in self.done if k.split("-")[1] < (oldest_members if k.startswith("members-") else oldest) or self._outdated(k, now)]:
                 self._drop(key)
             self._fill()
 
@@ -206,14 +229,31 @@ class Library:
             self.planned.remove(key)
         queue.appendleft(key) if front else queue.append(key)
 
+    def count_members(self, now: datetime) -> None:
+        """Start counting ensemble members, if that has not begun."""
+        with self.lock:
+            begin, self.counting = not self.counting, True
+        if begin:
+            self.plan(now)
+
+    def _next(self) -> Optional[str]:
+        if self.wanted:
+            return self.wanted.popleft()
+        if self.paused:
+            return None
+        # Members are fetched one by one, slowly, so they never take every process.
+        full = sum(k.startswith("members-") for k in self.running) >= max(1, min(2, self.workers - 1))
+        for key in self.planned:
+            if not (full and key.startswith("members-")):
+                self.planned.remove(key)
+                return key
+        return None
+
     def _fill(self) -> None:
         """Give free processes the next work."""
         while len(self.running) < self.workers:
-            if self.wanted:
-                key = self.wanted.popleft()
-            elif self.planned and not self.paused:
-                key = self.planned.popleft()
-            else:
+            key = self._next()
+            if key is None:
                 return
             self.started[key] = time.time()
             try:
@@ -366,8 +406,26 @@ def days(library: Library, model: str, cycle: str, lat: float, lon: float, metri
     # Unpacking is most of the work, and runs side by side; the results are kept.
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda p: read_moment(p, round(lat, 3), round(lon, 3)), [p for p in paths if p]))
-    return {"ready": sum(p is not None for p in paths),
-            "days": days_at(paths, leads, datetime.strptime(cycle, "%Y%m%d%H"), lat, lon, metric)}
+    found = days_at(paths, leads, datetime.strptime(cycle, "%Y%m%d%H"), lat, lon, metric)
+    counts = member_counts(library, cycle, lat, lon)
+    for day in found:
+        day["members"] = counts.get(day["date"])
+    return {"ready": sum(p is not None for p in paths), "days": found}
+
+
+def member_counts(library: Library, cycle: str, lat: float, lon: float) -> dict:
+    """Agreement by date, from the newest ensemble run that is no newer than the maps."""
+    from .members import agreement
+
+    runs = sorted({k.split("-")[1] for k in list(library.done) + list(library.requests) if k.startswith("members-")}, reverse=True)
+    out: dict = {}
+    for run in [r for r in runs if r <= cycle][:2]:
+        paths = [str(library.path(k)) if library.state(k) == "ready" else None for k in (f"members-{run}-{t}" for t in TREND_LEADS)]
+        for date, entry in agreement(paths, TREND_LEADS, datetime.strptime(run, "%Y%m%d%H"), lat, lon).items():
+            # Until the newest run is counted, the one before it stands in.
+            if date not in out or ("of" in entry and "of" not in out[date]):
+                out[date] = entry
+    return out
 
 
 @lru_cache(maxsize=1)
@@ -453,7 +511,13 @@ def make_handler(library: Library):
                 self._json(viewer.projection(viewer.LambertMap(read_region(query))))
             elif re.fullmatch(r"/days/[a-z]+-\d{10}", path):
                 model, cycle = path[6:].split("-")
-                self._json(days(library, model.upper(), cycle, *read_point(query), query.get("units") == "metric"))
+                place = read_point(query)
+                library.count_members(datetime.now(timezone.utc).replace(tzinfo=None))
+                self._json(days(library, model.upper(), cycle, *place, query.get("units") == "metric"))
+            elif path == "/official":
+                from .official import warnings_at
+
+                self._json(warnings_at(*read_point(query)))
             elif path == "/cities":
                 self._json(viewer.load_cities())
             elif path == "/places":
@@ -468,9 +532,9 @@ def make_handler(library: Library):
                 kind, key, panel = stored.groups()
                 if kind == "page" and key.startswith(PAGES):
                     self._send(library.path(key).read_bytes(), "text/html; charset=utf-8")
-                elif kind == "data" and not key.startswith(PAGES):
+                elif kind == "data" and not key.startswith((*PAGES, "members-")):
                     self._json(map_data(library.path(key), panel or "", read_region(query)))
-                elif kind == "profile" and not key.startswith(PAGES):
+                elif kind == "profile" and not key.startswith((*PAGES, "members-")):
                     self._json(profile_data(library.path(key), *read_point(query)))
                 else:
                     self._json({"message": "Not found"}, 404)

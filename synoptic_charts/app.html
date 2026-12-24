@@ -33,11 +33,15 @@ button { cursor:pointer; } button[aria-pressed=true] { background:var(--ink); co
 #peek { position:absolute; bottom:100%; transform:translateX(-50%); background:#fff; border:1px solid var(--line); border-radius:4px; padding:2px 8px; font-size:.85rem; white-space:nowrap; pointer-events:none; }
 .days { padding:8px 16px 0; } .strip { display:flex; gap:8px; overflow-x:auto; padding:3px; margin:-3px; }
 .strip button { flex:1 0 142px; white-space:nowrap; max-width:190px; display:grid; grid-template-columns:44px 1fr; gap:0 8px; align-items:center; text-align:left; padding:6px 10px; line-height:1.25; }
-.strip b { grid-column:1 / -1; font-size:.85rem; } .strip span { font-size:.85rem; font-variant-numeric:tabular-nums; } .strip small { display:block; font-size:.8rem; color:var(--soft); }
+.strip button { align-content:start; } .strip b { grid-column:1 / -1; font-size:.85rem; } .strip span { font-size:.85rem; font-variant-numeric:tabular-nums; } .strip small { display:block; font-size:.8rem; color:var(--soft); }
 .strip button.here { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); } .strip button[aria-pressed=true] small { color:#d5d4cf; } .strip button:disabled { cursor:default; color:var(--soft); border-style:dashed; }
 .strip svg { width:44px; height:44px; } .strip .two svg { width:30px; height:30px; } .strip .two { display:flex; margin-right:-18px; }
-#blurb { border-left:3px solid var(--ink); padding:2px 0 2px 12px; margin:8px 0 2px; max-width:1160px; } #blurb p { margin:0 0 6px; } #blurb h2 { font-size:1rem; margin:0; }
-@media (min-width:900px) { #blurb { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 24px; } #blurb .group { grid-area:1 / 2 / 3 / 3; flex-direction:column; gap:4px; } }
+#official { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; font-size:.85rem; color:var(--soft); margin-bottom:6px; } #official button { min-height:32px; padding:3px 10px; font-size:.85rem; border:0; }
+.alert0 { background:#a3190f !important; color:#fff !important; } .alert1 { background:#f6c453 !important; color:#0b0b0b !important; } .alert2 { background:#fbe7b0 !important; color:#0b0b0b !important; } .alert3 { background:#e4e3dd !important; color:#0b0b0b !important; }
+#official button[aria-expanded=true] { outline:2px solid var(--ink); outline-offset:1px; } #notice { flex:0 0 100%; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:6px; padding:10px 14px; max-height:40vh; overflow:auto; } #notice p { margin:0 0 6px; white-space:pre-line; } #notice h2 { font-size:1rem; margin:0 0 4px; }
+.strip em { grid-column:1 / -1; font-style:normal; font-size:.75rem; font-weight:600; padding:1px 6px; border-radius:4px; overflow:hidden; text-overflow:ellipsis; justify-self:start; max-width:100%; }
+#blurb { border-left:3px solid var(--ink); padding:2px 0 2px 12px; margin:8px 0 2px; max-width:1160px; } #blurb p { margin:0 0 6px; } #blurb .soft { color:var(--soft); font-size:.9rem; } #blurb h2 { font-size:1rem; margin:0; }
+@media (min-width:900px) { #blurb { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 24px; } #blurb .group { grid-area:1 / 2 / 4 / 3; flex-direction:column; gap:4px; } }
 #blurb button, #units { min-height:36px; padding:4px 10px; font-size:.9rem; } #units { flex:0 0 auto; align-self:center; display:block; max-width:none; }
 .ahead { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; padding:2px 16px 8px; border-bottom:1px solid var(--line); font-size:.85rem; color:var(--soft); }
 .ahead progress { flex:1 1 160px; height:8px; accent-color:var(--blue); } .ahead button { min-height:32px; padding:2px 10px; font-size:.85rem; }
@@ -64,7 +68,7 @@ iframe { border:0; width:100%; height:100%; display:block; }
 <div id="valid"></div>
 <div id="bar" role="slider" tabindex="0" aria-label="Forecast time" aria-valuemin="0"><div id="cells"></div><div id="days"></div><div id="hand"></div><div id="peek" hidden></div></div>
 </div>
-<div class="days" id="days-of" hidden><div class="strip" id="strip" role="group" aria-label="Days"></div><div id="blurb" aria-live="polite" hidden></div></div>
+<div class="days" id="days-of" hidden><div id="official" aria-live="polite"></div><div class="strip" id="strip" role="group" aria-label="Days"></div><div id="blurb" aria-live="polite" hidden></div></div>
 <div class="ahead" id="ahead"><span id="stage">Starting</span><progress id="progress" max="1"></progress><button id="pause" type="button">Pause</button></div>
 <div id="content">
 <div id="message" role="status" hidden><p id="headline"></p><p id="detail" class="soft"></p><progress id="busy"></progress><button id="retry" type="button">Try again</button></div>
@@ -202,12 +206,79 @@ const ICONS = {
 };
 const picture = name => '<svg viewBox="0 0 48 48" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + "</svg>";
 let week = null, dated = null, asking = "", metric = !!store("metric");
+// ---- Official warnings: as issued, for the place itself
+let official = null, reading = "", looked = 0;
+async function lookOfficial(force) {
+  const here = place.lat + "," + place.lon;
+  if (official && official.here !== here) { official = null; reading = ""; }
+  if (!force && looked && looked.here === here && Date.now() - looked.at < (official && official.state === "failed" ? 30000 : 180000)) return;
+  looked = {here, at: Date.now()};
+  if (!official) drawOfficial();
+  let found;
+  try { const r = await fetch("/official?lat=" + place.lat + "&lon=" + place.lon); if (!r.ok) throw new Error(); found = await r.json(); }
+  catch (error) { found = {state: "failed", alerts: [], checked: new Date().toISOString()}; }
+  if (!place || here !== place.lat + "," + place.lon) return;
+  // Old warnings stay up, marked as such, rather than vanish when the service cannot be reached.
+  if (found.state === "failed" && official && official.alerts.length) found = {...official, stale: true};
+  official = {...found, here}; drawOfficial(); drawDays();
+}
+const clockOf = t => { const d = new Date(t); return d.toLocaleDateString([], {weekday: "short"}) + " " + d.toLocaleTimeString([], {hour: "numeric", minute: d.getMinutes() ? "2-digit" : undefined}); };
+const inEffect = () => official ? official.alerts.filter(a => !a.end || Date.parse(a.end) > Date.now()) : [];
+function drawOfficial() {
+  const box = $("official"), text = (tag, words, cls) => { const n = document.createElement(tag); n.textContent = words; if (cls) n.className = cls; return n; };
+  if (!official) { box.replaceChildren(text("span", "Checking for official warnings")); return; }
+  const checked = new Date(official.checked).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}), list = inEffect();
+  const head = official.state === "outside" ? "No official warnings here: this is outside the area of the U.S. National Weather Service."
+    : official.state === "failed" ? "Official warnings could not be checked. See weather.gov."
+    : list.length ? "National Weather Service:" : "No official warnings in effect. National Weather Service, " + checked + ".";
+  const nodes = [text("span", head)];
+  for (const a of list) {
+    const name = a.event + a.start, starts = Date.parse(a.start) > Date.now(), b = text("button", a.event + (starts ? ", from " + clockOf(a.start) : a.end ? " until " + clockOf(a.end) : "") + (a.water ? " (on the water)" : ""), "alert" + a.rank);
+    b.type = "button"; b.setAttribute("aria-expanded", reading === name); b.onclick = () => { reading = reading === name ? "" : name; drawOfficial(); };
+    nodes.push(b);
+  }
+  if (list.length) nodes.push(text("span", official.stale ? "Last reached at " + checked + ". These may have changed." : "Checked " + checked));
+  const open = list.find(a => a.event + a.start === reading);
+  if (open) {
+    const n = document.createElement("div"); n.id = "notice";
+    n.append(text("h2", open.event), text("p", (open.start ? "From " + clockOf(open.start) : "") + (open.end ? " until " + clockOf(open.end) : "") + ". Issued by " + open.from + ", " + clockOf(open.sent) + "."), text("p", open.text));
+    if (open.advice) n.append(text("p", open.advice));
+    nodes.push(n);
+  }
+  box.replaceChildren(...nodes);
+}
+// Warnings that touch a day, by the reader's clock.
+function warned(date) {
+  const from = new Date(date + "T00:00").getTime(), to = from + 864e5, seen = new Set();
+  return inEffect().filter(a => Date.parse(a.start) < to && (!a.end || Date.parse(a.end) > from) && !seen.has(a.event) && seen.add(a.event));
+}
+// ---- Ensemble members
+const HAZARDS = {ice: "freezing rain or sleet", storm: "thunderstorms possible", snow: "snow of an inch or more", wind: "gusts of 40 knots or more", downpour: "an inch of rain or more", cold: "dangerous cold", hot: "dangerous heat"};
+function members(d) {
+  const m = d.members;
+  if (!m) return "";
+  if (!m.of) return "Counting ensemble members: " + m.ready + " of " + m.total + " times ready.";
+  const found = Object.keys(HAZARDS).filter(k => m.counts[k]).sort((a, b) => m.counts[b] - m.counts[a]);
+  return "Of " + m.of + " ensemble members in the " + day(start(m.run)) + " run, " + (found.length ? found.map(k => m.counts[k] + (m.counts[k] === 1 ? " has " : " have ") + HAZARDS[k]).join(", ") : "none reach a hazardous level")
+    + ". " + (m.counts.rain || "None") + (m.counts.rain === 1 ? " has" : " have") + " precipitation of any kind.";
+}
+// Shown on the card: the day's own hazard, or one that a third of the members have and the main run does not.
+function agreed(d) {
+  const m = d.members;
+  if (!m || !m.of) return "";
+  if (d.hazard) return m.counts[d.icon] + " of " + m.of + " agree";
+  if (d.icon === "rain" || d.icon === "snow") return "wet in " + m.counts.rain + " of " + m.of;
+  const other = Object.keys(HAZARDS).filter(k => m.counts[k] >= m.of / 3).sort((a, b) => m.counts[b] - m.counts[a])[0];
+  return other ? {ice: "ice", storm: "storms", snow: "snow", wind: "wind", downpour: "heavy rain", cold: "cold", hot: "heat"}[other] + " in " + m.counts[other] + " of " + m.of : "";
+}
 // Fetched again as more of the run's times are ready.
 async function showDays() {
   const wanted = view === "maps" && !!place;
   $("days-of").hidden = !wanted;
   if (!wanted) return;
-  const count = Object.values(status.times[run()] || {}).filter(s => s === "ready").length;
+  lookOfficial();
+  const made = times => Object.values(times || {}).filter(s => s === "ready").length;
+  const count = made(status.times[run()]) + "+" + Object.keys(status.times).filter(k => k.startsWith("members-")).map(k => made(status.times[k])).join("+");
   const of = [run(), place.lat, place.lon].join(), same = of + metric, mark = same + "," + count;
   if (mark === asking) { drawDays(); return; }
   if (!week || week.same !== same) { if (!week || week.of !== of) dated = null; week = null; drawDays(); }
@@ -227,11 +298,15 @@ function drawDays() {
   $("strip").replaceChildren(...list.map(d => {
     const b = document.createElement("button"), noon = new Date(d.date + "T12:00"), name = DAY[noon.getDay()] + " " + noon.getDate();
     b.type = "button"; b.dataset.date = d.date; b.append(text("b", name)); b.classList.toggle("here", d.date === now);
+    const alerts = warned(d.date);
+    if (alerts.length) b.append(text("em", alerts[0].event + (alerts.length > 1 ? " +" + (alerts.length - 1) : "")));
+    if (alerts.length) b.lastChild.className = "alert" + alerts[0].rank;
     if (!d.icon) { b.disabled = true; b.append(text("span", "···"), text("small", d.ready + " of " + d.total + " times ready")); return b; }
     const mark = document.createElement("div"); mark.className = d.also ? "two" : ""; mark.innerHTML = picture(d.icon) + (d.also ? picture(d.also) : "");
     const facts = text("span", d.high + " / " + d.low);
     if (d.wet) facts.append(text("small", d.wet)); if (d.gust) facts.append(text("small", d.gust + " kt gusts")); if (d.partial) facts.append(text("small", "part of the day"));
-    b.append(mark, facts); b.setAttribute("aria-pressed", d.date === dated); b.setAttribute("aria-label", name + ". " + d.label + ". High " + d.high + ", low " + d.low + (d.wet ? ", " + d.wet : "") + (d.gust ? ", gusts " + d.gust + " knots" : ""));
+    const agree = agreed(d); if (agree) facts.append(text("small", agree));
+    b.append(mark, facts); b.setAttribute("aria-pressed", d.date === dated); b.setAttribute("aria-label", name + ". " + d.label + ". High " + d.high + ", low " + d.low + (d.wet ? ", " + d.wet : "") + (d.gust ? ", gusts " + d.gust + " knots" : "") + (agree ? ". " + agree : "") + (alerts.length ? ". Official: " + alerts.map(a => a.event).join(", ") : ""));
     b.title = d.label; b.onclick = () => choose(d);
     return b;
   }));
@@ -243,7 +318,7 @@ function drawDays() {
   const d = list.find(d => d.date === dated && d.icon), box = $("blurb");
   box.hidden = !d;
   if (!d) { box.dataset.of = ""; return; }
-  const of = d.date + d.text; if (box.dataset.of === of) return;
+  const count = members(d), of = d.date + d.text + count; if (box.dataset.of === of) return;
   box.dataset.of = of;
   const row = document.createElement("div"); row.className = "group"; row.style.flexWrap = narrow() ? "wrap" : "nowrap";
   const link = (words, act) => { const b = text("button", words); b.type = "button"; b.onclick = act; row.append(b); };
@@ -251,7 +326,7 @@ function drawDays() {
   link("Show on the chart", () => choose(d));
   link("How it changed run to run", () => { go(times().indexOf(d.lead)); open("trend", d.trend); });
   link("What drives the uncertainty", () => { go(times().indexOf(d.lead)); inquire("What drives the uncertainty in " + d.ask + " at " + Math.abs(place.lat).toFixed(1) + "N " + Math.abs(place.lon).toFixed(1) + "W at " + hours + " hours?"); });
-  box.replaceChildren(text("h2", new Date(d.date + "T12:00").toLocaleDateString([], {weekday: "long"}) + " near " + place.name + ": " + d.label), text("p", d.text), row);
+  box.replaceChildren(text("h2", new Date(d.date + "T12:00").toLocaleDateString([], {weekday: "long"}) + " near " + place.name + ": " + d.label), text("p", d.text), ...(count ? [Object.assign(text("p", count), {className: "soft"})] : []), row);
 }
 // Go to the hour that matters most that day, on the map that explains it.
 function choose(d) {
@@ -273,7 +348,7 @@ async function refresh() {
     const current = status.stages.find(s => s.done + s.failed < s.total) || status.stages[status.stages.length - 1];
     if (current) {
       const left = current.done + current.failed < current.total, first = status.working[0] || "";
-      const [name, cycle] = first.split("-"), doing = first ? ({ask: "ensemble", trend: "run to run"}[name] || name.toUpperCase()) + " " + day(start(cycle)) : "";
+      const [name, cycle] = first.split("-"), doing = first ? ({ask: "ensemble", trend: "run to run", members: "ensemble members"}[name] || name.toUpperCase()) + " " + day(start(cycle)) : "";
       $("stage").textContent = left ? current.name + ": " + current.done + " of " + current.total + " times ready" + (status.paused ? ", paused" : doing ? ", now " + doing : "")
         : "The latest and three earlier runs are ready" + (status.stages.some(s => s.failed) ? ", except times not published yet" : "");
       $("progress").value = (current.done + current.failed) / current.total; $("progress").hidden = $("pause").hidden = !left;
