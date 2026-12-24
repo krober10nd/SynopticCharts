@@ -139,6 +139,32 @@ def test_ask_page(config):
     assert data["members"] >= 25
 
 
+def _draw_trend(address, picture):
+    """Open a page of successive runs in a browser, and read what it says."""
+    import html
+    import re
+    import shutil
+    import subprocess
+
+    chrome = shutil.which("google-chrome")
+    if chrome is None:
+        return
+    options = [chrome, "--headless=new", "--no-sandbox", "--window-size=1360,1500", "--virtual-time-budget=5000"]
+    done = subprocess.run([*options, "--dump-dom", address], capture_output=True, text=True, timeout=120)
+
+    def text(name):
+        # The page's own elements end where the next one with a name begins.
+        part = re.search(rf'id="{name}"[^>]*>(.*?)(?=<[^>]* id="|<script)', done.stdout, re.S)
+        return html.unescape(re.sub(r"<[^>]+>", " ", part[1])).split() if part else []
+
+    for name in ("about", "here", "words", "chains", "agreement", "low", "high", "caption"):
+        print("TREND-DRAWN", name, " ".join(text(name)))
+    subprocess.run([*options, f"--screenshot={os.path.join(os.environ.get('CHART_DIR', '.'), picture)}", address],
+                   capture_output=True, timeout=120)
+    assert "American: 9 runs" in " ".join(text("about"))
+    assert len(text("words")) > 20 and text("caption") and text("high")
+
+
 def test_app_from_the_command_line(tmp_path):
     """Start the installed command, let it prepare real times, and read the maps."""
     import json
@@ -178,10 +204,24 @@ def test_app_from_the_command_line(tmp_path):
                 assert found["fields"]
             assert get(f"/profile/{reply['key']}?lat=40.89&lon=-73.65")["levels"] > 4
         assert len(get("/lines/50m")) > 100
-        while time.time() - begun < 90:
+        # Successive runs, at the front of the queue, while the rest goes on.
+        asked = time.time()
+        reply = post("/api/build", {"kind": "trend", "cycle": get("/api/options")["cycles"]["GFS"][0], "lead": 48})
+        while reply["state"] in ("waiting", "working") and time.time() - asked < 300:
+            time.sleep(1)
+            reply = {**reply, **get(f"/api/status?key={reply['key']}")}
+        print("APP trend", reply, round(time.time() - asked, 1), "s")
+        assert reply["state"] == "ready", reply
+        _draw_trend(base + reply["url"] + "#40.89,-73.65,600", "trend_in_app.png")
+        # The runs asked for above are finished first, then the latest. Servers differ in speed.
+        latest = 0
+        while latest <= 20 and time.time() - begun < 400:
             time.sleep(10)
-            print("APP", round(time.time() - begun), "s", sum(v == "ready" for t in get("/api/progress")["times"].values() for v in t.values()), "times ready")
-        assert get("/api/progress")["stages"][0]["done"] > 20
+            progress = get("/api/progress")
+            latest = progress["stages"][0]["done"]
+            print("APP", round(time.time() - begun), "s", sum(v == "ready" for t in progress["times"].values() for v in t.values()),
+                  "times ready,", latest, "of the latest")
+        assert latest > 20
     finally:
         process.terminate()
         process.wait(20)
@@ -244,6 +284,7 @@ def test_trend_page(config):
     out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), "trend.html")
     write_trend_page(data, out)
     print("TREND MB", os.path.getsize(out) / 1e6)
+    _draw_trend(f"file://{os.path.abspath(out)}#NORTHEAST", "trend.png")
     import json
     import subprocess
     from pathlib import Path
