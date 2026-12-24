@@ -19,6 +19,7 @@ button { cursor:pointer; } button[aria-pressed=true] { background:var(--ink); co
 .place { position:relative; } .place input { width:190px; padding-right:36px; } #clear { position:absolute; right:0; bottom:0; width:36px; padding:0; border:0; background:none; font-size:1.2rem; }
 #found { position:absolute; z-index:5; top:100%; left:0; min-width:100%; margin:2px 0 0; padding:4px; list-style:none; background:#fff; border:1px solid #8c8b86; border-radius:6px; color:var(--ink); font-size:1rem; box-shadow:0 4px 14px rgba(0,0,0,.12); }
 #found li { padding:9px 10px; border-radius:4px; cursor:pointer; white-space:nowrap; } #found li[aria-selected=true] { background:#e4eefb; } #found .none { color:var(--soft); cursor:default; white-space:normal; }
+.time.still { grid-template-columns:205px 1fr; }
 .time { display:grid; grid-template-columns:auto 205px 1fr; gap:0 14px; align-items:center; padding:6px 16px 0; }
 #play { width:44px; padding:0; } #valid { font-weight:600; font-variant-numeric:tabular-nums; } #valid small { display:block; font-weight:400; color:var(--soft); font-size:.85rem; }
 #bar { position:relative; height:52px; touch-action:none; cursor:pointer; user-select:none; -webkit-user-select:none; border-radius:4px; }
@@ -37,13 +38,13 @@ iframe { border:0; width:100%; height:100%; display:block; }
 #message { max-width:520px; margin:10vh auto; padding:0 16px; } #message p { margin:8px 0; } #message .soft { color:var(--soft); }
 #message progress { width:100%; accent-color:var(--blue); }
 [hidden] { display:none !important; }
-@media (max-width:700px) { html, body { height:auto; } body { min-height:100%; } iframe { height:1500px; } .time { grid-template-columns:auto 1fr; } #bar { grid-column:1 / -1; } }
+@media (max-width:700px) { html, body { height:auto; } body { min-height:100%; } iframe { height:1500px; } .time { grid-template-columns:auto 1fr; } .time.still { grid-template-columns:1fr; } #bar { grid-column:1 / -1; } }
 </style>
 </head>
 <body>
 <header>
 <h1>SynopticCharts</h1>
-<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="ask" type="button">Ask</button></div>
+<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="trend" type="button">Trend</button><button id="ask" type="button">Ask</button></div>
 <label id="modelbox">Model<select id="model"></select></label>
 <label>Run<select id="cycle"></select></label>
 <label id="regionbox">Region<select id="region"></select></label>
@@ -60,6 +61,7 @@ iframe { border:0; width:100%; height:100%; display:block; }
 <div id="message" role="status" hidden><p id="headline"></p><p id="detail" class="soft"></p><progress id="busy"></progress><button id="retry" type="button">Try again</button></div>
 <iframe id="frame" title="Maps" src="/view"></iframe>
 <iframe id="askframe" title="Ask what drives the uncertainty" hidden></iframe>
+<iframe id="trendframe" title="Run to run" hidden></iframe>
 </div>
 <script>
 "use strict";
@@ -70,8 +72,8 @@ const start = c => Date.UTC(+c.slice(0, 4), +c.slice(4, 6) - 1, +c.slice(6, 8), 
 const day = t => { const d = new Date(t); return DAY[d.getUTCDay()] + " " + d.getUTCDate() + ", " + String(d.getUTCHours()).padStart(2, "0") + " UTC"; };
 const local = t => new Date(t).toLocaleString([], {weekday: "short", hour: "numeric"});
 const fill = (select, entries, keep) => { select.replaceChildren(...entries.map(([v, t]) => new Option(t, v))); if (entries.some(e => e[0] === keep)) select.value = keep; };
-const times = () => options.models[$("model").value];
-const run = () => $("model").value.toLowerCase() + "-" + $("cycle").value;
+const times = () => view === "trend" ? options.trend : options.models[$("model").value];
+const run = () => (view === "trend" ? "trend" : $("model").value.toLowerCase()) + "-" + $("cycle").value;
 const state = i => (status.times[run()] || {})[times()[i]] || "none";
 const when = i => start($("cycle").value) + times()[i] * 3600e3;
 const viewer = () => $("frame").contentWindow.Viewer;
@@ -143,6 +145,7 @@ const key = i => run() + "-" + times()[i];
 const query = () => place ? "lat=" + place.lat + "&lon=" + place.lon + "&km=" + $("radius").value : "region=" + $("region").value;
 let projection = {};
 async function show() {
+  if (view === "trend") soon();
   if (view !== "maps" || !viewer()) return;
   const mine = ++turn, q = query();
   if (projection.query !== q) {
@@ -163,6 +166,7 @@ function ahead() {
 // Ask for the time on screen first, then the rest of its run.
 let asked = "";
 function want() {
+  if (view === "trend") soon();
   if (view !== "maps" || state(at) === "ready" || asked === key(at)) return;
   asked = key(at);
   post("/api/build", {kind: "maps", model: $("model").value, cycle: $("cycle").value, lead: times()[at]}).then(refresh).catch(() => {});
@@ -180,7 +184,7 @@ async function refresh() {
     const current = status.stages.find(s => s.done + s.failed < s.total) || status.stages[status.stages.length - 1];
     if (current) {
       const left = current.done + current.failed < current.total, first = status.working[0] || "";
-      const [name, cycle] = first.split("-"), doing = first ? (name === "ask" ? "ensemble" : name.toUpperCase()) + " " + day(start(cycle)) : "";
+      const [name, cycle] = first.split("-"), doing = first ? ({ask: "ensemble", trend: "run to run"}[name] || name.toUpperCase()) + " " + day(start(cycle)) : "";
       $("stage").textContent = left ? current.name + ": " + current.done + " of " + current.total + " times ready" + (status.paused ? ", paused" : doing ? ", now " + doing : "")
         : "The latest and three earlier runs are ready" + (status.stages.some(s => s.failed) ? ", except times not published yet" : "");
       $("progress").value = (current.done + current.failed) / current.total; $("progress").hidden = $("pause").hidden = !left;
@@ -191,27 +195,42 @@ async function refresh() {
 }
 $("pause").onclick = () => post("/api/pause", {paused: !status.paused}).then(refresh);
 
-// ---- Ask
+// ---- Ask and Trend: whole pages, made when asked for
+const PAGES = {
+  ask: ["Downloading the 31 ensemble members", "This takes a few minutes the first time for each run. After that it opens at once."],
+  trend: ["Downloading the last nine runs of each model", "This takes a minute or two the first time for each forecast time. After that it opens at once."],
+};
+const area = () => place ? [place.lat, place.lon, $("radius").value].join() : $("region").value;
+// The bar may pass many times on the way to the one wanted.
+let settling = 0;
+function soon() {
+  turn++; clearTimeout(settling);
+  settling = setTimeout(() => { if (view === "trend" && !dragging) showPage(); }, 400);
+}
 function tell(headline, detail, busy, retry) {
-  $("askframe").hidden = true; $("message").hidden = false;
+  $("askframe").hidden = $("trendframe").hidden = true; $("message").hidden = false;
   $("headline").textContent = headline; $("detail").textContent = detail; $("busy").hidden = !busy; $("retry").hidden = !retry;
 }
-async function showAsk() {
-  const mine = ++turn;
+async function showPage() {
+  const mine = ++turn, kind = view, frame = $(kind + "frame"), [what, expect] = PAGES[kind];
   try {
-    let r = await post("/api/build", {kind: "ask", cycle: $("cycle").value});
+    let r = await post("/api/build", {kind, cycle: $("cycle").value, lead: times()[at]});
+    if (r.state !== "ready") refresh();
     while (mine === turn && (r.state === "working" || r.state === "waiting")) {
-      tell(r.state === "waiting" ? "In line, after the times being prepared now" : "Downloading the 31 ensemble members", "This takes a few minutes the first time for each run. After that it opens at once." + (r.seconds > 5 ? " " + r.seconds + " seconds so far." : ""), true, false);
+      tell(r.state === "waiting" ? "In line, after the times being prepared now" : what, expect + (r.seconds > 5 ? " " + r.seconds + " seconds so far." : ""), true, false);
       await new Promise(done => setTimeout(done, 1000));
       if (mine === turn) r = {key: r.key, ...await (await fetch("/api/status?key=" + r.key)).json()};
     }
     if (mine !== turn) return;
     if (r.state !== "ready") { tell("This could not be made.", r.message || "", false, true); return; }
-    if ($("askframe").dataset.url === r.url) { $("message").hidden = true; $("askframe").hidden = false; send(); return; }
-    $("askframe").dataset.url = r.url;
-    $("askframe").onload = () => { if (mine === turn) { $("message").hidden = true; $("askframe").hidden = false; } };
-    // The frame is replaced rather than navigated, so Back leaves the app.
-    $("askframe").contentWindow.location.replace(r.url);
+    const same = frame.dataset.url === r.url, address = r.url + (kind === "trend" ? "#" + area() : "");
+    if (same) { $("message").hidden = true; frame.hidden = false; }
+    else frame.onload = () => { if (mine === turn) { $("message").hidden = true; frame.hidden = false; } };
+    frame.dataset.url = r.url;
+    // The frame is replaced rather than navigated, so Back leaves the app. With only the
+    // part after # changed, the page stays and moves its map.
+    if (!same || kind === "trend") frame.contentWindow.location.replace(address);
+    if (same && kind === "ask") send();
   } catch (error) { if (mine === turn) tell("This could not be made.", error.message || "", false, true); }
 }
 function send() {
@@ -220,31 +239,31 @@ function send() {
   else if (place) to.postMessage({suggest: "What drives the uncertainty in 925 mb wind at " + Math.abs(place.lat).toFixed(1) + "N " + Math.abs(place.lon).toFixed(1) + "W at " + Math.max(12, Math.round(times()[at] / 12) * 12) + " hours?"}, window.location.origin);
   question = null;
 }
-$("retry").onclick = showAsk;
+$("retry").onclick = showPage;
 
 // ---- Choosing
 function controls() {
   const ensemble = view === "ask";
-  $("maps").setAttribute("aria-pressed", !ensemble); $("ask").setAttribute("aria-pressed", ensemble);
-  for (const id of ["modelbox", "regionbox", "placebox", "timebox"]) $(id).hidden = ensemble;
+  for (const v of ["maps", "trend", "ask"]) $(v).setAttribute("aria-pressed", v === view);
+  for (const id of ["placebox", "timebox"]) $(id).hidden = ensemble;
+  $("modelbox").hidden = $("play").hidden = view !== "maps"; $("timebox").classList.toggle("still", view !== "maps");
   $("regionbox").hidden = ensemble || !!place; $("radiusbox").hidden = ensemble || !place;
-  fill($("cycle"), options.cycles[ensemble ? "GEFS" : $("model").value].map(c => [c, day(start(c))]), $("cycle").value);
+  fill($("cycle"), options.cycles[{maps: $("model").value, trend: "GFS", ask: "GEFS"}[view]].map(c => [c, day(start(c))]), $("cycle").value);
 }
+// Keep the valid time wherever the new choice has it.
+const nearest = (t = when.last) => times().reduce((best, _, i) => Math.abs(when(i) - t) < Math.abs(when(best) - t) ? i : best, 0);
 function open(next) {
-  stop(); turn++; view = next; controls();
-  $("frame").hidden = view === "ask"; $("askframe").hidden = $("message").hidden = true;
-  if (view === "ask") showAsk(); else { drawBar(); show(); want(); }
+  stop(); turn++; view = next; controls(); at = nearest();
+  $("frame").hidden = view !== "maps"; $("askframe").hidden = $("trendframe").hidden = $("message").hidden = true;
+  if (view === "ask") showPage(); else { drawBar(); show(); want(); }
 }
-$("maps").onclick = () => open("maps"); $("ask").onclick = () => open("ask");
+for (const v of ["maps", "trend", "ask"]) $(v).onclick = () => open(v);
 $("model").onchange = () => {
-  // Keep the valid time where the new model has it.
-  const old = when.last; controls();
-  at = times().reduce((best, _, i) => Math.abs(when(i) - old) < Math.abs(when(best) - old) ? i : best, 0); remember(); drawBar(); show(); want();
+  controls(); at = nearest(); remember(); drawBar(); show(); want();
 };
 $("cycle").onchange = () => {
-  if (view === "ask") { showAsk(); return; }
-  const old = when.last;
-  at = times().reduce((best, _, i) => Math.abs(when(i) - old) < Math.abs(when(best) - old) ? i : best, 0); remember(); drawBar(); show(); want();
+  if (view === "ask") { showPage(); return; }
+  at = nearest(); remember(); drawBar(); show(); want();
 };
 const remember = () => { when.last = when(at); };
 $("region").onchange = () => { store("region", $("region").value); show(); };
@@ -310,7 +329,7 @@ async function begin() {
   place = store("place"); if (place) { $("place").value = place.name; $("clear").hidden = false; }
   controls();
   // Open at the time nearest to now.
-  at = times().reduce((best, _, i) => Math.abs(when(i) - Date.now()) < Math.abs(when(best) - Date.now()) ? i : best, 0);
+  at = nearest(Date.now());
   drawBar(); remember();
   $("frame").contentDocument.addEventListener("keydown", outside);
   await refresh(); show(); want();

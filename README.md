@@ -62,6 +62,14 @@ zoom; more cities appear as you get closer.
 
 ![Wind mixing centered on Montauk, with the low-level temperature and wind profile there](docs/images/place.png)
 
+**Trend.** d(prog)/dt: the last nine runs of the American and European models and the American
+ensemble mean, all valid at one time. The maps show the change since the previous or first run,
+whether it was steady or back and forth, how it compares with the ensemble spread, and where the
+two models differ. Lows and troughs are followed from run to run, with their shift split into
+timing, track and strength. "Where it began" follows the latest change back toward the analysis.
+These are not prepared ahead: each forecast time takes a minute or two when you first open it,
+and the time bar shows which are ready.
+
 **Ask.** Type "What's driving the uncertainty in 925 mb wind near Montauk at 48 hours?" The
 map outlines the earlier features that go with the ensemble spread, and says how much of it
 they explain. Follow up with "what about rain?" or tap another place. Answers are computed
@@ -74,9 +82,9 @@ it says so.
 
 | Model | Used for | Reaches |
 | --- | --- | --- |
-| Global Forecast System (GFS) | Maps, charts, videos | 384 hours (120 in the app) |
-| European Centre (ECMWF), open data | Maps, charts, videos | 240 hours (120 in the app) |
-| Global Ensemble Forecast System (GEFS), 31 members | Ask | 120 hours |
+| Global Forecast System (GFS) | Maps, Trend, charts, videos | 384 hours (120 in the app) |
+| European Centre (ECMWF), open data | Maps, Trend, charts, videos | 240 hours (120 in the app) |
+| Global Ensemble Forecast System (GEFS), 31 members | Ask, Trend | 120 hours |
 
 Regions: `CONUS` (the lower 48), `NORTHEAST`, `SOUTHEAST`, `MIDWEST`, `SOUTH_CENTRAL`, `WEST`.
 
@@ -90,6 +98,9 @@ synoptic-charts explain --model GFS --cycle 2026122200 --lead-time 48 --region N
 
 # The question page
 synoptic-charts ask --cycle 2026122200 --max-lead 84 --output ask.html
+
+# Successive runs compared at one time
+synoptic-charts trend --cycle 2026122200 --lead-time 60 --output trend.html
 
 # Wind mixing against observed gusts, after a storm
 synoptic-charts check --cycle 2026122200 --stations KISP KJFK KBDR --start 2026122400 --end 2026122512 --output check.html
@@ -124,6 +135,10 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
   exact solutions on the sphere.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a
   straight-line estimate. The share explained is tested on members left out of the search.
+- **Trends.** Not a correction to the newest run. On 141 past dates, extending the last change made
+  the GFS worse at every range, by 10 to 28%. From three days out, a sixth to a third of the last
+  change was undone by the outcome, even after a steady trend. Forecasts that jumped more did tend
+  to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).
 - **Wind mixing.** In eight past Northeast windstorms the average error was 7.9 kt, against
   9.2 kt for the GFS gust. It did better with a strong jet and worse with less than 50 kt aloft.
   A fixed 56% of the strongest wind aloft did nearly as well. Scores are in

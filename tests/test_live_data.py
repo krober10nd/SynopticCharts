@@ -139,6 +139,32 @@ def test_ask_page(config):
     assert data["members"] >= 25
 
 
+def _draw_trend(address, picture):
+    """Open a page of successive runs in a browser, and read what it says."""
+    import html
+    import re
+    import shutil
+    import subprocess
+
+    chrome = shutil.which("google-chrome")
+    if chrome is None:
+        return
+    options = [chrome, "--headless=new", "--no-sandbox", "--window-size=1360,1500", "--virtual-time-budget=5000"]
+    done = subprocess.run([*options, "--dump-dom", address], capture_output=True, text=True, timeout=120)
+
+    def text(name):
+        # The page's own elements end where the next one with a name begins.
+        part = re.search(rf'id="{name}"[^>]*>(.*?)(?=<[^>]* id="|<script)', done.stdout, re.S)
+        return html.unescape(re.sub(r"<[^>]+>", " ", part[1])).split() if part else []
+
+    for name in ("about", "here", "words", "chains", "agreement", "low", "high", "caption"):
+        print("TREND-DRAWN", name, " ".join(text(name)))
+    subprocess.run([*options, f"--screenshot={os.path.join(os.environ.get('CHART_DIR', '.'), picture)}", address],
+                   capture_output=True, timeout=120)
+    assert "American: 9 runs" in " ".join(text("about"))
+    assert len(text("words")) > 20 and text("caption") and text("high")
+
+
 def test_app_from_the_command_line(tmp_path):
     """Start the installed command, let it prepare real times, and read the maps."""
     import json
@@ -178,10 +204,24 @@ def test_app_from_the_command_line(tmp_path):
                 assert found["fields"]
             assert get(f"/profile/{reply['key']}?lat=40.89&lon=-73.65")["levels"] > 4
         assert len(get("/lines/50m")) > 100
-        while time.time() - begun < 90:
+        # Successive runs, at the front of the queue, while the rest goes on.
+        asked = time.time()
+        reply = post("/api/build", {"kind": "trend", "cycle": get("/api/options")["cycles"]["GFS"][0], "lead": 48})
+        while reply["state"] in ("waiting", "working") and time.time() - asked < 300:
+            time.sleep(1)
+            reply = {**reply, **get(f"/api/status?key={reply['key']}")}
+        print("APP trend", reply, round(time.time() - asked, 1), "s")
+        assert reply["state"] == "ready", reply
+        _draw_trend(base + reply["url"] + "#40.89,-73.65,600", "trend_in_app.png")
+        # The runs asked for above are finished first, then the latest. Servers differ in speed.
+        latest = 0
+        while latest <= 20 and time.time() - begun < 400:
             time.sleep(10)
-            print("APP", round(time.time() - begun), "s", sum(v == "ready" for t in get("/api/progress")["times"].values() for v in t.values()), "times ready")
-        assert get("/api/progress")["stages"][0]["done"] > 20
+            progress = get("/api/progress")
+            latest = progress["stages"][0]["done"]
+            print("APP", round(time.time() - begun), "s", sum(v == "ready" for t in progress["times"].values() for v in t.values()),
+                  "times ready,", latest, "of the latest")
+        assert latest > 20
     finally:
         process.terminate()
         process.wait(20)
@@ -218,3 +258,61 @@ def test_check_command_on_a_past_storm(config):
     rows = collect("GFS", datetime(2023, 12, 17), ["KISP"], datetime(2023, 12, 18, 9), datetime(2023, 12, 18, 15), config)
     print("CHECK", summarize(rows))
     assert len(rows) == 3 and max(r.observed for r in rows) >= 40
+
+
+def test_trend_page(config):
+    """Every system arrives, on one grid, with believable changes."""
+    import time
+
+    from synoptic_charts.trend import collect as collect_runs
+    from synoptic_charts.trend import pack, precipitation_window, write_trend_page
+
+    begun = time.time()
+    found, valid = collect_runs(CYCLE, 48, 9, config)
+    print("TREND", round(time.time() - begun), "s to download")
+    data = pack(found, valid, precipitation_window(48))
+    for runs in found:
+        print("TREND", runs.system, len(runs.runs), "runs; origin", None if runs.origin is None else len(runs.origin.times),
+              "; either side", sorted(runs.around))
+        for key, maps in runs.fields.items():
+            step = np.sqrt(np.mean(np.diff(maps, axis=0) ** 2, axis=(1, 2)))
+            spread = runs.spread.get(key)
+            print("TREND  ", key, "range", maps.min().round(1), maps.max().round(1), "change per run", step.round(2),
+                  "" if spread is None else f"spread {spread.mean(axis=(1, 2)).round(2)}")
+        for c in data["systems"][runs.system]["chains"]:
+            print("TREND  ", c["kind"], c["places"], c["summary"])
+    out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), "trend.html")
+    write_trend_page(data, out)
+    print("TREND MB", os.path.getsize(out) / 1e6)
+    _draw_trend(f"file://{os.path.abspath(out)}#NORTHEAST", "trend.png")
+    import json
+    import subprocess
+    from pathlib import Path
+
+    import synoptic_charts
+
+    packed = config.output_dir / "trend.json"
+    packed.write_text(json.dumps(data))
+    script = f"""
+    const R = require('{Path(synoptic_charts.__path__[0])}/trend.js'), T = R.load(JSON.parse(require('fs').readFileSync('{packed}')));
+    const box = [-82, -66, 36, 47.5];
+    for (const field of Object.keys(T.quantities)) {{
+      const p = R.mostChanged(T, 'GFS', field, box);
+      console.log('TREND-PAGE', field, p.join(' '), Object.keys(T.systems).map(k => {{ const s = R.series(T, k, field, ...p); return k + ' ' + (s ? s.values.map(v => v.toFixed(1)).join(' ') + ' ' + s.kind + ' ' + s.steady.toFixed(2) : 'none'); }}).join(' | '),
+        '| models differ by', R.agreement(T, field, 'GFS', 'ECMWF', box).map(a => a[1].toFixed(1)).join(' '));
+    }}
+    for (const k of ['GFS', 'ECMWF']) for (const p of [[41, -72], R.mostChanged(T, k, 'z500', [-125, -66, 28, 52])]) {{
+      const t = R.trace(T.systems[k].origin, ...p);
+      console.log('TREND-PAGE trace', k, p.join(' '), 'to the start:', t.reachedStart, t.path.map(q => new Date(q.time).toISOString().slice(8, 13) + ' ' + q.lat + ' ' + q.lon + ' ' + q.value.toFixed(1)).join(' < '));
+    }}"""
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    print(done.stdout, done.stderr)
+    assert done.returncode == 0
+    assert [r.system for r in found] == ["GFS", "ECMWF", "GEFS"]
+    assert all(len(r.runs) >= 7 for r in found)
+    # The mean and its spread are different files; swapping them would show here.
+    assert found[2].spread["z500"].max() < 100 < found[2].fields["z500"].min()
+    # 24-hour totals from different kinds of record must agree roughly.
+    rain = [r.fields["precip"][-1].mean() for r in found]
+    print("TREND rain", np.round(rain, 2))
+    assert max(rain) < 1.8 * min(rain)

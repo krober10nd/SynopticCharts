@@ -34,12 +34,14 @@ DEFAULT_PORT = 8765
 # Hours after the run time when its files are normally complete.
 DELAY = {"GFS": 5, "ECMWF": 9, "GEFS": 7}
 ASK_INTERVAL = 12
+PAGES = ("ask-", "trend-")  # kept as whole pages; the rest are maps the browser draws
 MAX_LEAD = 120
 EARLIER_RUNS = 3  # prepared after the latest one
 OFFERED_RUNS = 8
 RADII_KM = [150, 250, 400, 600, 1000]
 DEFAULT_RADIUS_KM = 400
 PLACE_LIMITS = (24.0, 50.0, -127.0, -65.0)  # south, north, west, east
+TREND_LEADS = list(range(6, MAX_LEAD + 1, 6))  # runs are 6 hours apart, so these are in all of them
 RETRY_S, TRIES = 300, 6  # for times not published yet
 
 
@@ -70,9 +72,14 @@ def normalize(request: dict) -> dict:
         raise InvalidParameterError("The run is not a valid date") from None
     if kind == "ask":
         return {"kind": kind, "cycle": cycle, "lead": MAX_LEAD}  # one page covers every time
+    lead = request.get("lead")
+    if kind == "trend":
+        if type(lead) is not int or lead not in TREND_LEADS:
+            raise InvalidParameterError("Runs can be compared every 6 hours, from 6 to 120")
+        return {"kind": kind, "cycle": cycle, "lead": lead}
     if kind != "maps":
         raise InvalidParameterError("Unknown kind of request")
-    model, lead = request.get("model"), request.get("lead")
+    model = request.get("model")
     if model not in MODELS:
         raise InvalidParameterError("Unknown model")
     if type(lead) is not int or lead not in lead_times(model):
@@ -85,7 +92,7 @@ def key_of(wanted: dict) -> str:
 
 
 def build(request: dict, output: str, cache_dir: str) -> str:
-    """Work out one time, or one ensemble page. Runs in a worker process."""
+    """Work out one time, or one page. Runs in a worker process."""
     import tempfile
 
     cycle = datetime.strptime(request["cycle"], "%Y%m%d%H")
@@ -101,6 +108,10 @@ def build(request: dict, output: str, cache_dir: str) -> str:
 
             fetched = fetch_time(request["model"], cycle, request["lead"], config)
             save(explain_time(fetched, DISPLAY, request["model"], cycle, request["lead"]), partial)
+        elif request["kind"] == "trend":
+            from .trend import create_trend_page
+
+            create_trend_page(cycle, partial, request["lead"], config=config)
         else:
             from .uncertainty import create_ask_page
 
@@ -128,9 +139,23 @@ class Library:
         self.done = {p.stem for p in self.folder.iterdir() if p.suffix in (".npz", ".html")}
 
     def path(self, key: str) -> Path:
-        return self.folder / f"{key}{'.html' if key.startswith('ask-') else '.npz'}"
+        return self.folder / f"{key}{'.html' if key.startswith(PAGES) else '.npz'}"
 
-    def request(self, raw: dict) -> str:
+    def _outdated(self, key: str, now: datetime) -> bool:
+        """Whether a comparison of runs was begun before another model's newest run came out."""
+        if not key.startswith("trend-"):
+            return False
+        if not self.path(key).exists():
+            return True
+        begun = datetime.fromtimestamp(self.path(key).stat().st_mtime, timezone.utc).replace(tzinfo=None)
+        cycle = datetime.strptime(key.split("-")[1], "%Y%m%d%H")
+        return any(begun < cycle + timedelta(hours=h) <= now for h in DELAY.values())
+
+    def _drop(self, key: str) -> None:
+        self.path(key).unlink(missing_ok=True)
+        self.done.discard(key)
+
+    def request(self, raw: dict, now: Optional[datetime] = None) -> str:
         """Put a result at the front of the queue, unless it exists; returns its key.
 
         The other times of the same run follow, ahead of anything else planned.
@@ -138,6 +163,8 @@ class Library:
         wanted = normalize(raw)
         key = key_of(wanted)
         with self.lock:
+            if key in self.done and self._outdated(key, now or datetime.now(timezone.utc).replace(tzinfo=None)):
+                self._drop(key)
             self.failed.pop(key, None)
             self._add(key, wanted, self.wanted)
             if wanted["kind"] == "maps":
@@ -165,9 +192,8 @@ class Library:
                     self.failed[key] = ("", 0.0, tries)  # keeps the count, allows another try
             for wanted in latest + earlier:
                 self._add(key_of(wanted), wanted, self.planned)
-            for key in [k for k in self.done if k.split("-")[1] < oldest]:
-                self.path(key).unlink(missing_ok=True)
-                self.done.discard(key)
+            for key in [k for k in self.done if k.split("-")[1] < oldest or self._outdated(k, now)]:
+                self._drop(key)
             self._fill()
 
     def _add(self, key: str, wanted: dict, queue: Deque[str], front: bool = False) -> None:
@@ -204,6 +230,8 @@ class Library:
                 return
             error = job.exception()
             if error is None and self.path(key).exists():
+                if key.startswith("trend-"):  # what it holds is as old as its start
+                    os.utime(self.path(key), (self.started[key],) * 2)
                 self.done.add(key)
                 self.failed.pop(key, None)
             else:
@@ -228,7 +256,8 @@ class Library:
         with self.lock:
             state = self.state(key)
             if state == "ready":
-                return {"state": state, "url": f"/page/{key}"}
+                # The time tells the browser when a page has been made again.
+                return {"state": state, "url": f"/page/{key}?{self.path(key).stat().st_mtime:.0f}"}
             if state == "failed":
                 return {"state": state, "message": self.failed[key][0]}
             if state == "none":
@@ -253,6 +282,7 @@ def options(now: Optional[datetime] = None) -> dict:
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     return {
         "models": {m: lead_times(m) for m in MODELS},
+        "trend": TREND_LEADS,
         "regions": {key: region["name"] for key, region in REGIONS.items()},
         "cycles": {m: [c.strftime("%Y%m%d%H") for c in recent_cycles(m, now)] for m in DELAY},
         "radii": RADII_KM, "radius": DEFAULT_RADIUS_KM,
@@ -417,11 +447,11 @@ def make_handler(library: Library):
                 self._send(map_lines(path[7:], library.cache_dir), "application/json")
             elif stored and library.state(stored[2]) == "ready":
                 kind, key, panel = stored.groups()
-                if kind == "page" and key.startswith("ask-"):
+                if kind == "page" and key.startswith(PAGES):
                     self._send(library.path(key).read_bytes(), "text/html; charset=utf-8")
-                elif kind == "data" and not key.startswith("ask-"):
+                elif kind == "data" and not key.startswith(PAGES):
                     self._json(map_data(library.path(key), panel or "", read_region(query)))
-                elif kind == "profile" and not key.startswith("ask-"):
+                elif kind == "profile" and not key.startswith(PAGES):
                     self._json(profile_data(library.path(key), *read_point(query)))
                 else:
                     self._json({"message": "Not found"}, 404)

@@ -1,10 +1,11 @@
 """The app's queue and server, with downloading replaced by a stand-in."""
 
 import json
+import os
 import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timezone
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -20,6 +21,7 @@ from test_explain import with_mixing
 NOW = datetime(2026, 12, 22, 15)
 MAPS = {"kind": "maps", "model": "GFS", "cycle": "2026122200", "lead": 24}
 ASK = {"kind": "ask", "cycle": "2026122200"}
+TREND = {"kind": "trend", "cycle": "2026122200", "lead": 48}
 
 
 class ByHand:
@@ -129,7 +131,7 @@ def server(tmp_path):
 
     def builder(request, output, cache_dir):
         calls.append(request)
-        if request["kind"] == "ask":
+        if request["kind"] != "maps":
             Path(output).write_text("<p>page</p>")
         elif request["lead"] == 120:
             raise RuntimeError("The run may not be published yet.")
@@ -165,11 +167,12 @@ def wait(call, key):
     raise AssertionError("still working")
 
 
-def test_ask_page_is_built_once_and_served(server):
-    key = server("POST", "/api/build", ASK)[1]["key"]
-    server("POST", "/api/build", ASK)
+@pytest.mark.parametrize("page", [ASK, TREND])
+def test_page_is_built_once_and_served(server, page):
+    key = server("POST", "/api/build", page)[1]["key"]
+    server("POST", "/api/build", page)
     assert server("GET", wait(server, key)["url"]) == (200, b"<p>page</p>")
-    assert server("POST", "/api/build", ASK)[1]["state"] == "ready"
+    assert server("POST", "/api/build", page)[1]["state"] == "ready"
     assert len(server.calls) == 1
 
 
@@ -216,6 +219,7 @@ def test_opening_page_and_choices(server):
     status, page = server("GET", "/view")
     assert status == 200 and b"const page = null;" in page and b"ChartMap" in page
     choices = server("GET", "/api/options")[1]
+    assert choices["trend"] == list(range(6, 121, 6))
     assert set(choices["cycles"]) == {"GFS", "ECMWF", "GEFS"} and choices["radius"] in choices["radii"]
     assert server("GET", "/places?q=glen%20cove")[1][0]["name"] == "Glen Cove, NY"
     assert len(server("GET", "/cities")[1]) > 500
@@ -243,9 +247,53 @@ def test_rejects_bad_requests(server, change):
         normalize({**MAPS, **change})
 
 
+@pytest.mark.parametrize("lead", [0, 27, 126, "24", True, None])
+def test_runs_are_compared_only_at_times_they_share(lead):
+    with pytest.raises(InvalidParameterError):
+        normalize({**TREND, "lead": lead})
+
+
 def test_one_ask_page_covers_every_time():
     assert normalize({**ASK, "lead": 48}) == normalize(ASK)
     assert normalize(ASK)["lead"] == MAX_LEAD == lead_times("ECMWF")[-1]
+
+
+def test_trend_pages_are_remade_when_another_model_arrives(library):
+    def at(hour):
+        return datetime(2026, 12, 22, hour)
+
+    def begun(hour):
+        moment = at(hour).replace(tzinfo=timezone.utc).timestamp()
+        os.utime(library.path(key), (moment, moment))
+
+    key = library.request(TREND, at(6))
+    library.executor.finish()
+    begun(6)
+    assert library.request(TREND, at(6)) == key and library.state(key) == "ready"
+    address = library.status(key)["url"]
+    library.request(TREND, at(7))  # the ensemble is out
+    assert library.state(key) == "working"
+    library.executor.finish()
+    begun(9)
+    assert library.status(key)["url"] != address  # so the browser loads it again
+    library.request(TREND, at(20))
+    assert library.state(key) == "ready"  # every model was in it
+
+
+def test_a_trend_page_is_as_old_as_its_start(library):
+    key = library.request(TREND, NOW)
+    library.started[key] = 1_000_000_000.0
+    library.executor.finish()
+    assert library.path(key).stat().st_mtime == 1_000_000_000
+
+
+def test_trend_pages_show_on_the_time_bar_and_go_when_old(library, tmp_path):
+    key = library.request(TREND, NOW)
+    library.executor.finish()
+    again = Library(tmp_path / "library", tmp_path, ByHand())
+    assert again.progress()["times"]["trend-2026122200"] == {"48": "ready"}
+    again.plan(datetime(2026, 12, 25, 15))
+    assert again.state(key) == "none" and not library.path(key).exists()
 
 
 def test_latest_run_is_one_that_is_out():

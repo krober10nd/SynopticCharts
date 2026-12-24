@@ -26,6 +26,7 @@ from dataclasses import replace
 from .api import create_chart, get_available_lead_times
 from .check import create_check
 from .explain import create_explanation
+from .trend import create_trend_page
 from .uncertainty import create_ask_page
 from .batch import BatchChartGenerator
 from .video import VideoGenerator, create_video_from_batch
@@ -245,6 +246,19 @@ def cmd_ask(args: argparse.Namespace) -> int:
         config = load_config(args.config) or Config()
         with _silence_third_party_output(args):
             path = create_ask_page(args.cycle, args.output, args.max_lead, args.interval, config)
+        print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
+        return 0
+    except (SynopticChartsError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_trend(args: argparse.Namespace) -> int:
+    """Handle 'trend' subcommand."""
+    try:
+        config = load_config(args.config) or Config()
+        with _silence_third_party_output(args):
+            path = create_trend_page(args.cycle, args.output, args.lead_time, args.runs, config)
         print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
         return 0
     except (SynopticChartsError, ValueError) as e:
@@ -846,6 +860,21 @@ def main() -> int:
     parser_ask.add_argument("--output", type=str, required=True, help="Output HTML path")
     parser_ask.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
     parser_ask.set_defaults(func=cmd_ask)
+
+    # ========================================================================
+    # trend subcommand
+    # ========================================================================
+    parser_trend = subparsers.add_parser(
+        "trend",
+        help="Compare successive runs valid at one time, d(prog)/dt (GFS, ECMWF, GEFS mean)"
+    )
+    _add_common_globalish_args(parser_trend)
+    parser_trend.add_argument("--cycle", type=parse_cycle, required=True, help="Newest run to include (YYYYMMDDHH)")
+    parser_trend.add_argument("--lead-time", type=int, default=48, help="Hours from that run to the time compared, a multiple of 6 up to 120 (default: 48)")
+    parser_trend.add_argument("--runs", type=int, default=9, help="Runs per model, 6 hours apart, up to 13 (default: 9)")
+    parser_trend.add_argument("--output", type=str, required=True, help="Output HTML path")
+    parser_trend.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
+    parser_trend.set_defaults(func=cmd_trend)
 
     # ========================================================================
     # check subcommand

@@ -52,9 +52,13 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    its profile. Scored on past storms with `evaluation/storms.py`: ahead of the GFS gust
    with a strong jet, behind it with a modest one, and barely ahead of a fixed 56% of the
    jet. Later: a method that clearly beats both, scored on fresh storms.
-6. **Forecast discussion reader.** Splits a National Weather Service discussion
+6. **Trend: d(prog)/dt.** Successive runs at one valid time, split into timing, track and
+   strength, set against the ensemble spread and the other model, and followed back toward
+   the analysis. Scored on past forecasts with `evaluation/trends.py`: extending a
+   trend makes the forecast worse, but jumpiness hints at error. Later: scores for the European model.
+7. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
-7. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
-   maps, marked examples, reminders, questions, a time bar over runs prepared ahead, zoom,
-   and maps centered on a place. To come: the discussion reader and
+8. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
+   maps, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
+   zoom, and maps centered on a place. To come: zoom in the trend maps, the discussion reader and
    feature tracks inside it.
