@@ -1,4 +1,4 @@
-"""Does a trend from run to run say anything about the next one, or about the error?
+"""Does a trend from run to run say anything about what happens, or about the error?
 
     python evaluation/trends.py run 0 6 results/     # part 0 of 6
     python evaluation/trends.py score results/
@@ -12,7 +12,8 @@ times on one date are not independent.
 Result, 141 dates. Extending the last change raised the error by 10 to 28% at
 every lead and for every field. The share of the last change that carried on in
 500 mb height was +0.14 at 24 h, +0.02 at 48 h, -0.16 at 72 h and -0.31 at 120 h,
-and no better where the runs had moved steadily. Jumpier forecasts were less
+and from 48 h on no better where the runs
+had moved steadily (+0.23 at 24 h). Jumpier forecasts were less
 accurate even with the season removed (correlation 0.3 to 0.5). GFS only.
 """
 

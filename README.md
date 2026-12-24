@@ -104,7 +104,7 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
   exact solutions on the sphere.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a
   straight-line estimate. The share explained is tested on members left out of the search.
-- **Trends.** Not a forecast of the next run. On 141 past dates, extending the last change made
+- **Trends.** Not a correction to the newest run. On 141 past dates, extending the last change made
   the GFS worse at every range, by 10 to 28%. From three days out, a sixth to a third of the last
   change was undone by the outcome, even after a steady trend. Forecasts that jumped more did tend
   to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).

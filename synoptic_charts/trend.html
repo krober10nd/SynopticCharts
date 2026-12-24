@@ -307,9 +307,9 @@ function side() {
   // From evaluation/trends.py: 141 dates, 2023 to 2026, over North America.
   const hours = (T.valid - Math.max(...KEYS.flatMap(k => T.systems[k].runs))) / 3600e3;
   words.push(make("p", "In 141 past American forecasts at about this range, " + (hours < 36
-    ? "roughly a sixth of the latest change in height and pressure carried on, and none of it in temperature."
-    : hours < 60 ? "the latest change in height and pressure said nothing about the next one, and a little of the change in temperature was undone."
-    : "a sixth to a third of the latest change was then undone, and no less where the trend had been steady.")
+    ? "roughly a sixth of the latest change in height and pressure carried on into what happened, and none of it in temperature."
+    : hours < 60 ? "the latest change in height and pressure said nothing about how the forecast verified, and a little of the change in temperature was undone."
+    : "a sixth to a third of the latest change was undone by what happened, and no less where the trend had been steady.")
     + " Extending the trend made the forecast worse at every range.", "soft"));
   el("words").replaceChildren(...words);
 }

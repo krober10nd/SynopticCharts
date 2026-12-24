@@ -52,8 +52,8 @@ chart is strong enough, it says so.
    jet. Later: a method that clearly beats both, scored on fresh storms.
 6. **Trend: d(prog)/dt.** Successive runs at one valid time, split into timing, track and
    strength, set against the ensemble spread and the other model, and followed back toward
-   the analysis. Scored on past forecasts with `evaluation/trends.py`: a trend does not
-   predict the next run, but jumpiness hints at error. Later: scores for the European model.
+   the analysis. Scored on past forecasts with `evaluation/trends.py`: extending a
+   trend makes the forecast worse, but jumpiness hints at error. Later: scores for the European model.
 7. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
 8. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
