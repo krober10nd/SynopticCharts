@@ -19,7 +19,7 @@ from .dynamics import (
     vorticity_advection,
 )
 from .dynamics.sphere import EARTH_RADIUS_M
-from .mixing import KNOTS, LEVELS, Columns, Mixed, make_columns, mix, saturation_vapor_pressure
+from .mixing import KNOTS, LEVELS, OBSERVED_ABOVE, OBSERVED_BELOW, TESTED_JET_KT, Columns, Mixed, make_columns, mix, saturation_vapor_pressure
 
 logger = logging.getLogger("synoptic_charts.explain")
 
@@ -286,19 +286,24 @@ def add_mixing(explanation: Explanation, columns: Columns, coarse_levels: bool =
     west, east, south, north = explanation.region["extent"]
     LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
     inside = (LON > west) & (LON < east) & (LAT > south) & (LAT < north)
-    examples = find_examples(grid, mixed.high * KNOTS, inside, 35, fraction=MIXING_FRACTION)
+    examples = find_examples(grid, mixed.wind * KNOTS, inside, 35, fraction=MIXING_FRACTION)
     for e in examples:
         i, j = np.argmin(np.abs(grid.lat - e.lat)), np.argmin(np.abs(grid.lon - e.lon))
-        e.sentence = describe_mixing(*(float(getattr(mixed, n)[i, j]) for n in ("low", "high", "jet")))
+        e.sentence = describe_mixing(*(float(getattr(mixed, n)[i, j]) for n in ("wind", "jet")))
         if columns.gust is not None and np.isfinite(columns.gust[i, j]):
             e.sentence += f" The model’s own gust is {columns.gust[i, j] * KNOTS:.0f} kt."
     explanation.columns, explanation.mixed = columns, mixed
     explanation.mixing_examples, explanation.coarse_levels = examples, coarse_levels
 
 
-def describe_mixing(low, high, jet) -> str:
-    return (f"Between {low * KNOTS:.0f} and {high * KNOTS:.0f} kt could mix down. "
-            f"The strongest wind in the lowest 1500 m is {jet * KNOTS:.0f} kt.")
+def describe_mixing(wind, jet) -> str:
+    wind, jet = wind * KNOTS, jet * KNOTS
+    text = f"About {wind:.0f} kt could mix down"
+    # The error was measured only with a fair amount of wind aloft.
+    if jet >= TESTED_JET_KT:
+        text += (f" (in past storms, 8 of 10 observed peaks were between {OBSERVED_BELOW} kt "
+                 f"below the estimate and {OBSERVED_ABOVE} kt above it)")
+    return text + f". The strongest wind in the lowest 1500 m is {jet:.0f} kt."
 
 
 def fetch_columns(downloader, model: str, crop: Callable) -> Optional[Columns]:

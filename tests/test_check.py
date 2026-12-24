@@ -58,20 +58,19 @@ def test_comparison_uses_the_observed_temperature_error():
     c = columns()
     row = compare(c, np.full((3, 4), 273.15 + 14.0), parse_reports(CSV)["ISP"], NOON)
     assert (row.observed, row.temperature, row.observed_temperature) == (52, 14.0, 16.0)
-    assert row.low == pytest.approx(mix(c).low[1, 1] * KNOTS, abs=0.06)
-    assert row.low_corrected == pytest.approx(mix(c, 2.0).low[1, 1] * KNOTS, abs=0.06)
-    assert row.low_corrected > row.low and row.gust == pytest.approx(22 * KNOTS, abs=0.06)
+    assert row.estimate == pytest.approx(mix(c).wind[1, 1] * KNOTS, abs=0.06)
+    assert row.corrected == pytest.approx(mix(c, 2.0).wind[1, 1] * KNOTS, abs=0.06)
+    assert row.corrected > row.estimate and row.gust == pytest.approx(22 * KNOTS, abs=0.06)
 
 
-def row(observed, low=20.0, high=60.0, jet=60.0, gust=40.0, corrected=30.0, hour=0):
-    return Comparison("ISP", NOON + timedelta(hours=hour), low, high, jet, gust, observed, 10.0, 11.0, corrected, high)
+def row(observed, estimate=40.0, jet=60.0, gust=45.0, corrected=30.0, hour=0):
+    return Comparison("ISP", NOON + timedelta(hours=hour), estimate, jet, gust, observed, 10.0, 11.0, corrected)
 
 
 def test_scores():
-    s = summarize([row(30), row(50, hour=3), row(70, hour=6), row(10, hour=9), row(5, jet=20, hour=12)])
+    s = summarize([row(35), row(50, hour=3), row(60, hour=6), row(20, hour=9), row(5, jet=20, hour=12)])
     assert (s["times"], s["tested"], s["inside"], s["above"], s["below"]) == (5, 4, 2, 1, 1)
-    assert s["width"] == 40 and s["place"] == 0.5
-    assert s["errors"]["gust"] == {"bias": 0.0, "typical": 20.0}
+    assert s["errors"]["estimate"] == {"bias": -1.2, "typical": 13.8}
 
 
 def test_calm_weather_is_not_counted_as_success():
@@ -80,6 +79,6 @@ def test_calm_weather_is_not_counted_as_success():
 
 def test_page(tmp_path):
     path = tmp_path / "check.html"
-    write_check_page([row(30), row(50, hour=3)], "GFS test", path)
+    write_check_page([row(35), row(50, hour=3)], "GFS test", path)
     text = path.read_text(encoding="utf-8")
     assert '"inside": 2' in text and "$data" not in text and "https://" not in text

@@ -37,13 +37,10 @@ Programmatic overrides > Config file > Default values
 default_dpi: 300
 figure_width: 16.0
 figure_height: 12.0
-cache_dir: "~/.synoptic_charts_cache"
+cache_dir: "~/.synoptic_charts/cache"
 
 # Precipitation thresholds (inches)
 trace_threshold: 0.01
-light_threshold: 0.1
-moderate_threshold: 0.25
-heavy_threshold: 0.5
 
 # Contour intervals
 mslp_contour_interval: 4.0  # hPa
@@ -57,11 +54,8 @@ thickness_contour_interval: 6.0  # decameters
   "default_dpi": 300,
   "figure_width": 16.0,
   "figure_height": 12.0,
-  "cache_dir": "~/.synoptic_charts_cache",
+  "cache_dir": "~/.synoptic_charts/cache",
   "trace_threshold": 0.01,
-  "light_threshold": 0.1,
-  "moderate_threshold": 0.25,
-  "heavy_threshold": 0.5,
   "mslp_contour_interval": 4.0,
   "thickness_contour_interval": 6.0
 }
@@ -161,7 +155,7 @@ config = Config(figure_width=16.0, figure_height=9.0)  # 16:9 ratio
 #### `cache_dir` (str)
 Directory for caching downloaded model data.
 
-- **Default**: `"~/.synoptic_charts_cache"`
+- **Default**: `"~/.synoptic_charts/cache"`
 - **Purpose**: Avoid re-downloading data for repeated operations
 - **Size**: Can grow to several GB with regular use
 
@@ -185,7 +179,7 @@ if os.path.exists(cache_path):
 
 ### Precipitation Thresholds
 
-These control precipitation classification and shading.
+These set the lightest precipitation drawn, in inches per hour.
 
 #### `trace_threshold` (float)
 Minimum precipitation for "trace" amounts (inches).
@@ -193,33 +187,15 @@ Minimum precipitation for "trace" amounts (inches).
 - **Default**: `0.01`
 - **Range**: `0.005` to `0.02`
 
-#### `light_threshold` (float)
-Threshold for light precipitation (inches).
 
-- **Default**: `0.1`
-- **Range**: `0.05` to `0.15`
 
-#### `moderate_threshold` (float)
-Threshold for moderate precipitation (inches).
-
-- **Default**: `0.25`
-- **Range**: `0.2` to `0.35`
-
-#### `heavy_threshold` (float)
-Threshold for heavy precipitation (inches).
-
-- **Default**: `0.5`
-- **Range**: `0.4` to `0.75`
 
 **Example:**
 
 ```python
-# More sensitive precipitation classification
+# Show lighter precipitation
 config = Config(
     trace_threshold=0.005,
-    light_threshold=0.05,
-    moderate_threshold=0.15,
-    heavy_threshold=0.3
 )
 ```
 
@@ -259,10 +235,14 @@ Regions define the geographic extent and map projection for charts.
 
 ### Built-in Regions
 
-The package includes the following pre-defined region:
+The package includes these regions:
 
 - `CONUS`: Continental United States (default)
 - `NORTHEAST`: Northeast US + Mid-Atlantic
+- `SOUTHEAST`: Southeast US
+- `MIDWEST`: Midwest US
+- `SOUTH_CENTRAL`: South Central US
+- `WEST`: Western US
 
 ### Using Built-in Regions
 
@@ -694,9 +674,6 @@ figure_height: 12.0
 mslp_contour_interval: 2.0
 thickness_contour_interval: 4.0
 trace_threshold: 0.01
-light_threshold: 0.1
-moderate_threshold: 0.25
-heavy_threshold: 0.5
 ```
 
 ### Quick Preview
@@ -710,9 +687,6 @@ figure_height: 9.0
 mslp_contour_interval: 4.0
 thickness_contour_interval: 12.0
 trace_threshold: 0.05
-light_threshold: 0.15
-moderate_threshold: 0.35
-heavy_threshold: 0.75
 ```
 
 ### Video Generation
@@ -726,9 +700,6 @@ figure_height: 10.5  # 4:3 ratio
 mslp_contour_interval: 4.0
 thickness_contour_interval: 6.0
 trace_threshold: 0.01
-light_threshold: 0.1
-moderate_threshold: 0.25
-heavy_threshold: 0.5
 ```
 
 ### Regional Detail
@@ -742,9 +713,6 @@ figure_height: 12.0
 mslp_contour_interval: 2.0
 thickness_contour_interval: 3.0
 trace_threshold: 0.005
-light_threshold: 0.05
-moderate_threshold: 0.15
-heavy_threshold: 0.3
 ```
 
 ## See Also

@@ -2,7 +2,7 @@
 (function (root) {
 "use strict";
 
-const G = 9.80665, CRITICAL = 0.25, EXCESS = 0.5, TOP = 3000, JET_TOP = 1500;
+const EXCESS = 0.5, TOP = 3000, JET_TOP = 1500;
 
 function numbers(text, scale, offset) {
   if (!text) return null;
@@ -51,13 +51,12 @@ function layer(levels, measure, limit) {
 function mix(levels, warming) {
   const ground = levels[0], base = ground.theta + (warming || 0);
   const thermal = layer(levels, l => l.theta - base, EXCESS);
-  const sheared = layer(levels, l => G / base * (l.theta - base) * l.z / Math.max(l.speed ** 2, 0.01), CRITICAL);
   let jet = ground, needed = 0, warmest = 0, dryNeeded = 0, dryWarmest = 0;
   for (const l of levels) {
     warmest = Math.max(warmest, l.theta - ground.theta); dryWarmest = Math.max(dryWarmest, l.dry - ground.dry);
     if (l.z <= JET_TOP && l.speed > jet.speed) { jet = l; needed = Math.max(0, warmest - EXCESS); dryNeeded = Math.max(0, dryWarmest - EXCESS); }
   }
-  return {lowDepth: thermal.depth, low: thermal.wind, highDepth: Math.max(thermal.depth, sheared.depth), high: Math.max(thermal.wind, sheared.wind),
+  return {depth: thermal.depth, wind: thermal.wind,
     jet: jet.speed, jetHeight: jet.z, warming: needed, dryWarming: dryNeeded};
 }
 

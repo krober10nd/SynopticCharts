@@ -1,8 +1,4 @@
-> # ⚠️ DRAFT ⚠️
-
 # SynopticCharts roadmap
-
-**Keith Roberts, K Coastal LLC. Created December 22, 2026.**
 
 ## Purpose
 
@@ -50,16 +46,12 @@ chart is strong enough, it says so.
    ensemble spread, outlines them, and says how much they explain when tested on
    members left out. The box only reads the question. Every statement about the
    weather is computed. Later: the European ensemble.
-5. **Wind mixing.** How much of a low-level jet could reach the surface, as a range:
-   buoyancy alone, and with shear. Tap a place for its profile and see how a warmer
-   or cooler surface changes the answer. Condensation in cloudy air is allowed for. Later: the same across ensemble members,
-   checked against observed gusts.
+5. **Wind mixing.** How much of a low-level jet could reach the surface. Tap a place for
+   its profile. Scored on past storms with `evaluation/storms.py`: ahead of the GFS gust
+   with a strong jet, behind it with a modest one, and barely ahead of a fixed 56% of the
+   jet. Later: a method that clearly beats both, scored on fresh storms.
 6. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
 7. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
    maps, marked examples, reminders and questions. To come: the discussion reader and
    feature tracks inside it.
-
----
-
-*DRAFT. Keith Roberts, K Coastal LLC. Created December 22, 2026.*

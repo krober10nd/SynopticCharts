@@ -1,18 +1,22 @@
-"""How much of the low-level wind could mix down to the surface: a range.
+"""How much of the low-level wind could mix down to the surface.
 
-Low estimate, buoyancy only. Air from the surface rises until its surroundings
-are 0.5 K warmer (in virtual potential temperature, Tv). The strongest wind in
-that layer is what thermal mixing alone could carry down.
+Air from the surface rises until its surroundings are 0.5 K warmer (in virtual
+potential temperature, Tv). The strongest wind in that layer is what mixing could
+carry down.
 
-High estimate, shear as well. The layer extends to where the bulk Richardson
-number, Ri = (g / Tv0) (Tv(z) - Tv0) z / |V(z)|^2, passes 0.25. In strong wind
-this is generous: a 70 kt jet passes the test through an inversion of several
-degrees. Turbulence reaching the jet also does not mean that all of its momentum
-arrives at the surface. That is why it is an upper bound and not the answer.
+How good it is. In eight New York and New England windstorms that played no part
+in choosing the method, its average error was 7.9 kt, against 9.2 kt for the GFS
+model's own gust. The gain is largest with a strong jet and absent with a modest
+one (evaluation/storms.py). Eight in ten observed peaks fell between OBSERVED_BELOW
+under and OBSERVED_ABOVE over the estimate.
+
+What was dropped. A second estimate let shear deepen the layer to where the bulk
+Richardson number passes 0.25. In strong wind that test is nearly always met, and
+it averaged about 40 kt too high with 60 kt or more aloft.
 
 Cloud. Saturated air that is lifted releases latent heat, so the part of the
 increase in Tv that follows a moist adiabat offers no resistance. That part is
-subtracted before either estimate is made, in proportion to the cloudy share of
+subtracted first, in proportion to the cloudy share of
 each layer (``latent_allowance``). Where the air is dry, nothing changes.
 
 ``profile.js`` repeats the calculation for the place a reader taps, and the
@@ -28,7 +32,6 @@ import numpy as np
 from .dynamics.diagnostics import DRY_AIR_GAS_CONSTANT, KAPPA
 from .dynamics.sphere import GRAVITY
 
-CRITICAL_RICHARDSON = 0.25
 EXCESS_K = 0.5
 CLOUD_HUMIDITY = 90.0  # percent; cloud starts to form within a grid cell above this
 LATENT_HEAT = 2.5e6  # J/kg
@@ -37,6 +40,9 @@ VAPOR_GAS_CONSTANT = 461.5
 TOP_M = 3000.0  # nothing above this is considered
 JET_TOP_M = 1500.0  # "aloft" means the strongest wind below this
 KNOTS = 1.943844
+# Observed peak less estimate, 10th and 90th percentiles over the eight test storms, kt.
+OBSERVED_BELOW, OBSERVED_ABOVE = 11, 12
+TESTED_JET_KT = 35  # those storms were scored only with at least this much wind aloft
 
 # Pressure levels published by each model, hPa.
 LEVELS = {
@@ -65,13 +71,11 @@ class Columns:
 class Mixed:
     """What the mixing calculation gives at each place."""
 
-    low_depth: np.ndarray  # m, buoyancy only
-    low: np.ndarray  # strongest wind in that layer, m/s
-    high_depth: np.ndarray  # m, shear as well
-    high: np.ndarray
+    depth: np.ndarray  # m
+    wind: np.ndarray  # strongest wind in that layer, m/s
     jet: np.ndarray  # strongest wind below JET_TOP_M, m/s
     jet_height: np.ndarray  # m
-    warming: np.ndarray  # surface warming for buoyancy alone to reach the jet, K
+    warming: np.ndarray  # surface warming for mixing to reach the jet, K
     dry_warming: np.ndarray  # the same, if condensation is ignored
 
 
@@ -195,7 +199,7 @@ def _layer(z, speed, measure, limit):
 
 
 def mix(columns: Columns, warming: float = 0.0) -> Mixed:
-    """Range of mixing depth and strength, optionally with a warmer surface."""
+    """Depth and strength of mixing, optionally with a warmer surface."""
     z = columns.height
     # Levels below ground must not count, whatever values they hold.
     dry_theta = np.where(np.isfinite(z), columns.theta_v, np.nan)
@@ -204,9 +208,7 @@ def mix(columns: Columns, warming: float = 0.0) -> Mixed:
     base = theta[0] + warming
     difference = theta - base
     difference[0] = 0
-    richardson = GRAVITY / base * difference * z / np.maximum(speed**2, 0.01)
-    low_depth, low = _layer(z, speed, difference, EXCESS_K)
-    shear_depth, sheared = _layer(z, speed, richardson, CRITICAL_RICHARDSON)
+    depth, wind = _layer(z, speed, difference, EXCESS_K)
 
     # Strongest wind in the lowest JET_TOP_M, and the most stable air below it.
     near = np.where(np.isfinite(z) & (z <= JET_TOP_M), speed, -np.inf)
@@ -216,8 +218,7 @@ def mix(columns: Columns, warming: float = 0.0) -> Mixed:
         warmest = np.fmax.accumulate(profile - profile[0], axis=0)
         return np.maximum(np.take_along_axis(warmest, level, 0)[0] - EXCESS_K, 0)
 
-    return Mixed(low_depth, low, np.maximum(low_depth, shear_depth), np.maximum(low, sheared),
-                 np.take_along_axis(speed, level, 0)[0], np.take_along_axis(z, level, 0)[0],
+    return Mixed(depth, wind, np.take_along_axis(speed, level, 0)[0], np.take_along_axis(z, level, 0)[0],
                  needed(theta), needed(dry_theta))
 
 

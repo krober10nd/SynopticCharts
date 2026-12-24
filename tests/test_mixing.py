@@ -39,22 +39,18 @@ def column(z, theta, speed):
 Z = np.concatenate([[10.0], np.arange(50, 3001, 50)])
 
 
-@pytest.mark.parametrize("lapse, speed", [(0.003, 10.0), (0.005, 20.0), (0.010, 15.0)])
-def test_sheared_depth_matches_the_exact_solution(lapse, speed):
-    # theta = T0 + lapse z and constant wind give h = |V| sqrt(T0 / (4 g lapse)).
-    result = mix(column(Z, 285 + lapse * Z, np.full(Z.size, speed)))
-    exact = speed * np.sqrt(285 / (4 * GRAVITY * lapse))
-    # The surface value is at 10 m, which moves the answer by about that much.
-    assert result.high_depth[0, 0] == pytest.approx(exact, abs=20)
-    # Buoyancy alone stops 0.5 K up.
-    assert result.low_depth[0, 0] == pytest.approx(10 + 0.5 / lapse, abs=1)
+@pytest.mark.parametrize("lapse", [0.003, 0.005, 0.010])
+def test_depth_matches_the_exact_solution(lapse):
+    # A uniform lapse reaches the 0.5 K margin 0.5 / lapse above the lowest level.
+    result = mix(column(Z, 285 + lapse * Z, np.full(Z.size, 20.0)))
+    assert result.depth[0, 0] == pytest.approx(10 + 0.5 / lapse, abs=1)
 
 
 def test_well_mixed_layer_stops_at_the_inversion():
     theta = np.where(Z <= 1000, 285.0, 290.0)
     result = mix(column(Z, theta, 10 + 0.01 * Z))
-    assert 1000 <= result.low_depth[0, 0] <= 1050
-    assert 20 <= result.low[0, 0] <= 20.5
+    assert 1000 <= result.depth[0, 0] <= 1050
+    assert 20 <= result.wind[0, 0] <= 20.5
 
 
 def jet_over_inversion():
@@ -66,22 +62,19 @@ def test_warming_needed_reaches_the_jet():
     now = mix(jet_over_inversion())
     need = now.warming[0, 0]
     assert now.jet_height[0, 0] == 700 and need == pytest.approx(0.006 * 690 - 0.5)
-    assert mix(jet_over_inversion(), need + 0.01).low[0, 0] == pytest.approx(35, abs=0.1)
-    assert mix(jet_over_inversion(), need - 0.5).low[0, 0] < 34.9
+    assert mix(jet_over_inversion(), need + 0.01).wind[0, 0] == pytest.approx(35, abs=0.1)
+    assert mix(jet_over_inversion(), need - 0.5).wind[0, 0] < 34.9
 
 
-def test_range_is_wide_when_a_strong_jet_sits_over_an_inversion():
+def test_inversion_holds_a_strong_jet_aloft():
     now = mix(jet_over_inversion())
-    # Shear alone passes the Richardson test here; buoyancy alone does not come close.
-    assert now.high[0, 0] == pytest.approx(35, abs=0.1)
-    assert now.low[0, 0] < 12
+    assert now.jet[0, 0] == pytest.approx(35, abs=0.1) and now.wind[0, 0] < 12
 
 
 def test_more_warming_never_mixes_less():
     results = [mix(jet_over_inversion(), w) for w in np.arange(0, 6, 0.5)]
-    for name in ("low", "low_depth", "high", "high_depth"):
+    for name in ("wind", "depth"):
         assert (np.diff([getattr(r, name)[0, 0] for r in results]) >= 0).all()
-    assert all((r.low <= r.high).all() for r in results)
 
 
 def test_heights_and_ground():
@@ -151,7 +144,7 @@ def test_condensation_makes_mixing_easier():
     cloudy = jet_over_inversion()
     cloudy.allowance = cloudy.height * 0.004
     a, b = mix(dry), mix(cloudy)
-    assert (b.low >= a.low).all() and (b.high >= a.high).all() and (b.warming < a.warming).all()
+    assert (b.wind >= a.wind).all() and (b.warming < a.warming).all()
     np.testing.assert_allclose(b.dry_warming, a.warming)
 
 
@@ -177,14 +170,14 @@ def test_page_and_map_agree(tmp_path):
     const D = P.load(JSON.parse(require('fs').readFileSync({json.dumps(str(path))})));
     const out = [];
     for (const w of [0, 2]) for (const a of D.lat) for (const o of D.lon) {{
-      const m = P.mix(P.column(D, a, o).levels, w); out.push([m.lowDepth, m.low, m.highDepth, m.high, m.jet, m.jetHeight, m.warming, m.dryWarming]);
+      const m = P.mix(P.column(D, a, o).levels, w); out.push([m.depth, m.wind, m.jet, m.jetHeight, m.warming, m.dryWarming]);
     }}
     console.log(JSON.stringify(out));"""
     done = subprocess.run(["node", "-e", script], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
-    page = np.array(json.loads(done.stdout)).reshape(2, lat.size, lon.size, 8)
+    page = np.array(json.loads(done.stdout)).reshape(2, lat.size, lon.size, 6)
     for i, w in enumerate((0, 2)):
         m = mix(c, w)
-        for j, (name, tolerance) in enumerate((("low_depth", 15), ("low", 0.2), ("high_depth", 15), ("high", 0.2), ("jet", 0.02), ("jet_height", 1), ("warming", 0.03), ("dry_warming", 0.03))):
+        for j, (name, tolerance) in enumerate((("depth", 15), ("wind", 0.2), ("jet", 0.02), ("jet_height", 1), ("warming", 0.03), ("dry_warming", 0.03))):
             difference = np.abs(page[i, ..., j] - getattr(m, name))
             assert np.percentile(difference, 99) < tolerance, name

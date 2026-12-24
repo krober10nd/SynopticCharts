@@ -1,9 +1,9 @@
 """Compare forecast wind mixing with what airport weather stations measured.
 
 For each forecast time the observed peak wind within 90 minutes either side is
-set against the low and high estimates and the model's own gust. The estimates
-are then repeated with the surface temperature error removed, which tests
-whether surface temperature really controls how much wind comes down.
+set against the mixing estimate and the model's own gust. The estimate is then
+repeated with the surface temperature error removed, which tests whether surface
+temperature really controls how much wind comes down.
 """
 
 import csv
@@ -20,15 +20,13 @@ from urllib.request import Request, urlopen
 
 import numpy as np
 
-from .mixing import KNOTS, Columns, mix
+from .mixing import KNOTS, OBSERVED_ABOVE, OBSERVED_BELOW, TESTED_JET_KT, Columns, mix
 
 logger = logging.getLogger("synoptic_charts.check")
 
 ARCHIVE = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 WINDOW = timedelta(minutes=90)
 TEMPERATURE_WINDOW = timedelta(minutes=40)
-# With little wind aloft the range is narrow and tests nothing.
-TESTING_JET_KT = 35.0
 
 
 @dataclass
@@ -45,15 +43,13 @@ class Comparison:
 
     station: str
     time: datetime
-    low: float
-    high: float
+    estimate: float
     jet: float
     gust: Optional[float]  # the model's own
     observed: float
     temperature: float
     observed_temperature: Optional[float]
-    low_corrected: Optional[float]
-    high_corrected: Optional[float]
+    corrected: Optional[float]  # the estimate at the observed temperature
 
 
 def parse_reports(text: str) -> Dict[str, Station]:
@@ -143,16 +139,16 @@ def compare(columns: Columns, temperature: np.ndarray, station: Station, time: d
         return round(float(values[0, 0]) * KNOTS, 1)
 
     return Comparison(
-        station.name, time, kt(now.low), kt(now.high), kt(now.jet),
+        station.name, time, kt(now.wind), kt(now.jet),
         None if columns.gust is None else round(float(columns.gust[i, j]) * KNOTS, 1), peak,
         round(forecast, 1), None if seen is None else round(seen, 1),
-        None if fixed is None else kt(fixed.low), None if fixed is None else kt(fixed.high),
+        None if fixed is None else kt(fixed.wind),
     )
 
 
 def summarize(rows: Sequence[Comparison]) -> dict:
     """Scores over the times with enough wind aloft to test the method."""
-    tested = [r for r in rows if r.jet >= TESTING_JET_KT]
+    tested = [r for r in rows if r.jet >= TESTED_JET_KT]
     out = {"times": len(rows), "tested": len(tested)}
     if not tested:
         return out
@@ -164,18 +160,10 @@ def summarize(rows: Sequence[Comparison]) -> dict:
         d = np.array([a - b for a, b in pairs])
         return {"bias": round(float(d.mean()), 1), "typical": round(float(np.abs(d).mean()), 1)}
 
-    out["inside"] = sum(r.low <= r.observed <= r.high for r in tested)
-    out["above"] = sum(r.observed > r.high for r in tested)
-    out["below"] = sum(r.observed < r.low for r in tested)
-    out["width"] = round(float(np.mean([r.high - r.low for r in tested])), 1)
-    out["errors"] = {n: error(n) for n in ("low", "high", "gust", "low_corrected")}
-    # Where in the range the observed peak fell: 0 is the low estimate, 1 the high.
-    places = [(r.observed - r.low) / (r.high - r.low) for r in tested if r.high - r.low >= 5]
-    out["place"] = round(float(np.median(places)), 2) if places else None
-    # If surface temperature is in control, warmer than forecast should mean windier than the low estimate.
-    pairs = [(r.low_corrected - r.low, r.observed - r.low) for r in tested if r.low_corrected is not None]
-    if len(pairs) >= 5 and np.std([p[0] for p in pairs]) > 0 and np.std([p[1] for p in pairs]) > 0:
-        out["temperature_link"] = round(float(np.corrcoef(np.array(pairs).T)[0, 1]), 2)
+    out["inside"] = sum(-OBSERVED_BELOW <= r.observed - r.estimate <= OBSERVED_ABOVE for r in tested)
+    out["above"] = sum(r.observed - r.estimate > OBSERVED_ABOVE for r in tested)
+    out["below"] = sum(r.observed - r.estimate < -OBSERVED_BELOW for r in tested)
+    out["errors"] = {n: error(n) for n in ("estimate", "gust", "corrected")}
     return out
 
 
@@ -185,7 +173,7 @@ def write_check_page(rows: Sequence[Comparison], title: str, path) -> None:
         "stations": [{"name": n, "rows": [{**asdict(r), "time": r.time.strftime("%Y-%m-%dT%H:%MZ")}
                                           for r in rows if r.station == n],
                       "summary": summarize([r for r in rows if r.station == n])} for n in names],
-        "all": summarize(rows), "jet": TESTING_JET_KT,
+        "all": summarize(rows), "jet": TESTED_JET_KT, "band": [OBSERVED_BELOW, OBSERVED_ABOVE],
     }
     page = Template((Path(__file__).parent / "check.html").read_text(encoding="utf-8")).substitute(
         title=title, data=json.dumps(data).replace("</", "<\\/")
