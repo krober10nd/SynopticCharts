@@ -30,6 +30,8 @@ logger = logging.getLogger("synoptic_charts.data.fields")
 
 DOMAIN = (-137.0, -56.0, 14.0, 60.0)  # west, east, south, north
 PAUSE_S = 2.5  # between requests to the grib filter, in each of up to four processes
+PATIENCE_S = 15  # the grib filter usually answers in 2 to 3 s, but sometimes hangs for minutes
+REST_S = 300  # then the global file is used for this long
 MISSING = 9.999e20
 Key = Tuple[str, Optional[int]]
 
@@ -43,6 +45,11 @@ _NEAR = {
 }
 _ALOFT = {"height": "gh", "temperature": "t", "q": "q", "u": "u", "v": "v"}
 _last_request = 0.0
+_filter_rests_until = 0.0
+
+
+class ServerSlow(DataFetchError):
+    """The server failed or hung, which says nothing about whether the data exist."""
 
 
 @dataclass
@@ -120,12 +127,12 @@ def decode(data: bytes) -> Iterator[Record]:
             ec.codes_release(handle)
 
 
-def _get(url: str, headers: Optional[dict] = None, tries: int = 3) -> bytes:
+def _get(url: str, headers: Optional[dict] = None, tries: int = 3, patience: float = 60) -> bytes:
     import requests
 
     for attempt in range(tries):
         try:
-            reply = requests.get(url, headers=headers, timeout=60)
+            reply = requests.get(url, headers=headers, timeout=patience)
             if reply.status_code in (200, 206):
                 return reply.content
             if reply.status_code in (403, 404):
@@ -135,7 +142,7 @@ def _get(url: str, headers: Optional[dict] = None, tries: int = 3) -> bytes:
             problem = type(error).__name__
         if attempt + 1 < tries:
             time.sleep(2 * 2**attempt)
-    raise DataFetchError(f"Download failed: {problem}")
+    raise ServerSlow(f"Download failed: {problem}")
 
 
 def _filtered(cycle: datetime, lead: int) -> bytes:
@@ -153,7 +160,7 @@ def _filtered(cycle: datetime, lead: int) -> bytes:
     )
     time.sleep(max(0.0, _last_request + PAUSE_S - time.monotonic()))
     _last_request = time.monotonic()
-    data = _get(url, tries=2)
+    data = _get(url, tries=1, patience=PATIENCE_S)
     if not data.startswith(b"GRIB"):
         raise DataFetchError("The grib filter sent no data")
     return data
@@ -216,13 +223,16 @@ def fetch_time(model: str, cycle: datetime, lead: int, config: Config) -> TimeFi
     Raises:
         DataFetchError: If a required field is missing.
     """
+    global _filter_rests_until
     data = None
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if model == "GFS" and now - cycle < timedelta(days=9):
+    if model == "GFS" and now - cycle < timedelta(days=9) and time.monotonic() >= _filter_rests_until:
         try:
             data = _filtered(cycle, lead)
         except DataFetchError as error:
             logger.info(f"Using the global file for {lead} h: {error}")
+            if isinstance(error, ServerSlow):
+                _filter_rests_until = time.monotonic() + REST_S
     if data is None:
         data = _ranges(_source(model, cycle, lead, config), _search(model))
     records = list(decode(data))

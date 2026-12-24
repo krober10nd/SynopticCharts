@@ -78,6 +78,34 @@ def test_a_missing_field_is_named():
         collect(short, "GFS", CYCLE, 48)
 
 
+def test_a_hanging_server_is_left_alone_for_a_while(monkeypatch):
+    asked, clock = [], [1000.0]
+
+    def hangs(cycle, lead):
+        asked.append(lead)
+        raise fields.ServerSlow("Download failed: ReadTimeout")
+
+    def absent(cycle, lead):
+        asked.append(lead)
+        raise DataFetchError("Not available (404)")
+
+    monkeypatch.setattr(fields, "_filter_rests_until", 0.0)
+    monkeypatch.setattr(fields.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(fields, "_source", lambda *a: None)
+    monkeypatch.setattr(fields, "_ranges", lambda source, search: "global")
+    monkeypatch.setattr(fields, "decode", lambda data: records("GFS"))
+    recent = datetime.now().replace(minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(fields, "_filtered", absent)
+    for lead in (0, 3):  # a file that is not there yet says nothing about the server
+        assert fields.fetch_time("GFS", recent, lead, None).near["mslp"][0, 0] == 1013
+    monkeypatch.setattr(fields, "_filtered", hangs)
+    for lead in (6, 9):
+        assert fields.fetch_time("GFS", recent, lead, None).near["mslp"][0, 0] == 1013
+    clock[0] += fields.REST_S + 1
+    fields.fetch_time("GFS", recent, 12, None)
+    assert asked == [0, 3, 6, 12]
+
+
 @pytest.mark.parametrize("before, expected, hours", [(12.0, 8.0, 3), (20.5, 0.0, 3), (None, None, 0)])
 def test_rain_since_the_time_before(monkeypatch, before, expected, hours):
     """The difference of two run totals; without the earlier one, unknown rather than dry."""

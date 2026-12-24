@@ -218,7 +218,7 @@ def test_app_from_the_command_line(tmp_path):
         # Every day at places with different weather, once one run is whole.
         cycle = get("/api/options")["cycles"]["GFS"][1]
         ready = 0
-        while ready < 41 and time.time() - begun < 300:
+        while ready < 41 and time.time() - begun < 600:
             time.sleep(5)
             ready = get(f"/days/gfs-{cycle}?lat=40.89&lon=-73.65")["ready"]
         for name, lat, lon in (("Glen Cove", 40.89, -73.65), ("Buffalo", 42.89, -78.88), ("Duluth", 46.79, -92.1), ("Denver", 39.74, -104.99),
@@ -241,7 +241,7 @@ def test_app_from_the_command_line(tmp_path):
         _draw_trend(base + reply["url"] + "#40.89,-73.65,600", "trend_in_app.png")
         # The runs asked for above are finished first, then the latest. Servers differ in speed.
         latest = 0
-        while latest <= 20 and time.time() - begun < 400:
+        while latest <= 20 and time.time() - begun < 900:
             time.sleep(10)
             progress = get("/api/progress")
             latest = progress["stages"][0]["done"]
