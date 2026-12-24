@@ -18,8 +18,8 @@ button:focus-visible, summary:focus-visible { outline:3px solid #2a78d6; outline
 .layout { display:grid; gap:20px; grid-template-columns:minmax(0,1fr) 340px; }
 .map { position:relative; line-height:0; background:#e9e8e3; overflow:hidden; }
 .map canvas { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; }
-.away .map canvas, .away .pin, .away .here { opacity:.25; } .away aside { visibility:hidden; }
-#away { position:absolute; z-index:2; inset:0; display:grid; place-items:center; line-height:1.4; pointer-events:none; }
+.away .pin, .away .bar, .away .scale { visibility:hidden; } .away aside { visibility:hidden; }
+#away { position:absolute; z-index:2; left:0; right:0; top:12px; display:grid; place-items:center; line-height:1.4; pointer-events:none; }
 #away span { background:#fff; border:1px solid var(--line); border-radius:6px; padding:8px 14px; max-width:80%; }
 .zoom { position:absolute; right:8px; top:8px; display:grid; gap:4px; } .zoom button { width:44px; padding:0; font-size:1.2rem; line-height:1; opacity:.92; }
 #fit { font-size:.8rem; }
@@ -247,7 +247,7 @@ async function load() {
   if (page) { data = page.panels[tab]; draw(); getProfile(); return; }
   if (!now) return;
   const mine = ++turn, url = address(now.time, tab);
-  if (!now.ready) { away(now.message); return; }
+  if (!now.ready) { away(now.message); chart.show(null); return; }
   try {
     const found = kept.get(url) || await get(url);
     if (mine !== turn) return;
@@ -273,7 +273,7 @@ window.Viewer = {
   show(next) {
     const moved = !now || now.query !== next.query;
     now = next;
-    if (moved) { region(next.projection); data = null; spot = next.place; chosen = 0; column = null; drawProfile(); }
+    if (moved) { region(next.projection); data = null; spot = next.place; chart.named = next.place; chosen = 0; column = null; drawProfile(); }
     return load();
   },
   // Fetch other times quietly, nearest first.
@@ -289,14 +289,16 @@ window.Viewer = {
   // Choose a map without showing it; the app then calls show().
   choose(key) { if (key !== tab && TABS.some(t => t[0] === key)) { tab = key; view = chosen = 0; tabs(); } },
 };
+// The base map must come, so keep trying.
+const again = (path, use, wait = 500) => fetch(path).then(r => { if (!r.ok) throw new Error(path); return r.json(); }).then(use)
+  .catch(() => setTimeout(() => again(path, use, Math.min(wait * 2, 15000)), wait));
 tabs(); drawProfile();
 if (page) {
   $$("times").textContent = page.times; $$("profile").hidden = !page.profiles;
-  chart.lines = page.lines; chart.cities = page.cities; region(page.projection); tab = Object.keys(page.panels)[0]; tabs(); load();
+  chart.under(page.base); chart.cities = page.cities; region(page.projection); tab = Object.keys(page.panels)[0]; tabs(); load();
 } else {
-  fetch("/cities").then(r => r.json()).then(v => { chart.cities = v; chart.places = null; chart.draw(); });
-  fetch("/lines/50m").then(r => r.json()).then(v => { chart.lines = v; chart.draw(); });
-  chart.events.detail = () => fetch("/lines/10m").then(r => r.json()).then(v => { chart.fine = v; chart.draw(); }).catch(() => {});
+  again("/base/coarse", v => { chart.under({coarse: v}); again("/base/fine", v => chart.under({fine: v})); });
+  again("/cities", v => { chart.cities = v; chart.places = null; chart.draw(); again("/towns", v => { chart.towns = v; chart.places = null; chart.draw(); }); });
 }
 </script>
 </body>

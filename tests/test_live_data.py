@@ -214,7 +214,6 @@ def test_app_from_the_command_line(tmp_path):
                 print("APP", model, panel, [(e["name"], e["sentence"]) for e in found["examples"]])
                 assert found["fields"]
             assert get(f"/profile/{reply['key']}?lat=40.89&lon=-73.65")["levels"] > 4
-        assert len(get("/lines/50m")) > 100
         # Every day at places with different weather, once one run is whole.
         cycle = get("/api/options")["cycles"]["GFS"][1]
         ready = 0

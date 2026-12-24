@@ -132,7 +132,14 @@ const chart = new Charts.ChartMap(el("map"), {
   },
   moved: () => overlay(),
 });
-chart.lines = T.lines; chart.cities = T.cities;
+chart.cities = T.cities;
+if (T.base) chart.under(T.base);
+else {  // the app has it
+  const again = (path, use, wait = 500) => fetch(path).then(r => { if (!r.ok) throw new Error(path); return r.json(); }).then(use)
+    .catch(() => setTimeout(() => again(path, use, Math.min(wait * 2, 15000)), wait));
+  again("/base/coarse", v => { chart.under({coarse: v}); again("/base/fine", v => chart.under({fine: v})); });
+  again("/towns", v => { chart.towns = v; chart.places = null; chart.draw(); });
+}
 el("in").onclick = () => chart.zoom(1.6); el("out").onclick = () => chart.zoom(1 / 1.6); el("fit").onclick = () => chart.fit();
 function look(region) {
   view = region;
@@ -427,7 +434,7 @@ for (const [ground, title] of [[true, "At the ground"], [false, "The pattern beh
   for (const [key, q] of Object.entries(T.quantities)) if (q.ground === ground) group.append(new Option(q.name[0].toUpperCase() + q.name.slice(1), key));
   el("field").append(group);
 }
-if (inApp) chart.events.detail = () => fetch("/lines/10m").then(r => r.json()).then(v => { chart.fine = v; chart.draw(); }).catch(() => {});
+
 for (const [key, r] of Object.entries(T.regions)) el("region").add(new Option(r.name, key, false, key === state.region));
 for (const [k, v] of Object.entries(T.reminder)) el("card").querySelector("dl").append(make("dt", k), make("dd", v));
 choose(decodeURIComponent(location.hash.slice(1))); recall(); el("region").value = state.region; el("regionbox").hidden = document.querySelector("h1").hidden = inApp;

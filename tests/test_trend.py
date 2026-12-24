@@ -265,7 +265,7 @@ def test_change_that_began_later_is_not_followed_further(tmp_path):
 def test_page_is_self_contained(tmp_path):
     origin, _ = packet_origin()
     path = tmp_path / "trend.html"
-    write_trend_page(pack([make_runs(origin=origin)], VALID, 24), path, lines=[])
+    write_trend_page(pack([make_runs(origin=origin)], VALID, 24), path)
     text = path.read_text(encoding="utf-8")
     assert not any(name in text for name in ("$engine", "$data", "$mapjs"))
     assert "https://" not in text and "http://" not in text.replace("http://www.w3.org/2000/svg", "")

@@ -23,7 +23,7 @@ import numpy as np
 from .calculations.features import find_closed_minima
 from .dynamics import SphereGrid
 from .dynamics.sphere import EARTH_RADIUS_M
-from .uncertainty import DOMAIN, KNOTS, QUANTITIES, SMOOTHING_KM, _map_lines
+from .uncertainty import DOMAIN, KNOTS, QUANTITIES, SMOOTHING_KM
 
 logger = logging.getLogger("synoptic_charts.trend")
 
@@ -432,8 +432,9 @@ def pack(systems: Sequence[Runs], valid: datetime, window: int) -> dict:
     return out
 
 
-def write_trend_page(data: dict, path, lines: Optional[list] = None) -> None:
-    """Write the self-contained page."""
+def write_trend_page(data: dict, path, in_app: bool = False) -> None:
+    """Write the page. Outside the app it holds its own base map."""
+    from . import base
     from .constants import REGIONS
     from .reminders import REMINDERS
     from .viewer import load_cities
@@ -444,9 +445,8 @@ def write_trend_page(data: dict, path, lines: Optional[list] = None) -> None:
     west, east, south, north = DOMAIN
     regions["ALL"] = {"name": "North America", "extent": [west + 30, east - 10, south + 4, north - 7],
                       "center": -105, "parallels": [30, 55]}
-    # map.js wants each line as its width, then longitude and latitude in turn.
-    lines = [[0.7, *(v for point in line for v in point)] for line in (_map_lines() if lines is None else lines)]
-    data = {**data, "regions": regions, "lines": lines, "cities": load_cities(),
+    data = {**data, "regions": regions, "base": None if in_app else {name: base.load(name) for name in base.NAMES},
+            "cities": load_cities(),
             "reminder": {"Shows": card.shows, "Equation": card.equation, "Look for": card.look_for, "Careful": card.careful}}
     page = Template((here / "trend.html").read_text(encoding="utf-8")).substitute(
         engine=(here / "trend.js").read_text(encoding="utf-8"), mapjs=(here / "map.js").read_text(encoding="utf-8"),
@@ -484,7 +484,8 @@ def collect(cycle: datetime, lead: int, count: int, config) -> Tuple[List[Runs],
     return found, valid
 
 
-def create_trend_page(cycle: datetime, output_path, lead: int = 48, count: int = 9, config=None) -> str:
+def create_trend_page(cycle: datetime, output_path, lead: int = 48, count: int = 9, config=None,
+                      in_app: bool = False) -> str:
     """Download successive runs and write the page.
 
     Args:
@@ -492,6 +493,7 @@ def create_trend_page(cycle: datetime, output_path, lead: int = 48, count: int =
         output_path: HTML file to write.
         lead: Hours from that run to the valid time; a multiple of 6.
         count: Runs per system, 6 hours apart.
+        in_app: Leave the base map to the app.
     """
     from .config import Config
 
@@ -500,5 +502,5 @@ def create_trend_page(cycle: datetime, output_path, lead: int = 48, count: int =
     found, valid = collect(cycle, lead, count, config)
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_trend_page(pack(found, valid, precipitation_window(lead)), path)
+    write_trend_page(pack(found, valid, precipitation_window(lead)), path, in_app)
     return str(path)

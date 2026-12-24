@@ -199,20 +199,10 @@ def pack(
 
 
 def _map_lines() -> List[List[List[float]]]:
-    """Coastlines and borders, thinned to about 0.1 degree."""
-    from .viewer import natural_earth_lines
+    from .base import outlines
 
     west, east, south, north = DOMAIN
-    region = {"extent": [west + 8, east - 8, south + 8, north - 8]}
-    lines = []
-    for points, _ in natural_earth_lines(region):
-        keep = [points[0]]
-        for p in points[1:-1]:
-            if np.hypot(*(p - keep[-1])) > 0.12:
-                keep.append(p)
-        keep.append(points[-1])
-        lines.append([[round(float(x), 2), round(float(y), 2)] for x, y in keep])
-    return lines
+    return outlines((west + 8, east - 8, south + 8, north - 8))
 
 
 def write_ask_page(data: dict, path, lines: Optional[list] = None) -> None:
