@@ -15,3 +15,4 @@ The branches of #1 to #9 hold nothing that is missing from `main`.
 | [#9](https://github.com/krober10nd/SynopticCharts/pull/9) | `mixing-headline` | One wind estimate with its measured error, scored on eight more storms; shorter readme |
 | [#10](https://github.com/krober10nd/SynopticCharts/pull/10) | `run-to-run` | Trend view comparing successive runs at one time |
 | [#11](https://github.com/krober10nd/SynopticCharts/pull/11) | `readme-refresh` | Runs prepared ahead, with progress; a time bar; zoom, cities and maps centered on a place; new logo and pictures; this list |
+| [#12](https://github.com/krober10nd/SynopticCharts/pull/12) | `trend-impacts` | Trend maps zoom and name cities; wind, temperature and precipitation at the ground come first |

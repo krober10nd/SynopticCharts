@@ -65,7 +65,8 @@ zoom; more cities appear as you get closer.
 **Trend.** d(prog)/dt: the last nine runs of the American and European models and the American
 ensemble mean, all valid at one time. The maps show the change since the previous or first run,
 whether it was steady or back and forth, how it compares with the ensemble spread, and where the
-two models differ. Lows and troughs are followed from run to run, with their shift split into
+two models differ. Start with wind, temperature and precipitation at the ground, drawn over the
+pressure pattern, then look at the pattern aloft. Lows and troughs are followed from run to run, with their shift split into
 timing, track and strength. "Where it began" follows the latest change back toward the analysis.
 These are not prepared ahead: each forecast time takes a minute or two when you first open it,
 and the time bar shows which are ready.

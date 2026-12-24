@@ -312,6 +312,11 @@ def test_trend_page(config):
     assert all(len(r.runs) >= 7 for r in found)
     # The mean and its spread are different files; swapping them would show here.
     assert found[2].spread["z500"].max() < 100 < found[2].fields["z500"].min()
+    # Models must broadly agree at the ground too, or a field or unit is wrong.
+    for key, most in (("t2m", 4), ("wind10", 6)):
+        means = [r.fields[key][-1].mean() for r in found]
+        print("TREND mean", key, np.round(means, 1))
+        assert max(means) - min(means) < most
     # 24-hour totals from different kinds of record must agree roughly.
     rain = [r.fields["precip"][-1].mean() for r in found]
     print("TREND rain", np.round(rain, 2))

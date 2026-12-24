@@ -39,13 +39,22 @@ TRAVEL_KM = 600.0  # farthest it may travel in 6 hours of one run
 WEAKEST_TROUGH = 3.0  # vorticity, 1e-5 per second; below this it is hard to follow
 MIN_SPEED = 4.0  # m/s; slower systems have no useful direction of travel
 
+# What people feel comes first, then the pattern behind it. Same layout as ``uncertainty.QUANTITIES``.
+GROUND = {
+    "wind10": ("10 m wind", "kt", 0, 10, None),
+    "t2m": ("2 m temperature", "°C", 1, 5, None),
+    "precip": ("precipitation", "mm", 1, 10, None),
+}
+SHOWN = {**GROUND, **{k: v for k, v in QUANTITIES.items() if k not in GROUND}}
+
 # Names in the files, by the name used here.
 _NAMES = {"gh": "z", "prmsl": "mslp", "msl": "mslp", "t": "t", "pwat": "pwat", "tcwv": "pwat",
-          "u": "u", "v": "v", "sp": "surface", "tp": "precip"}
+          "u": "u", "v": "v", "t2m": "t2m", "u10": "u10", "v10": "v10", "sp": "surface", "tp": "precip"}
 _INSTANT = r"(?:anl|\d+ (?:hour|day) fcst)"
 _STATE = {
-    "NCEP": rf":(?:HGT:500 mb|PRMSL:mean sea level|TMP:850 mb|PWAT:entire atmosphere[^:]*|UGRD:925 mb|VGRD:925 mb|PRES:surface):{_INSTANT}",
-    "ECMWF": r":(?:gh:500|t:850|u:925|v:925):pl:|:(?:msl|tcwv|sp):sfc:",
+    "NCEP": rf":(?:HGT:500 mb|PRMSL:mean sea level|TMP:850 mb|PWAT:entire atmosphere[^:]*|UGRD:925 mb|VGRD:925 mb|PRES:surface"
+            rf"|TMP:2 m above ground|UGRD:10 m above ground|VGRD:10 m above ground):{_INSTANT}",
+    "ECMWF": r":(?:gh:500|t:850|u:925|v:925):pl:|:(?:msl|tcwv|sp|2t|10u|10v):sfc:",
 }
 _PATTERN = {
     "NCEP": rf":(?:HGT:500 mb|PRMSL:mean sea level):{_INSTANT}",
@@ -291,14 +300,18 @@ def _precipitation_parts(system: str, lead: int, window: int) -> List[Tuple[int,
 
 def _derive(raw: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
     return {"z500": raw["z"] / 10, "mslp": raw["mslp"] / 100, "t850": raw["t"] - 273.15, "pwat": raw["pwat"],
-            "wind925": np.hypot(raw["u"], raw["v"]) * KNOTS, "surface": raw["surface"] / 100}
+            "wind925": np.hypot(raw["u"], raw["v"]) * KNOTS, "wind10": np.hypot(raw["u10"], raw["v10"]) * KNOTS,
+            "t2m": raw["t2m"] - 273.15, "surface": raw["surface"] / 100}
 
 
 def _derive_spread(raw: Dict[str, np.ndarray], mean: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
-    speed = np.maximum(np.hypot(mean["u"], mean["v"]), 1.0)
-    return {"z500": raw["z"] / 10, "mslp": raw["mslp"] / 100, "t850": raw["t"], "pwat": raw["pwat"],
-            # Spread along the mean wind, taking the two components as independent.
-            "wind925": np.hypot(mean["u"] * raw["u"], mean["v"] * raw["v"]) / speed * KNOTS}
+    def along(u, v):
+        # Spread along the mean wind, taking the two components as independent.
+        speed = np.maximum(np.hypot(mean[u], mean[v]), 1.0)
+        return np.hypot(mean[u] * raw[u], mean[v] * raw[v]) / speed * KNOTS
+
+    return {"z500": raw["z"] / 10, "mslp": raw["mslp"] / 100, "t850": raw["t"], "t2m": raw["t2m"], "pwat": raw["pwat"],
+            "wind925": along("u", "v"), "wind10": along("u10", "v10")}
 
 
 def fetch_runs(system: str, newest: datetime, valid: datetime, count: int, files: Files) -> Optional[Runs]:
@@ -386,14 +399,14 @@ def pack(systems: Sequence[Runs], valid: datetime, window: int) -> dict:
     def stamp(t):
         return int((t - datetime(1970, 1, 1)).total_seconds() * 1000)
 
-    names = {k: {"name": n, "unit": u, "decimals": d, "step": s} for k, (n, u, d, s, _) in QUANTITIES.items()}
-    names["precip"].update(name=f"{window}-hour precipitation", step=10)
+    names = {k: {"name": n, "unit": u, "decimals": d, "step": s, "ground": k in GROUND} for k, (n, u, d, s, _) in SHOWN.items()}
+    names["precip"].update(name=f"{window}-hour precipitation")
     out = {"valid": stamp(valid), "lat": [float(x) for x in lat], "lon": [float(x) for x in lon],
            "quantities": names, "systems": {}}
     for runs in systems:
         ground = runs.fields["surface"].min(axis=0)
         packed = {}
-        for key, (_, _, _, _, level) in QUANTITIES.items():
+        for key, (_, _, _, _, level) in SHOWN.items():
             mask = None if level is None else np.broadcast_to(ground < level, runs.fields[key].shape)
             packed[key] = _pack(runs.fields[key], mask)
         found = [find_systems(grid, z, p) for z, p in zip(runs.fields["z500"], runs.fields["mslp"])]
@@ -423,6 +436,7 @@ def write_trend_page(data: dict, path, lines: Optional[list] = None) -> None:
     """Write the self-contained page."""
     from .constants import REGIONS
     from .reminders import REMINDERS
+    from .viewer import load_cities
 
     here, card = Path(__file__).parent, REMINDERS["trend"]
     regions = {key: {"name": r["name"], "extent": r["extent"], "center": r["projection_params"]["central_longitude"],
@@ -430,10 +444,12 @@ def write_trend_page(data: dict, path, lines: Optional[list] = None) -> None:
     west, east, south, north = DOMAIN
     regions["ALL"] = {"name": "North America", "extent": [west + 30, east - 10, south + 4, north - 7],
                       "center": -105, "parallels": [30, 55]}
-    data = {**data, "regions": regions, "lines": _map_lines() if lines is None else lines,
+    # map.js wants each line as its width, then longitude and latitude in turn.
+    lines = [[0.7, *(v for point in line for v in point)] for line in (_map_lines() if lines is None else lines)]
+    data = {**data, "regions": regions, "lines": lines, "cities": load_cities(),
             "reminder": {"Shows": card.shows, "Equation": card.equation, "Look for": card.look_for, "Careful": card.careful}}
     page = Template((here / "trend.html").read_text(encoding="utf-8")).substitute(
-        engine=(here / "trend.js").read_text(encoding="utf-8"),
+        engine=(here / "trend.js").read_text(encoding="utf-8"), mapjs=(here / "map.js").read_text(encoding="utf-8"),
         data=json.dumps(data, ensure_ascii=False).replace("</", "<\\/"),
     )
     Path(path).write_text(page, encoding="utf-8")

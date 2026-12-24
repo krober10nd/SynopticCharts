@@ -30,6 +30,22 @@ function lambert(p) {
   };
 }
 
+// The projection that fits a region: {extent: [west, east, south, north], center, parallels}.
+function fit({extent: [west, east, south, north], center, parallels}) {
+  const tan = p => Math.tan(Math.PI / 4 + p / 2), [p1, p2] = parallels.map(p => p * RAD);
+  const n = Math.log(Math.cos(p1) / Math.cos(p2)) / Math.log(tan(p2) / tan(p1)), f = Math.cos(p1) * tan(p1) ** n / n;
+  let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
+  const reach = (lat, lon) => {
+    const r = f / tan(lat * RAD) ** n, a = n * (lon - center) * RAD, x = r * Math.sin(a), y = -r * Math.cos(a);
+    left = Math.min(left, x); right = Math.max(right, x); bottom = Math.min(bottom, y); top = Math.max(top, y);
+  };
+  for (let k = 0; k <= 200; k++) {
+    const lon = west + (east - west) * k / 200, lat = south + (north - south) * k / 200;
+    reach(south, lon); reach(north, lon); reach(lat, west); reach(lat, east);
+  }
+  return {n, f, lon0: center, x0: left, y0: bottom, width: right - left, height: top - bottom};
+}
+
 // Contour lines on the grid, joined end to end: arrays of column, row, column, row...
 function contours(raw, columns, rows, levels) {
   const links = levels.map(() => new Map());
@@ -375,6 +391,6 @@ class ChartMap {
   }
 }
 
-const api = {ChartMap, contours, lambert, unpack};
+const api = {ChartMap, contours, fit, lambert, unpack};
 if (typeof module !== "undefined") module.exports = api; else root.Charts = api;
 })(this);

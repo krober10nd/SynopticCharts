@@ -5,7 +5,7 @@
 
 const EARTH_KM = 6371;
 // Changes smaller than this say nothing, whatever their pattern.
-const SMALL = {z500: 1, mslp: 1, t850: 0.7, pwat: 1.5, wind925: 3, precip: 2};
+const SMALL = {z500: 1, mslp: 1, t850: 0.7, pwat: 1.5, wind925: 3, precip: 2, t2m: 1, wind10: 3};
 
 function unpack(block, points) {
   let raw;
@@ -34,6 +34,16 @@ function load(data) {
 }
 
 const subtract = (a, b) => a.map((v, p) => v - b[p]);
+
+// 16-bit whole numbers for map.js: value = scale * whole + offset.
+const GAP = -32768;
+function quantize(map) {
+  let low = Infinity, high = -Infinity;
+  for (const v of map) if (v === v) { if (v < low) low = v; if (v > high) high = v; }
+  if (low > high) low = high = 0;
+  const scale = Math.max((high - low) / 64000, 1e-7), offset = (low + high) / 2;
+  return {raw: Int16Array.from(map, v => v === v ? Math.round((v - offset) / scale) : GAP), scale, offset};
+}
 
 // Net change over the summed size of the steps: 1 if every step went the same
 // way, near 0 if they cancelled. Signed by the net change.
@@ -162,6 +172,6 @@ function mostChanged(T, system, field, extent) {
   return place;
 }
 
-const api = {SMALL, load, subtract, steadiness, steadinessMap, chance, ratioMap, sample, series, spreadBefore, agreement, distance, trace, mostChanged};
+const api = {SMALL, load, quantize, subtract, steadiness, steadinessMap, chance, ratioMap, sample, series, spreadBefore, agreement, distance, trace, mostChanged};
 if (typeof module !== "undefined") module.exports = api; else root.Trend = api;
 })(this);

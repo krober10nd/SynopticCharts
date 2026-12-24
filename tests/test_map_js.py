@@ -39,6 +39,15 @@ def test_projection_matches_python():
         np.testing.assert_allclose(back, [lat, lon], atol=1e-9)
 
 
+@pytest.mark.parametrize("name", list(REGIONS))
+def test_a_region_is_fitted_as_in_python(name):
+    region = REGIONS[name]
+    p = region["projection_params"]
+    got = node("console.log(JSON.stringify(M.fit(D)))", {"extent": region["extent"], "center": p["central_longitude"],
+                                                         "parallels": p["standard_parallels"]})
+    assert got == pytest.approx(projection(LambertMap(region)), rel=1e-9)
+
+
 def test_a_cone_gives_closed_circles():
     y, x = np.mgrid[0:61, 0:81]
     distance = np.hypot(x - 40, y - 30) * 100
