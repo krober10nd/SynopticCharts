@@ -5,7 +5,10 @@ import pytest
 
 from synoptic_charts.dynamics import (
     SphereGrid,
+    ascent_forcing,
     frontogenesis,
+    layer_q_vectors,
+    planetary_forcing,
     q_vector_forcing,
     temperature_advection,
     vorticity_advection,
@@ -117,6 +120,59 @@ def test_q_vector_forcing_converges():
     assert np.log(ratio) / np.log(3) > 1.9
 
 
+def layer(resolution, tilt=8.0, plane=False):
+    """Two heights of a baroclinic wave whose upper trough lies to the west."""
+    g, lam, phi, _, _ = baroclinic_wave(resolution)
+    if plane:  # one value of the Coriolis parameter, as the theory has it
+        g.coriolis, g.beta = np.full_like(g.coriolis, 1.03e-4), np.zeros_like(g.beta)
+    y = (phi - np.radians(45)) / np.radians(15)
+    envelope = np.exp(-(y**2))
+    lower = 1460 - 80 * np.tanh(y) - 40 * envelope * np.cos(9 * lam)
+    upper = 5580 - 260 * np.tanh(y) - 90 * envelope * np.cos(9 * (lam + np.radians(tilt)))
+    return g, lower, upper
+
+
+INNER = (slice(6, -6), slice(6, -6))
+
+
+@pytest.mark.parametrize("tilt", [0.0, 8.0, -8.0])
+def test_the_two_forms_of_the_forcing_are_one(tilt):
+    """Vorticity plus temperature advection equals -2 div Q, on a plane with constant f."""
+    g, lower, upper = layer(0.25, tilt, plane=True)
+    a = ascent_forcing(g, lower, upper, 850, 500)
+    q = layer_q_vectors(g, lower, upper, 850, 500).total
+    difference = np.sqrt(np.mean((a.total - q)[INNER] ** 2) / np.mean(q[INNER] ** 2))
+    assert difference < 0.002
+    # Neither part comes close alone, which is why reading them one at a time misleads.
+    for part in a.terms.values() if tilt else ():
+        assert np.sqrt(np.mean((part - q)[INNER] ** 2) / np.mean(q[INNER] ** 2)) > 0.3
+
+
+def test_the_planetary_part_closes_the_gap_on_the_sphere():
+    g, lower, upper = layer(0.25)
+    a = ascent_forcing(g, lower, upper, 850, 500).total[INNER]
+    q, planetary = layer_q_vectors(g, lower, upper, 850, 500).total[INNER], planetary_forcing(g, lower, upper, 850, 500)[INNER]
+    size = np.sqrt(np.mean(a**2))
+    left = np.sqrt(np.mean((a - q - planetary) ** 2)) / size
+    assert left < 0.1 and np.sqrt(np.mean((a - q) ** 2)) / size > 3 * left
+    # In a wave this long (about 3000 km) it is far from negligible.
+    assert 0.3 < np.sqrt(np.mean(planetary**2)) / size < 0.5
+
+
+def test_ascent_forcing_converges():
+    coarse, medium, fine = (ascent_forcing(*layer(r), 850, 500).total for r in (1.0, 1 / 3, 1 / 9))
+    medium_c, fine_c = medium[1::3, 1::3], fine[4::9, 4::9]
+    ratio = np.sqrt(np.mean((coarse - medium_c)[INNER] ** 2) / np.mean((medium_c - fine_c)[INNER] ** 2))
+    assert np.log(ratio) / np.log(3) > 1.9
+
+
+def test_nothing_is_forced_where_the_wave_has_no_tilt_and_no_temperature_change():
+    """An equivalent barotropic flow, the same at both levels, neither lifts nor sinks air."""
+    g, lower, _ = layer(0.5)
+    a = ascent_forcing(g, lower, lower + 4000.0, 850, 500)
+    assert np.abs(a.total[INNER]).max() < 1e-24
+
+
 def test_ascent_is_forced_ahead_of_the_trough():
     g, lam, phi, z, t = baroclinic_wave(1.0)
     forcing = q_vector_forcing(g, z, t, 700).total
@@ -151,7 +207,7 @@ def test_geostrophic_wind_magnitude():
 def test_terms_add_up():
     g, lam, phi, z, t = baroclinic_wave(1.0)
     u, v = g.geostrophic_wind(z)
-    for d in (vorticity_advection(g, u, v), q_vector_forcing(g, z, t, 700), frontogenesis(g, u, v, t, 850)):
+    for d in (vorticity_advection(g, u, v), ascent_forcing(*layer(1.0), 850, 500), layer_q_vectors(*layer(1.0), 850, 500), q_vector_forcing(g, z, t, 700), frontogenesis(g, u, v, t, 850)):
         np.testing.assert_allclose(sum(d.terms.values()), d.total, rtol=1e-9, atol=1e-25)
 
 

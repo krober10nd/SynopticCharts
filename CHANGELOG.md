@@ -19,3 +19,4 @@ The branches of #1 to #9 hold nothing that is missing from `main`.
 | [#13](https://github.com/krober10nd/SynopticCharts/pull/13) | `days` | Each day at a place, with an icon, a short explanation, and the chart behind it |
 | [#14](https://github.com/krober10nd/SynopticCharts/pull/14) | `base-map` | A base map at every scale, from the whole country down to a town, that ships with the app |
 | [#15](https://github.com/krober10nd/SynopticCharts/pull/15) | `agreement` | Official warnings for the place, and how many ensemble members reach each hazard each day |
+| [#16](https://github.com/krober10nd/SynopticCharts/pull/16) | `quasi-geostrophic` | One quasi-geostrophic chart of rising and sinking air in place of 500 mb vorticity advection; green and brown; what to look for, always on screen |

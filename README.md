@@ -63,11 +63,13 @@ words are assembled from the same numbers the charts draw; no language model is 
 | --- | --- |
 | Surface | Sea-level pressure, highs and lows, 1000-500 mb thickness, recent precipitation |
 | Wind mixing | How much of the wind aloft could reach the surface |
-| Vorticity advection | 500 mb, split into relative and planetary parts |
+| Rising and sinking | Quasi-geostrophic forcing between 850 and 500 mb: green where the large-scale flow makes air rise, brown where it makes it sink. Split into vorticity advection that changes with height, and temperature advection |
+| Q-vectors | The same forcing as one term, with its arrows, split across and along the isotherms |
+| Waves at 500 mb | Absolute vorticity and its advection by the geostrophic wind, split into relative and planetary parts, for following troughs and shortwaves |
 | Temperature advection | 850 mb |
-| Q-vector forcing | 700 mb forcing for ascent, across and along the isotherms |
 | Frontogenesis | 850 mb, split into deformation and convergence |
 
+- A line above each map says what to look for on it.
 - The strongest examples on each map are outlined, with their values and what the other maps
   show there.
 - "Remind me" opens a short card: what it shows, the equation, what to look for, and when it fails.

@@ -15,7 +15,7 @@ from test_explain import with_mixing
 CYCLE = datetime(2026, 12, 24)
 NEW_YORK = timezone(timedelta(hours=-5))
 LEADS = list(range(0, 121, 3))
-QUIET = {"vorticity_advection": 0.0, "temperature_advection": 0.0, "q_vector": 0.0, "frontogenesis": 0.0}
+QUIET = {"ascent": 0.0, "q_vector": 0.0, "waves": 0.0, "temperature_advection": 0.0, "frontogenesis": 0.0}
 
 
 @pytest.mark.parametrize("model, ps", [("GFS", 1022.0), ("GFS", 868.0), ("ECMWF", 995.0)])
@@ -77,7 +77,7 @@ def make(change, metric=False, missing=(), leads=LEADS):
     def read(path, lat, lon):
         lead = int(path)
         m = dict(lead=lead, valid=CYCLE + timedelta(hours=lead), temperature=5.0, feels=5.0, wind=8.0, gust=12.0, jet=20.0,
-                 cloud=0.1, cape=0.0, precipitation=0.0, hours=3 if lead else 0, kind="rain", advection=0.0, dynamics=dict(QUIET), systems=[])
+                 cloud=0.1, cape=0.0, precipitation=0.0, hours=3 if lead else 0, kind="rain", advection=0.0, dynamics=dict(QUIET), sinking=0.0, parts=(0.0, 0.0), systems=[])
         change(lead, m)
         return Moment(**m)
 
@@ -108,7 +108,7 @@ def test_precipitation_belongs_to_the_day_it_fell():
 def snow_to_rain(h, m):
     if 33 <= h <= 45:
         m.update(precipitation=4.0, kind="snow" if h <= 36 else "rain", cloud=1.0)
-        m["dynamics"] = {**QUIET, "q_vector": 15.0, "temperature_advection": 4.0}
+        m.update(dynamics={**QUIET, "ascent": 15.0, "q_vector": 15.0, "waves": 6.0}, parts=(12.0, 8.0))
         m["systems"] = [("L", 100.0 + 20 * abs(h - 42), 135.0, 988.0)]
     if h == 39:
         m.update(precipitation=7.0)
@@ -123,9 +123,10 @@ def test_a_storm_day_says_what_when_and_why():
     assert text.startswith("Snow, then rain between 1 AM and 4 PM, a total of 0.9 in, with roughly 3 in of snow at 10 to 1.")
     assert "Gusts near 44 kt around 1 PM." in text
     assert "A 988 hPa low is closest at 1 PM, 100 km to the southeast." in text
-    assert "Q-vector forcing for ascent at 700 mb, with warm advection at 850 mb as well" in text
+    assert "the large-scale flow makes the air rise, from cyclonic vorticity advection increasing with height and warm advection together" in text
+    assert "Q-vector" not in text  # the same forcing again, not another reason
     # The chart opens on the heaviest of the snow, on the map that explains it.
-    assert day["panel"] == "q_vector" and day["lead"] in (33, 36) and day["trend"] == "precip"
+    assert day["panel"] == "ascent" and day["lead"] in (33, 36) and day["trend"] == "precip"
     assert "a total of 23 mm, with roughly 8 cm" in on(make(snow_to_rain, metric=True), "2026-12-25")["text"]
 
 
@@ -154,16 +155,27 @@ def test_a_blurb_names_the_kind_it_means():
         if 33 <= h <= 45:
             m.update(precipitation=9.0 if h == 36 else 3.0, kind="sleet" if h >= 42 else "rain")
             if h <= 39:
-                m["dynamics"] = {**QUIET, "q_vector": 15.0}
+                m.update(dynamics={**QUIET, "ascent": 15.0}, parts=(20.0, -8.0))
 
     day = on(make(sleet_after), "2026-12-25")
-    assert day["icon"] == "ice" and day["lead"] == 36 and day["panel"] == "q_vector"
-    assert "When rain is heaviest, around 7 AM, the strongest signal" in day["text"]
+    assert day["icon"] == "ice" and day["lead"] == 36 and day["panel"] == "ascent"
+    assert "When rain is heaviest, around 7 AM, the large-scale flow makes the air rise, mostly from cyclonic vorticity advection increasing with height, with temperature advection working against it." in day["text"]
 
 
 def test_no_cause_is_claimed_without_one():
     text = on(make(lambda h, m: m.update(precipitation=3.0)), "2026-12-25")["text"]
-    assert "None of the four dynamics maps" in text and "low" not in text.split(". ")[1]
+    assert "does little to lift the air" in text and "low is" not in text
+
+
+def test_sinking_air_on_a_dry_day():
+    day = on(make(lambda h, m: m.update(sinking=9.0)), "2026-12-25")
+    assert "makes the air sink" in day["text"] and day["panel"] == "ascent"
+    assert "sink" not in on(make(lambda h, m: m.update(sinking=9.0, precipitation=2.0)), "2026-12-25")["text"]
+
+
+def test_bands_from_a_front():
+    day = on(make(lambda h, m: m.update(precipitation=2.0, kind="snow", dynamics={**QUIET, "frontogenesis": 2.0})), "2026-12-25")
+    assert "frontogenesis at 850 mb can lift the air in bands" in day["text"] and day["panel"] == "frontogenesis"
 
 
 def test_cold_that_is_arriving_and_cold_in_place():
@@ -195,8 +207,9 @@ def test_reading_a_stored_time(tmp_path, monkeypatch):
     i, j = np.argmin(abs(grid.lat - 41)), np.argmin(abs(grid.lon + 72))
     assert m.gust == pytest.approx(max(storm.mixed.wind[i, j], 0) * 1.943844, abs=0.2) and m.jet > 50
     assert m.precipitation == pytest.approx(storm.surface.precipitation[i, j], abs=0.01) and m.hours == 3
-    q = next(p for p in storm.panels if p.spec.key == "q_vector")
-    assert 0 < m.dynamics["q_vector"] < np.nanmax(q.result.total) * 1e18
+    q = next(p for p in storm.panels if p.spec.key == "ascent")
+    assert 0 < m.dynamics["ascent"] < np.nanmax(q.result.total) * 1e18
+    assert sum(m.parts) >= 0.99 * m.dynamics["ascent"]  # the parts add up, where it is strongest
     assert m.advection < m.dynamics["temperature_advection"]  # an average, and the stronger parts
     assert m.cloud > 0.9  # its air is at 97 percent humidity
     low = min(km for kind, km, _, _ in m.systems if kind == "L")

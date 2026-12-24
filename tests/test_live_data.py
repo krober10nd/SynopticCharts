@@ -139,6 +139,29 @@ def test_ask_page(config):
     assert data["members"] >= 25
 
 
+def test_forcing_goes_with_the_models_own_rising_air(config):
+    """The point of the theory: the total should match vertical motion better than either part, or 500 mb alone."""
+    from synoptic_charts.data.fields import _ranges, _source, decode, fetch_time
+    from synoptic_charts.dynamics import vorticity_advection
+    from synoptic_charts.explain import explain_time
+
+    scores = []
+    for lead in (24, 48, 72):
+        time = fetch_time("GFS", CYCLE, lead, config)
+        e = explain_time(time, REGIONS["CONUS"], "GFS", CYCLE, lead)
+        grid, panels = e.grid, {p.spec.key: p.result for p in e.panels}
+        rising = -grid.smooth(next(iter(decode(_ranges(_source("GFS", CYCLE, lead, config), ":VVEL:700 mb:")))).values, 150)
+        old = vorticity_advection(grid, *(grid.smooth(time.aloft[(n, 500)], 100) for n in ("u", "v"))).total
+        a = panels["ascent"]
+        inside = (np.abs(grid.lat[:, None] - 40) < 10) & (np.abs(grid.lon[None, :] + 95) < 30) & np.isfinite(a.total)
+        fields = {"total": a.total, **a.terms, "Q-vectors": panels["q_vector"].total, "500 mb alone": old}
+        scores.append({k: np.corrcoef(v[inside], rising[inside])[0, 1] for k, v in fields.items()})
+        print("RISING", lead, {k: round(float(v), 2) for k, v in scores[-1].items()}, "two forms", round(float(np.corrcoef(a.total[inside], panels["q_vector"].total[inside])[0, 1]), 3))
+    mean = {k: np.mean([s[k] for s in scores]) for k in scores[0]}
+    print("RISING mean", {k: round(float(v), 2) for k, v in mean.items()})
+    assert mean["total"] > 0.3 and mean["total"] > mean["500 mb alone"]
+
+
 @pytest.mark.parametrize("model", ["GFS", "ECMWF"])
 def test_cloud(config, model):
     """Without it the days fall back on an estimate from humidity."""
@@ -238,7 +261,7 @@ def test_app_from_the_command_line(tmp_path):
                 reply = {**reply, **get(f"/api/status?key={reply['key']}")}
             print("APP", model, reply, round(time.time() - asked, 1), "s")
             assert reply["state"] == "ready", reply
-            for panel in ("surface", "mixing", "vorticity_advection", "temperature_advection", "q_vector", "frontogenesis"):
+            for panel in ("surface", "mixing", "ascent", "q_vector", "waves", "temperature_advection", "frontogenesis"):
                 found = get(f"/data/{reply['key']}/{panel}?lat=40.89&lon=-73.65&km=400")
                 print("APP", model, panel, [(e["name"], e["sentence"]) for e in found["examples"]])
                 assert found["fields"]

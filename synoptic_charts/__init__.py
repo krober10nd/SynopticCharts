@@ -39,7 +39,7 @@ Advanced Usage:
     >>> fig, ax = chart.render_chart(data, "GFS", init_time, valid_time, 24)
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __author__ = "Keith Roberts"
 __email__ = "keithrbt0@gmail.com"
 

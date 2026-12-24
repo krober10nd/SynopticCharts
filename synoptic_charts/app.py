@@ -11,6 +11,7 @@ import logging
 import multiprocessing
 import os
 import re
+import shutil
 import threading
 import time
 import webbrowser
@@ -580,6 +581,10 @@ def run(port: int = DEFAULT_PORT, open_browser: bool = True, config: Optional[Co
     with ProcessPoolExecutor(max_workers=workers, mp_context=context) as executor:
         from . import __version__
 
+        # Times kept by another version hold other maps.
+        for old in (config.cache_dir / "app").glob("*"):
+            if old.is_dir() and re.fullmatch(r"\d+(\.\d+)+", old.name) and old.name != __version__:
+                shutil.rmtree(old, ignore_errors=True)
         library = Library(config.cache_dir / "app" / __version__, config.cache_dir, executor, workers)
         server.RequestHandlerClass = make_handler(library)
 

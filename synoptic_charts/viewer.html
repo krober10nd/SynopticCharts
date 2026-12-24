@@ -27,6 +27,7 @@ button:focus-visible, summary:focus-visible { outline:3px solid #2a78d6; outline
 .pin span { display:grid; place-items:center; width:28px; height:28px; margin:auto; border-radius:50%; background:#fff; border:2px solid var(--mark); font-weight:700; }
 .pin[aria-pressed=true] { background:none; } .pin[aria-pressed=true] span { background:var(--mark); color:#fff; }
 .tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:4px; padding:4px 8px; font-size:.85rem; line-height:1.3; white-space:nowrap; }
+#cue { margin:-2px 0 10px; border-left:3px solid var(--ink); padding-left:10px; max-width:1000px; }
 .bar { height:12px; margin-top:12px; background:#ccc; }
 .scale { display:flex; justify-content:space-between; font-size:.85rem; color:var(--soft); }
 .example { overflow-wrap:anywhere; border-top:1px solid var(--line); padding:12px 0; } .example p { margin:4px 0; }
@@ -49,6 +50,7 @@ dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
 <h1>$title</h1>
 <p class="times" id="times"></p>
 <div class="row" id="tabs" role="group" aria-label="Diagnostic"></div>
+<p id="cue"></p>
 <div class="layout" id="layout">
 <section>
 <div class="map" id="map">
@@ -91,8 +93,8 @@ function make(tag, text, attributes) {
   for (const [key, value] of Object.entries(attributes || {})) node.setAttribute(key, value);
   return node;
 }
-const TABS = [["surface", "Surface"], ["mixing", "Wind mixing"], ["vorticity_advection", "Vorticity advection"],
-  ["temperature_advection", "Temperature advection"], ["q_vector", "Q-vector forcing"], ["frontogenesis", "Frontogenesis"]];
+const TABS = [["surface", "Surface"], ["ascent", "Rising and sinking"], ["q_vector", "Q-vectors"], ["waves", "Waves at 500 mb"],
+  ["temperature_advection", "Temperature advection"], ["frontogenesis", "Frontogenesis"], ["mixing", "Wind mixing"]];
 let tab = "surface", view = 0, chosen = 0, data = null, column = null;
 let spot = null;  // the place whose profile is shown: {lat, lon, name}
 const chart = new Charts.ChartMap($$("map"), {
@@ -160,6 +162,7 @@ function draw() {
   $$("low").textContent = p.low; $$("high").textContent = p.high; $$("units").textContent = p.units;
   const shades = p.levels[0] < 0 ? p.colors : p.colors.slice(1);
   $$("bar").style.background = "linear-gradient(90deg, " + shades.map((c, i) => c + " " + 100 * i / shades.length + "% " + 100 * (i + 1) / shades.length + "%").join(", ") + ")";
+  $$("cue").replaceChildren(make("strong", "Look for: "), p.cue);
   $$("caption").textContent = p.caption;
   $$("heading").textContent = p.examples.length ? "On this chart" : p.empty;
   $$("examples").replaceChildren(...p.examples.map((e, i) => {
