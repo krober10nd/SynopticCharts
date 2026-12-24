@@ -13,7 +13,7 @@ import synoptic_charts
 from synoptic_charts.dynamics import SphereGrid
 from synoptic_charts.exceptions import InvalidParameterError
 from synoptic_charts.trend import (
-    Chain, Feature, Origin, Runs, _derive_spread, _precipitation_parts, _to_common, add_motion, collect,
+    Chain, Feature, Origin, Runs, _derive, _derive_spread, _precipitation_parts, _to_common, add_motion, collect,
     common_grid, distance_km, find_systems, follow, pack, precipitation_window, summarize, write_trend_page,
 )
 from synoptic_charts.uncertainty import KNOTS
@@ -33,7 +33,8 @@ def state(lat=40.0, lon=-72.0, depth=20.0, trough=-85.0):
     """A low and an upper trough on a westerly flow."""
     z500 = 552 - 0.9 * (Y - 40) - 14 * bump(42, trough, 600)
     return {"z500": z500, "mslp": 1014 - depth * bump(lat, lon, 400), "t850": 2 - 0.6 * (Y - 40),
-            "pwat": 18 + 0 * Y, "wind925": 30 + 0 * Y, "precip": 5 + 0 * Y, "surface": 1000 + 0 * Y}
+            "pwat": 18 + 0 * Y, "wind925": 30 + 0 * Y, "t2m": 4 - 0.8 * (Y - 40),
+            "wind10": 8 + 1.6 * depth * bump(lat - 2, lon, 350), "precip": 5 + 0 * Y, "surface": 1000 + 0 * Y}
 
 
 def make_runs(system="GFS", count=9, shift=0.25, deepen=1.0, **more):
@@ -114,8 +115,21 @@ def test_models_are_put_on_the_same_points():
 def test_spread_of_wind_follows_the_wind():
     one = np.ones((2, 2))
     mean = {"u": 20 * one, "v": 0 * one}
-    raw = {"z": one, "mslp": one, "t": one, "pwat": one, "u": 3 * one, "v": 9 * one}
-    np.testing.assert_allclose(_derive_spread(raw, mean)["wind925"], 3 * KNOTS)
+    mean.update(u10=0 * one, v10=12 * one)
+    raw = {"z": one, "mslp": one, "t": one, "t2m": 2 * one, "pwat": one, "u": 3 * one, "v": 9 * one, "u10": 7 * one, "v10": 4 * one}
+    spread = _derive_spread(raw, mean)
+    np.testing.assert_allclose(spread["wind925"], 3 * KNOTS)
+    np.testing.assert_allclose(spread["wind10"], 4 * KNOTS)
+    np.testing.assert_allclose(spread["t2m"], 2)
+
+
+def test_weather_at_the_ground_is_offered_first():
+    offered = pack([make_runs()], VALID, 24)["quantities"]
+    assert list(offered)[:3] == ["wind10", "t2m", "precip"]
+    assert [k for k, q in offered.items() if q["ground"]] == ["wind10", "t2m", "precip"]
+    fields = _derive({"z": 5500.0, "mslp": 1e5, "t": 270.0, "t2m": 263.15, "pwat": 9.0, "u": 3.0, "v": 4.0,
+                      "u10": 6.0, "v10": 8.0, "surface": 1e5})
+    assert fields["t2m"] == pytest.approx(-10) and fields["wind10"] == pytest.approx(10 * KNOTS)
 
 
 @pytest.mark.parametrize("cycle, lead, count", [
@@ -173,6 +187,15 @@ def test_engine_matches_numpy(tmp_path):
     at = [float(RegularGridInterpolator((LAT, LON), m)((40.2, -75.3))) for m in t]
     np.testing.assert_allclose(got["s"]["values"], at, atol=0.01)
     assert got["s"]["net"] == pytest.approx(at[-1] - at[0], abs=0.01)
+
+
+@needs_node
+def test_numbers_survive_the_drawing_format(tmp_path):
+    got = run_node(tmp_path, pack([make_runs()], VALID, 24), """
+      const back = m => { const q = R.quantize(m); return Array.from(q.raw, v => v === -32768 ? null : v * q.scale + q.offset); };
+      console.log(JSON.stringify([back([-7.5, NaN, 0, 31]), back([5, 5]), back([NaN, NaN])]));""")
+    assert got[0][1] is None and got[2] == [None, None]
+    np.testing.assert_allclose([got[0][0], *got[0][2:], *got[1]], [-7.5, 0, 31, 5, 5], atol=1e-3)
 
 
 @needs_node
@@ -244,7 +267,7 @@ def test_page_is_self_contained(tmp_path):
     path = tmp_path / "trend.html"
     write_trend_page(pack([make_runs(origin=origin)], VALID, 24), path, lines=[])
     text = path.read_text(encoding="utf-8")
-    assert "$engine" not in text and "$data" not in text
+    assert not any(name in text for name in ("$engine", "$data", "$mapjs"))
     assert "https://" not in text and "http://" not in text.replace("http://www.w3.org/2000/svg", "")
 
 

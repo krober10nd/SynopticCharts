@@ -5,6 +5,10 @@
 Explain a forecast and show what drives its uncertainty, for experienced
 meteorologists. Viewing charts is the means, not the product.
 
+The weather that matters most is the weather that affects people: high wind, extreme
+heat and cold, heavy precipitation in all forms (rain, snow, sleet and freezing rain),
+and severe thunderstorms. Work on the pattern aloft is there to explain these.
+
 ## Principles
 
 1. **Our own numerics.** Diagnostics are written here in NumPy and SciPy, without
@@ -56,9 +60,13 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    strength, set against the ensemble spread and the other model, and followed back toward
    the analysis. Scored on past forecasts with `evaluation/trends.py`: extending a
    trend makes the forecast worse, but jumpiness hints at error. Later: scores for the European model.
-7. **Forecast discussion reader.** Splits a National Weather Service discussion
+7. **Impacts.** Where and when a forecast reaches levels that affect people, for each hazard above,
+   how many ensemble members agree, and which feature is behind it. Now: wind, temperature and
+   precipitation at the ground in Trend. Missing: precipitation type and ice amounts, snowfall,
+   wind chill and heat index, and wind shear with instability for severe thunderstorms.
+8. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
-8. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
+9. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
    maps, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
-   zoom, and maps centered on a place. To come: zoom in the trend maps, the discussion reader and
+   zoom, and maps centered on a place. To come: the discussion reader and
    feature tracks inside it.
