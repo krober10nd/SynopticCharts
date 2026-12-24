@@ -145,6 +145,21 @@ def test_the_icon_is_what_affects_people_most(change, icon, panel):
     assert day["text"] and "nan" not in day["text"] and "  " not in day["text"]
 
 
+def test_a_blurb_names_the_kind_it_means():
+    text = on(make(snow_to_rain), "2026-12-25")["text"]
+    assert "When snow is heaviest, around" in text
+
+    def sleet_after(h, m):  # the lift is over by the time it turns to sleet
+        if 33 <= h <= 45:
+            m.update(precipitation=9.0 if h == 36 else 3.0, kind="sleet" if h >= 42 else "rain")
+            if h <= 39:
+                m["dynamics"] = {**QUIET, "q_vector": 15.0}
+
+    day = on(make(sleet_after), "2026-12-25")
+    assert day["icon"] == "ice" and day["lead"] == 36 and day["panel"] == "q_vector"
+    assert "When rain is heaviest, around 7 AM, the strongest signal" in day["text"]
+
+
 def test_no_cause_is_claimed_without_one():
     text = on(make(lambda h, m: m.update(precipitation=3.0)), "2026-12-25")["text"]
     assert "None of the four dynamics maps" in text and "low" not in text.split(". ")[1]

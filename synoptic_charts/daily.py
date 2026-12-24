@@ -293,9 +293,14 @@ ASK = {"wind": "925 mb wind", "cold": "850 mb temperature", "hot": "850 mb tempe
 TREND = {"wind": "wind10", "cold": "t2m", "hot": "t2m"}
 
 
+def _kinds(day: Day) -> List[str]:
+    """Kinds of precipitation that amount to something, in order of appearance."""
+    return list(dict.fromkeys(m.kind for m in day.moments if m.precipitation >= 0.2 and day.amounts[m.kind] >= ICE_MM))
+
+
 def _wet_sentence(day: Day, units: Units) -> str:
     wet = [m for m in day.moments if m.precipitation >= 0.2]
-    kinds = list(dict.fromkeys(m.kind for m in wet if day.amounts[m.kind] >= ICE_MM)) or [wet[0].kind]
+    kinds = _kinds(day) or [wet[0].kind]
     if len(kinds) > 1 and wet[-1].kind != kinds[-1]:
         words = " and ".join([", ".join(kinds[:-1]), kinds[-1]]) + " at times"
     else:
@@ -337,7 +342,13 @@ def describe(day: Day, units: Units) -> dict:
     icon, said = day.icon, []
     gusts = f"Gusts near {round(day.gust.gust):.0f} kt around {clock(day.gust.valid)}."
     if icon in WET:
-        key = max((m for m in day.moments), key=lambda m: m.precipitation * (m.kind != "rain" if icon in ("ice", "snow") else 1) + 1e-6 * m.precipitation)
+        heaviest = max(day.moments, key=lambda m: m.precipitation)
+        key = heaviest
+        if icon in ("ice", "snow"):
+            worst = [m for m in day.moments if (m.kind == "snow") == (icon == "snow") and m.kind != "rain"]
+            key = max(worst, key=lambda m: m.precipitation)
+            if not _lifting(key):  # the dynamics may have done their work earlier in the storm
+                key = heaviest
         said.append(_wet_sentence(day, units))
         if icon == "storm":
             most = max(day.moments, key=lambda m: m.cape if m.precipitation >= 1 else 0)
@@ -346,16 +357,16 @@ def describe(day: Day, units: Units) -> dict:
         if day.gust.gust >= GUST_KT:
             said.append(gusts)
         said.append(_system_sentence(day, "L"))
-        lifting = _lifting(key)
+        lifting, it = _lifting(key), key.kind if len(_kinds(day)) > 1 else "it"
         if lifting:
             panel = lifting[0][1].key
-            text = f"When it is heaviest, around {clock(key.valid)}, the strongest signal for ascent near here is {CAUSES[panel]}"
+            text = f"When {it} is heaviest, around {clock(key.valid)}, the strongest signal for ascent near here is {CAUSES[panel]}"
             if len(lifting) > 1:
                 text += f", with {CAUSES[lifting[1][1].key]} as well"
             said.append(text + ".")
         else:
             panel = "surface"
-            said.append("None of the four dynamics maps favors much ascent here when it is heaviest, so look to local effects or moisture.")
+            said.append(f"The {key.kind} is heaviest around {clock(key.valid)}. None of the four dynamics maps favors much ascent here then, so look to local effects or moisture.")
     elif icon == "wind":
         key, panel = day.gust, "mixing"
         said += [gusts, _system_sentence(day, "L")]
