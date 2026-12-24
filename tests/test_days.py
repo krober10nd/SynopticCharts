@@ -48,8 +48,16 @@ def test_kinds(codes, celsius, kinds):
 def test_peak_wind_belongs_to_its_own_time():
     late = {5: {"peak": "55", "at": "2025-01-10 04:55"}}  # before midnight
     assert days.observed_day(day_of(late), DAY, {})["gust"] == 10
-    on_time = {5: {"peak": "55", "at": "2025-01-10 05:20"}}
+    on_time = {5: {"peak": "55", "at": "2025-01-10 05:20", "gust": "40"}}
     assert "wind" in days.observed_day(day_of(on_time), DAY, {})["icons"]
+
+
+def test_an_impossible_peak_is_dropped():
+    bad = {15: {"peak": "121", "at": "2025-01-10 15:20", "gust": "52"}}
+    seen = days.observed_day(day_of(bad), DAY, {})
+    assert seen["gust"] == 52 and seen["dropped"] == [121]
+    # Thunderstorm gusts do jump like this.
+    assert days.observed_day(day_of({15: {**bad[15], "peak": "110", "wx": "+TSRA"}}), DAY, {})["gust"] == 110
 
 
 def test_official_snowfall_decides_snow():
@@ -84,7 +92,7 @@ def test_scores(tmp_path, capsys):
                 "felt": [-10, 0], "storm": False, "icons": icons}
 
     def seen(icons, gust, snow, high, snowfall):
-        return {**one(icons, gust, snow, high), "snowfall": snowfall, "measured": snow, "looks": [high, 20], "official": {"high": high, "low": 21, "precip": snow / 25.4, "snow": snowfall}}
+        return {**one(icons, gust, snow, high), "snowfall": snowfall, "measured": snow, "dropped": [], "looks": [high, 20], "official": {"high": high, "low": 21, "precip": snow / 25.4, "snow": snowfall}}
 
     rows = [
         {"day": "2024-02-13", "ahead": 1, "station": "BOS", "forecast": one(["snow", ""], 30, 25.4, 33), "observed": seen(["snow", ""], 45, 12.7, 35, 6.0)},

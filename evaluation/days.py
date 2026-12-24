@@ -16,10 +16,12 @@ Everything here was settled before any result was seen:
   catch too little snow. A thunderstorm counts when the airport reported one.
 * Sky cover is not scored: airports do not see cloud above 12,000 feet.
 
-One rule about the observations changed after the first run. Hourly gauge readings
+Two rules about the observations were added after the first runs. Hourly gauge readings
 were sometimes far off (11 inches in freezing rain where the official total was
 1.6), so the official daily total is used, and the hourly reports only divide it
-between rain, snow, sleet and freezing rain.
+between rain, snow, sleet and freezing rain. And a peak gust more than double any
+other wind reported within the hour is dropped unless there was thunder: Boston's
+sensor gave 121 kt in the blizzard of February 2026.
 
 If the day view is changed because of these scores, add fresh days to test it.
 """
@@ -93,16 +95,16 @@ def read_reports(text: str) -> dict:
     for row in csv.DictReader(line for line in io.StringIO(text) if not line.startswith("#")):
         at = datetime.strptime(row["valid"], "%Y-%m-%d %H:%M")
         winds = [(at, v) for v in (_number(row["sknt"]), _number(row["gust"])) if v is not None]
-        peak = _number(row["peak_wind_gust"])
+        peak, peaks = _number(row["peak_wind_gust"]), []
         if peak is not None:
             try:
-                winds.append((datetime.strptime(row["peak_wind_time"][:16].replace("T", " "), "%Y-%m-%d %H:%M"), peak))
+                peaks.append((datetime.strptime(row["peak_wind_time"][:16].replace("T", " "), "%Y-%m-%d %H:%M"), peak))
             except (TypeError, ValueError):
                 pass
         codes = "" if row["wxcodes"] in ("M", None) else row["wxcodes"]
         out.setdefault(row["station"], []).append({
             "time": at, "tmpf": _number(row["tmpf"]), "relh": _number(row["relh"]), "sknt": _number(row["sknt"]),
-            "winds": winds, "liquid": _number(row["p01i"]), "codes": codes})
+            "winds": winds, "peaks": peaks, "liquid": _number(row["p01i"]), "codes": codes})
     return {k: sorted(v, key=lambda r: r["time"]) for k, v in out.items()}
 
 
@@ -171,7 +173,10 @@ def observed_day(reports: list, day: date, official: dict, zone=ZONE):
         celsius = [(r["tmpf"] - 32) / 1.8 for r in warm]
         kinds = _kinds(" ".join(r["codes"] for r in mine), sum(celsius) / len(celsius))
         amounts = {k: liquid * INCH / len(kinds) * (k in kinds) for k in KINDS}
-    gusts = [v for r in reports for t, v in r["winds"] if here(t).date() == day]
+    gusts, dropped, thunder = [v for r in reports for t, v in r["winds"] if here(t).date() == day], [], any("TS" in r["codes"] for r in mine)
+    for t, v in {p for r in reports for p in r["peaks"] if here(p[0]).date() == day}:
+        around = [w for r in reports for at, w in r["winds"] if abs(at - t) <= timedelta(hours=1)]
+        (dropped if not thunder and v > 2 * max(around, default=v) else gusts).append(v)
     felt = [float(feels_like((r["tmpf"] - 32) / 1.8, r["sknt"], r["relh"])) for r in warm
             if r["sknt"] is not None and r["relh"] is not None]
     if not gusts or not felt:
@@ -188,8 +193,8 @@ def observed_day(reports: list, day: date, official: dict, zone=ZONE):
     snowfall = official.get("snow")
     judged = dict(amounts) if snowfall is None else {**amounts, "snow": snowfall * INCH / 10}
     seen = {"high": high, "low": low, "gust": max(gusts), "amounts": amounts, "felt": [min(felt), max(felt)],
-            "storm": any("TS" in r["codes"] for r in mine), "snowfall": snowfall, "official": official,
-            "measured": measured, "looks": [max(looks), min(looks)] if len(looks) == 8 else None}
+            "storm": thunder, "snowfall": snowfall, "official": official,
+            "measured": measured, "dropped": dropped, "looks": [max(looks), min(looks)] if len(looks) == 8 else None}
     seen["icons"] = impacts(judged, seen["storm"], seen["gust"], *seen["felt"])
     return seen
 
@@ -224,7 +229,7 @@ def run(share: int, shares: int, folder: str) -> None:
             found = observed_day(reports.get(s, []), day, fetch_official(s, name))
             if found:
                 seen[s] = found
-        print(name, len(seen), "airports", flush=True)
+        print(name, len(seen), "airports; peaks dropped:", {s: o["dropped"] for s, o in seen.items() if o["dropped"]}, flush=True)
         rows = []
         for ahead in AHEAD:
             cycle, began = datetime(day.year, day.month, day.day, 12) - timedelta(days=ahead), time.time()
@@ -324,6 +329,8 @@ def score(folder: str) -> dict:
         d = np.array([o["looks"][i] - o["official"][name] for o in first if o["looks"] and o["official"].get(name) is not None])
         if d.size:
             print(f"  {name}: n={d.size}, average {d.mean():+.2f}")
+    print("Peak gusts dropped as sensor errors:", [(day, s, o["dropped"]) for (day, s), o in {
+        (r["day"], r["station"]): r["observed"] for r in data}.items() if o["dropped"]])
     result = {}
     for group, days in (("STORMS", set(STORMS)), ("ORDINARY", set(ORDINARY))):
         for ahead in AHEAD:
