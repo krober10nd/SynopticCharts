@@ -157,15 +157,43 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
   to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).
 - **Days.** Precipitation type comes from the wet-bulb profile (Bourgouin 2000), which has few levels
   in the European model. Snow depth assumes 10 to 1. Levels
-  for wind, cold and heat are general ones, not the local National Weather Service criteria. None of
-  this has been scored against observations yet. Member counts are not calibrated chances: members of one
+  for wind, cold and heat are general ones, not the local National Weather Service criteria.
+  "Thunderstorms possible" means instability while it rains; it does not judge how severe they could be.
+  The GFS days are scored below; the European model's are not. Member counts are not calibrated chances: members of one
   model agree with each other more than with the weather. Their gusts are seen only every 6 hours, so
-  brief peaks are missed. "Thunderstorms possible" means instability while it
-  rains; it does not judge how severe they could be.
+  brief peaks are missed.
 - **Wind mixing.** In eight past Northeast windstorms the average error was 7.9 kt, against
   9.2 kt for the GFS gust. It did better with a strong jet and worse with less than 50 kt aloft.
   A fixed 56% of the strongest wind aloft did nearly as well. Scores are in
   [evaluation/storms.py](evaluation/storms.py).
+
+### Days against what airports saw
+
+22 Northeast storms from 2021 to 2026, picked for their impacts, at 20 airports. "Right" is how often
+it happened when the day view said so. "Caught" is how often the day view said so when it happened.
+
+| | Right, 1 day ahead | Caught, 1 day ahead | Right, 4 days ahead | Caught, 4 days ahead |
+| --- | --- | --- | --- | --- |
+| Snow, 1 in or more | 77% | 94% | 69% | 85% |
+| Freezing rain or sleet | 95% | 71% | 81% | 43% |
+| Gusts of 40 kt | 72% | 66% | 71% | 43% |
+| Gusts of 50 kt | 48% | 74% | 32% | 32% |
+| Heavy rain, 1 in | 62% | 50% | 81% | 45% |
+| Thunderstorms | 59% | 34% | 59% | 34% |
+| Dangerous cold | 84% | 76% | 59% | 48% |
+
+- **Few storms.** Each line rests on 4 to 15 dates, so most could be off by 10 to 20 points or more.
+- **Thunderstorm gusts are missed.** With thunder, 1 of 14 days with 40 kt gusts was caught a day
+  ahead; without it, 54 of 74.
+- **Typical errors a day ahead:** 3°F for highs and lows, 7 kt for gusts, 0.5 in for rain or melted
+  snow, 4 in for snowfall.
+- **Highs run cold.** On 24 ordinary days, taken from the calendar, they averaged 3.6°F too low.
+  Looking only every 3 hours explains about 1.3°F; the rest is in the GFS. Dangerous heat was never
+  a false alarm on any date a day ahead, but about half of it was missed.
+- **Ordinary days.** When it said rain or snow a day ahead, it was right 72% of the time. No 40 kt
+  gust was forecast on them, and 5 happened, 4 of them with thunder.
+
+Scores are in [evaluation/days.py](evaluation/days.py).
 
 ## If something fails
 
