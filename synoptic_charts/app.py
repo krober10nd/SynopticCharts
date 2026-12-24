@@ -111,7 +111,7 @@ def build(request: dict, output: str, cache_dir: str) -> str:
         elif request["kind"] == "trend":
             from .trend import create_trend_page
 
-            create_trend_page(cycle, partial, request["lead"], config=config)
+            create_trend_page(cycle, partial, request["lead"], config=config, in_app=True)
         else:
             from .uncertainty import create_ask_page
 
@@ -370,22 +370,16 @@ def days(library: Library, model: str, cycle: str, lat: float, lon: float, metri
             "days": days_at(paths, leads, datetime.strptime(cycle, "%Y%m%d%H"), lat, lon, metric)}
 
 
-_lines_lock = threading.Lock()
+@lru_cache(maxsize=1)
+def towns() -> bytes:
+    """Every town that can be named when zoomed in, best known first, as gzipped JSON."""
+    import gzip
 
+    from . import places
 
-def map_lines(resolution: str, cache_dir: Path) -> bytes:
-    """Coastlines and borders for everywhere that can be shown, kept after the first time."""
-    from .frames import DISPLAY
-    from .viewer import natural_earth_lines, pack_lines
-
-    kept = Path(cache_dir) / f"lines-{resolution}.json"
-    with _lines_lock:
-        if not kept.exists():
-            lines = natural_earth_lines(DISPLAY, resolution)
-            partial = kept.with_suffix(".partial")
-            partial.write_text(json.dumps(pack_lines(lines, 2 if resolution == "50m" else 3)))
-            partial.replace(kept)
-    return kept.read_bytes()
+    south, north, west, east = PLACE_LIMITS
+    found = [[name, lat, lon] for _, (name, _, lat, lon) in places._all() if south <= lat <= north and west <= lon <= east]
+    return gzip.compress(json.dumps(found, ensure_ascii=False).encode("utf-8"), mtime=0)
 
 
 def make_handler(library: Library):
@@ -397,10 +391,12 @@ def make_handler(library: Library):
         def log_message(self, format, *args):  # noqa: A002
             logger.debug(format, *args)
 
-        def _send(self, body: bytes, kind: str, status: int = 200) -> None:
+        def _send(self, body: bytes, kind: str, status: int = 200, packed: bool = False) -> None:
             self.send_response(status)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
+            if packed:
+                self.send_header("Content-Encoding", "gzip")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -437,7 +433,7 @@ def make_handler(library: Library):
                 self._json({"message": f"This could not be shown: {error}"}, 500)
 
         def _answer(self, path: str, query: Dict[str, str]) -> None:
-            from . import places, viewer
+            from . import base, places, viewer
 
             here = Path(__file__).parent
             stored = re.fullmatch(r"/(data|profile|page)/([a-z]+-\d{10}-\d{1,3})(?:/([a-z_]+))?", path)
@@ -464,8 +460,10 @@ def make_handler(library: Library):
                 south, north, west, east = PLACE_LIMITS
                 self._json([{"name": f"{n}, {a}", "lat": y, "lon": x} for n, a, y, x in places.find(query.get("q", ""), 40)
                             if south <= y <= north and west <= x <= east][:8])
-            elif path in ("/lines/50m", "/lines/10m"):
-                self._send(map_lines(path[7:], library.cache_dir), "application/json")
+            elif path in ("/base/coarse", "/base/fine"):
+                self._send(base.packed(path[6:]), "application/json", packed=True)
+            elif path == "/towns":
+                self._send(towns(), "application/json", packed=True)
             elif stored and library.state(stored[2]) == "ready":
                 kind, key, panel = stored.groups()
                 if kind == "page" and key.startswith(PAGES):

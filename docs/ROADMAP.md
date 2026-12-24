@@ -69,5 +69,5 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    into claims, each marked supported, contradicted or not testable.
 9. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
    maps, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
-   zoom, and maps centered on a place. To come: the discussion reader and
+   zoom over a base map, and maps centered on a place. To come: the discussion reader and
    feature tracks inside it.

@@ -112,7 +112,7 @@ def page_data(path):
 
 def test_page_is_complete(tmp_path):
     path = tmp_path / "page.html"
-    write_page(explanation(), path, lines=[])
+    write_page(explanation(), path)
     text, page = page_data(path)
     assert [p["title"] for p in page["panels"].values()] == ["Surface"] + [s.title for s in SPECS]
     for p in page["panels"].values():
@@ -170,7 +170,7 @@ def test_mixing_map_marks_the_wind_and_its_error():
 
 def test_page_with_mixing(tmp_path):
     path = tmp_path / "page.html"
-    write_page(with_mixing(), path, lines=[])
+    write_page(with_mixing(), path)
     text, page = page_data(path)
     assert page["panels"]["mixing"]["title"] == "Wind mixing" and page["profiles"] and "$profile" not in text
 

@@ -7,7 +7,7 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.ndimage import binary_dilation
@@ -70,30 +70,6 @@ class LambertMap:
         rho = np.hypot(px, py)
         lat = np.degrees(2 * np.arctan((self.f / rho) ** (1 / self.n)) - np.pi / 2)
         return lat, self.lon0 + np.degrees(np.arctan2(px, -py) / self.n)
-
-
-def natural_earth_lines(region: dict, resolution: str = "50m") -> List[Tuple[np.ndarray, float]]:
-    """Coastlines and borders as (lon-lat points, line width), via Cartopy."""
-    from cartopy.io import shapereader
-    from shapely.geometry import box
-
-    west, east, south, north = region["extent"]
-    window = box(west - 8, south - 8, east + 8, north + 8)
-    lines = []
-    for category, name, width in (
-        ("physical", "coastline", 0.9),
-        ("cultural", "admin_0_boundary_lines_land", 0.9),
-        ("cultural", "admin_1_states_provinces_lines", 0.45),
-    ):
-        path = shapereader.natural_earth(resolution=resolution, category=category, name=name)
-        for geometry in shapereader.Reader(path).geometries():
-            clipped = geometry.intersection(window) if geometry is not None else None
-            if clipped is None or clipped.is_empty:
-                continue
-            for part in getattr(clipped, "geoms", [clipped]):
-                if part.geom_type == "LineString":
-                    lines.append((np.asarray(part.coords), width))
-    return lines
 
 
 @dataclass
@@ -255,17 +231,6 @@ def projection(view: LambertMap) -> dict:
     return {k: float(getattr(view, k)) for k in ("n", "f", "lon0", "x0", "y0", "width", "height")}
 
 
-def pack_lines(lines: Iterable[Tuple[np.ndarray, float]], digits: int = 2) -> list:
-    """Map lines as [width, longitude, latitude, longitude, ...], repeated points dropped."""
-    packed = []
-    for points, width in lines:
-        rounded = np.round(points[:, :2], digits)
-        rounded = rounded[np.r_[True, np.any(np.diff(rounded, axis=0) != 0, axis=1)]]
-        if len(rounded) > 1:
-            packed.append([width, *(float(v) for v in rounded.ravel())])
-    return packed
-
-
 def render_viewer(page: Optional[dict] = None, title: str = "Maps") -> str:
     """The viewer page: with one time inside it, or empty for the app to fill."""
     here = Path(__file__).parent
@@ -283,10 +248,11 @@ def load_cities() -> list:
     return json.loads((Path(__file__).parent / "places" / "cities.json").read_text(encoding="utf-8"))
 
 
-def write_page(explanation: Explanation, path: Path, lines: Iterable = None) -> None:
-    """Write one time as a self-contained page. ``lines`` replaces the coastlines, mainly for tests."""
+def write_page(explanation: Explanation, path: Path) -> None:
+    """Write one time as a self-contained page."""
+    from . import base
+
     view = LambertMap(explanation.region)
-    coast = natural_earth_lines(explanation.region) if lines is None else list(lines)
     profiles = None
     if explanation.columns is not None:
         profiles = pack_columns(explanation.columns, explanation.region, explanation.coarse_levels)
@@ -294,7 +260,8 @@ def write_page(explanation: Explanation, path: Path, lines: Iterable = None) -> 
     page = {
         "times": f"Valid {explanation.valid_time:%a %d %b %Y %H} UTC, from the {explanation.cycle:%d %b %H} UTC run",
         "panels": {key: describe_panel(explanation, key, view) for key in panel_keys(explanation)},
-        "projection": projection(view), "profiles": profiles, "lines": pack_lines(coast),
+        "projection": projection(view), "profiles": profiles,
+        "base": {name: base.crop(name, explanation.region["extent"]) for name in base.NAMES},
         "cities": [c for c in load_cities() if west - 3 < c[2] < east + 3 and south - 3 < c[1] < north + 3],
     }
     text = render_viewer(page, f"{explanation.model} {explanation.lead_time}-hour forecast")

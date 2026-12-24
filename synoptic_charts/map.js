@@ -46,6 +46,14 @@ function fit({extent: [west, east, south, north], center, parallels}) {
   return {n, f, lon0: center, x0: left, y0: bottom, width: right - left, height: top - bottom};
 }
 
+// The base map, bottom layer first: name, drawn below this many km per pixel, pale edge, width, color.
+const ROAD = "#64508f";
+const LAYERS = [
+  ["counties", 1, 0, 0.7, "rgba(63,61,56,.5)"], ["rivers", 1, 0, 0.9, "#4a7fb0"], ["highways", 0.42, 0, 0.9, "rgba(100,80,143,.6)"],
+  ["interstates", 1.1, 1.4, 1.2, ROAD], ["states", Infinity, 1.6, 1, "#5a574e"], ["nations", Infinity, 2, 1.7, "#3a3832"],
+  ["lakes", Infinity, 1.8, 1.1, "#3a3832"], ["coast", Infinity, 2, 1.4, "#3a3832"],
+];
+
 // Contour lines on the grid, joined end to end: arrays of column, row, column, row...
 function contours(raw, columns, rows, levels) {
   const links = levels.map(() => new Map());
@@ -101,7 +109,7 @@ class ChartMap {
     box.prepend(this.canvas);
     this.fill = document.createElement("canvas");
     this.k = 1; this.x = 0.5; this.y = 0.5;  // zoom, and the center in 0..1
-    this.lines = []; this.fine = null; this.cities = []; this.quick = false;
+    this.base = null; this.cities = []; this.towns = []; this.named = null; this.quick = false;
     this.listen();
     new ResizeObserver(() => this.resize()).observe(box);
   }
@@ -122,9 +130,12 @@ class ChartMap {
     this.table = null; this.draw();
   }
 
-  // What to show: a panel from the server, one of its views, and the outlined example.
+  // The base map, {coarse, fine}; either may come later.
+  under(base) { this.base = {...this.base, ...base}; this.paths = null; this.draw(); }
+
+  // What to show: a panel from the server, one of its views, and the outlined example. Null leaves the base map alone.
   show(data, view, outline) {
-    if (this.data !== data) { this.data = data; Object.values(data.fields).forEach(unpack); }
+    if (this.data !== data) { this.data = data; if (data) Object.values(data.fields).forEach(unpack); }
     this.chosen = view; this.outline = outline || [];
     this.draw();
   }
@@ -223,11 +234,18 @@ class ChartMap {
     if (!this.view || !this.width) return;
     const pen = this.canvas.getContext("2d"), W = this.width, H = this.height;
     pen.setTransform(this.dense, 0, 0, this.dense, 0, 0);
-    if (!this.data) { pen.fillStyle = "#e9e8e3"; pen.fillRect(0, 0, W, H); this.paintCoast(pen); if (this.events.moved) this.events.moved(); return; }
+    if (!this.data) {
+      pen.fillStyle = "#eceae4"; pen.fillRect(0, 0, W, H);
+      this.paintGrid(pen); this.paintBase(pen);
+      const named = this.chooseCities(pen);
+      this.roadNumbers(pen, named.map(c => c.box)); this.paintCities(pen, named); this.paintScale(pen);
+      if (this.events.moved) this.events.moved();
+      return;
+    }
     this.paintFill();
     pen.imageSmoothingEnabled = true; pen.drawImage(this.fill, 0, 0, W, H);
     pen.lineJoin = "round"; pen.lineCap = "butt";
-    this.paintCoast(pen);
+    this.paintGrid(pen); this.paintBase(pen);
     const taken = [];
     // Most important lines last, on top, but first to choose their labels.
     const layers = this.data.lines.map(line => [line, this.traced(line)]);
@@ -239,6 +257,7 @@ class ChartMap {
     const named = this.chooseCities(pen);
     for (const c of named) taken.push(c.box);
     if (!this.quick) for (const [line, sets] of layers.slice().reverse()) for (const {value, lines} of sets) for (const l of lines) this.label(pen, l, String(value), line.color, taken);
+    if (!this.quick) this.roadNumbers(pen, taken);
     this.paintVectors(pen);
     if (this.outline.length) for (const [width, color, dash] of [[6, "#fff", []], [2.5, "#0b0b0b", [8, 4]]]) {
       pen.lineWidth = width; pen.strokeStyle = color; pen.setLineDash(dash); pen.beginPath();
@@ -246,7 +265,7 @@ class ChartMap {
       pen.stroke();
     }
     pen.setLineDash([]);
-    this.paintCities(pen, named);
+    this.paintCities(pen, named); this.paintScale(pen);
     if (this.events.moved) this.events.moved();
   }
 
@@ -260,23 +279,104 @@ class ChartMap {
     for (let i = 2; i < l.length; i += 2) pen.lineTo(l[i] * a + b, l[i + 1] * c + d);
   }
 
-  paintCoast(pen) {
-    const detailed = this.fine && this.scale < 0.9;
-    const wanted = detailed ? this.fine : this.lines;
-    if (!this.paths || this.paths.from !== wanted) {
-      this.paths = {from: wanted, all: wanted.map(l => {
-        const out = new Float32Array(l.length - 1);
-        for (let i = 1; i < l.length; i += 2) [out[i - 1], out[i]] = this.view.forward(l[i + 1], l[i]);
-        return [l[0], out];
-      })};
+  // Lines of the base map that matter at this scale, in 0..1 with the box around each.
+  layer(set, name) {
+    const from = this.base && this.base[set] && this.base[set][name];
+    if (!from) return [];
+    this.paths = this.paths || {};
+    const key = set + name;
+    return this.paths[key] || (this.paths[key] = from.map(item => {
+      const number = typeof item[0] === "string" ? item[0] : "", l = number || item.length === 2 && Array.isArray(item[1]) ? item[1] : item;
+      const path = new Float32Array(l.length);
+      let lon = 0, lat = 0, left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+      for (let i = 0; i < l.length; i += 2) {
+        lon += l[i]; lat += l[i + 1];
+        const [u, v] = this.view.forward(lat / 1000, lon / 1000);
+        path[i] = u; path[i + 1] = v;
+        left = Math.min(left, u); right = Math.max(right, u); top = Math.min(top, v); bottom = Math.max(bottom, v);
+      }
+      return {path, number, box: [left, top, right, bottom]};
+    }));
+  }
+
+  paintBase(pen) {
+    if (!this.base) return;
+    const room = 0.5 / this.k, seen = b => b[2] > this.x - room && b[0] < this.x + room && b[3] > this.y - room && b[1] < this.y + room;
+    const s = this.scale, near = Math.max(0, Math.min(1, (2.5 - s) / 2));
+    pen.setLineDash([]);
+    for (const [name, below, casing, width, color] of LAYERS) {
+      if (s > below) continue;
+      const set = s < 1.6 && this.base.fine ? "fine" : "coarse", lines = this.layer(set, name).filter(l => seen(l.box));
+      if (!lines.length) continue;
+      pen.beginPath();
+      for (const l of lines) this.path(pen, l.path);
+      // A pale edge keeps the line readable on any color.
+      if (casing) { pen.lineWidth = width + casing + near; pen.strokeStyle = "rgba(255,255,255,.6)"; pen.stroke(); }
+      pen.lineWidth = width * (1 + 0.35 * near); pen.strokeStyle = color; pen.stroke();
     }
-    pen.strokeStyle = "rgba(82,81,78,.75)"; pen.setLineDash([]);
-    for (const width of new Set(this.paths.all.map(l => l[0]))) {
-      pen.lineWidth = width * 1.1; pen.beginPath();
-      for (const [w, l] of this.paths.all) if (w === width) this.path(pen, l);
-      pen.stroke();
+  }
+
+  // Latitude and longitude, so that there is something to go by over open water too.
+  paintGrid(pen) {
+    const wide = this.width * this.scale / 111, step = [20, 10, 5, 2, 1, 0.5, 0.2, 0.1].find(v => wide / v >= 3) || 0.1, W = this.width, H = this.height;
+    const corners = [];
+    for (let i = 0; i <= 8; i++) for (const [x, y] of [[W * i / 8, 0], [W * i / 8, H], [0, H * i / 8], [W, H * i / 8]]) corners.push(this.ground(x, y));
+    const span = k => { const v = corners.map(c => c[k]); return [Math.floor(Math.min(...v) / step), Math.ceil(Math.max(...v) / step)]; };
+    const [south, north] = span(0), [west, east] = span(1), name = (v, a, b) => Math.abs(v).toFixed(step < 1 ? 1 : 0) + "°" + (v < 0 ? b : a), marks = [];
+    pen.strokeStyle = "rgba(40,40,40,.22)"; pen.lineWidth = 0.8; pen.setLineDash([]); pen.beginPath();
+    for (const [first, last, from, to, meridian] of [[west, east, south, north, true], [south, north, west, east, false]]) for (let n = first; n <= last; n++) {
+      let was = null, marked = false;
+      for (let i = 0; i <= 24; i++) {
+        const along = (from + (to - from) * i / 24) * step, now = meridian ? this.screen(along, n * step) : this.screen(n * step, along);
+        if (was) {
+          pen.moveTo(...was); pen.lineTo(...now);
+          // Where it crosses the bottom edge, or the left one.
+          const a = meridian ? H - was[1] : -was[0], b = meridian ? H - now[1] : -now[0];
+          if (!marked && a !== b && a <= 0 !== b <= 0) {
+            const t = a / (a - b), at = meridian ? was[0] + t * (now[0] - was[0]) : was[1] + t * (now[1] - was[1]);
+            if (meridian ? at > 150 && at < W - 24 : at > 14 && at < H - 40) marks.push([meridian ? at : 4, meridian ? H - 9 : at, meridian ? name(n * step, "E", "W") : name(n * step, "N", "S"), meridian]);
+            marked = true;
+          }
+        }
+        was = now;
+      }
     }
-    if (!detailed && this.scale < 0.9 && this.events.detail) { const ask = this.events.detail; this.events.detail = null; ask(); }
+    pen.stroke();
+    this.marks = marks;
+  }
+
+  // Names along the edges, and how far a distance on the ground is.
+  paintScale(pen) {
+    pen.font = "11px system-ui, sans-serif"; pen.textBaseline = "middle"; pen.lineJoin = "round";
+    const write = (text, x, y, align) => { pen.textAlign = align; pen.lineWidth = 3; pen.strokeStyle = "rgba(255,255,255,.85)"; pen.strokeText(text, x, y); pen.fillStyle = "#3f3d38"; pen.fillText(text, x, y); };
+    for (const [x, y, text, middle] of this.marks || []) write(text, x, y, middle ? "center" : "left");
+    const km = [1000, 500, 200, 100, 50, 20, 10, 5].find(v => v / this.scale <= 110) || 2, long = km / this.scale, y = this.height - 10;
+    for (const [width, color] of [[5, "rgba(255,255,255,.85)"], [2, "#0b0b0b"]]) { pen.lineWidth = width; pen.strokeStyle = color; pen.beginPath(); pen.moveTo(8, y - 5); pen.lineTo(8, y); pen.lineTo(8 + long, y); pen.lineTo(8 + long, y - 5); pen.stroke(); }
+    write(km + " km (" + (km / 1.609 < 50 ? Math.round(km / 1.609) : Math.round(km / 1.609 / 5) * 5) + " mi)", 10, y - 13, "left");
+  }
+
+  // Route numbers, once each where there is room.
+  roadNumbers(pen, taken) {
+    if (this.scale > 0.9 || !this.base || !this.base.fine) return;
+    pen.font = "bold 10px system-ui, sans-serif"; pen.textAlign = "center"; pen.textBaseline = "middle";
+    const shown = {};
+    for (const {path, number} of this.layer("fine", "interstates").slice().sort((a, b) => b.path.length - a.path.length)) {
+      if (!number || (shown[number] || 0) >= 2) continue;
+      const inside = [];
+      for (let i = 0; i < path.length; i += 2) { const [x, y] = this.place(path[i], path[i + 1]); if (x > 30 && y > 20 && x < this.width - 60 && y < this.height - 30) inside.push([x, y]); }
+      if (inside.length < 2) continue;
+      const long = inside.reduce((sum, p, i) => i ? sum + Math.hypot(p[0] - inside[i - 1][0], p[1] - inside[i - 1][1]) : 0, 0);
+      if (long < 50) continue;
+      for (const part of [0.5, 0.25, 0.75]) {
+        const [x, y] = inside[Math.floor((inside.length - 1) * part)], half = pen.measureText(number).width / 2 + 4;
+        if (taken.some(t => t.length === 4 ? x + half > t[0] && x - half < t[2] && y + 8 > t[1] && y - 8 < t[3] : Math.hypot(t[0] - x, t[1] - y) < 34)) continue;
+        pen.fillStyle = "rgba(255,255,255,.92)"; pen.strokeStyle = ROAD; pen.lineWidth = 1.2;
+        pen.beginPath(); pen.roundRect(x - half, y - 7, 2 * half, 14, 4); pen.fill(); pen.stroke();
+        pen.fillStyle = ROAD; pen.fillText(number, x, y + 0.5);
+        taken.push([x, y]); shown[number] = (shown[number] || 0) + 1;
+        break;
+      }
+    }
   }
 
   label(pen, l, text, color, taken) {
@@ -324,25 +424,38 @@ class ChartMap {
   // The most prominent cities that fit; zooming in lets smaller ones through.
   chooseCities(pen) {
     if (!this.cities.length) return [];
-    if (!this.places) this.places = this.cities.map(([name, lat, lon, rank]) => ({name, rank, at: this.view.forward(lat, lon)})).sort((a, b) => a.rank - b.rank);
-    const most = Math.max(0, Math.round(2.4 + 2.2 * Math.log2(2 / this.scale))), chosen = [];
+    if (!this.places) {
+      this.places = this.cities.map(([name, lat, lon, rank]) => ({name, rank, at: this.view.forward(lat, lon)})).sort((a, b) => a.rank - b.rank);
+      const known = new Set(this.cities.map(c => c[0] + Math.round(c[1] * 5)));
+      this.places.push(...this.towns.filter(t => !known.has(t[0] + Math.round(t[1] * 5))).map(([name, lat, lon]) => ({name, rank: 99, at: this.view.forward(lat, lon)})));
+    }
+    const most = this.scale < 0.45 ? 99 : Math.max(1, Math.round(3.6 + 2 * Math.log2(2 / this.scale))), chosen = [];
+    if (this.named) {  // the place that was asked for is always named
+      const [x, y] = this.screen(this.named.lat, this.named.lon), w = pen.measureText(this.named.name).width * 1.1;
+      if (x > 0 && y > 0 && x < this.width && y < this.height) chosen.push({name: this.named.name, x: x + 6, y, box: [x - 14, y - 12, x + w + 24, y + 12], main: true});
+    }
     pen.font = "12px system-ui, sans-serif";
+    // Clear of the scale, and of the names of latitudes and longitudes.
+    const kept = [[0, this.height - 38, 130, this.height], ...(this.marks || []).map(([x, y, , middle]) => middle ? [x - 22, y - 8, x + 22, y + 8] : [0, y - 8, 46, y + 8])];
     for (const c of this.places) {
       if (c.rank > most) break;
-      const [x, y] = this.place(...c.at), w = pen.measureText(c.name).width;
-      if (x < 6 || y < 10 || x + w + 12 > this.width || y > this.height - 10) continue;
+      const [x, y] = this.place(...c.at);
+      if (x < 6 || y < 10 || x > this.width || y > this.height - 10) continue;
+      const w = pen.measureText(c.name).width;
+      if (x + w + 12 > this.width || kept.some(o => x - 4 < o[2] && x + w + 8 > o[0] && y - 8 < o[3] && y + 8 > o[1])) continue;
       const box = [x - 14, y - 18, x + w + 22, y + 18];
       if (chosen.some(({box: o}) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
       if ((this.avoid || []).some(([lat, lon]) => { const [a, b] = this.screen(lat, lon); return a > box[0] && a < box[2] && b > box[1] && b < box[3]; })) continue;
-      chosen.push({name: c.name, x, y, box});
+      chosen.push({name: c.name, x, y, box, small: c.rank > 90});
     }
     return chosen;
   }
 
   paintCities(pen, named) {
-    pen.font = "12px system-ui, sans-serif"; pen.textBaseline = "middle"; pen.textAlign = "left";
-    for (const {name, x, y} of named) {
-      pen.beginPath(); pen.arc(x, y, 2.5, 0, 7); pen.fillStyle = "#0b0b0b"; pen.fill(); pen.lineWidth = 1; pen.strokeStyle = "#fff"; pen.stroke();
+    pen.textBaseline = "middle"; pen.textAlign = "left";
+    for (const {name, x, y, main, small} of named) {
+      pen.font = (main ? "bold 13px" : small ? "11px" : "12px") + " system-ui, sans-serif";
+      if (!main) { pen.beginPath(); pen.arc(x, y, 2.5, 0, 7); pen.fillStyle = "#0b0b0b"; pen.fill(); pen.lineWidth = 1; pen.strokeStyle = "#fff"; pen.stroke(); }
       pen.lineWidth = 3; pen.strokeStyle = "rgba(255,255,255,.85)"; pen.strokeText(name, x + 6, y); pen.fillStyle = "#0b0b0b"; pen.fillText(name, x + 6, y);
     }
   }

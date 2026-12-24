@@ -42,7 +42,8 @@ be offered are deleted.
 
 **Place.** Pick a region, or type a town and choose a radius (400 km unless you change it). The
 map centers there, and only features within that distance are picked out. Scroll or pinch to
-zoom; more cities appear as you get closer.
+zoom. Coast, lakes, borders and latitude and longitude are drawn at every scale; counties, rivers,
+highways and then towns appear as you get closer.
 
 **Days.** With a place chosen, a row of days shows the weather there: high and low, precipitation,
 gusts, and an icon for whatever affects people most. Click a day and the map jumps to the hour

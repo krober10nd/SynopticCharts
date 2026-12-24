@@ -145,12 +145,12 @@ def server(tmp_path):
         threading.Thread(target=web.serve_forever, daemon=True).start()
         port = web.server_address[1]
 
-        def call(method, path, body=None, **headers):
+        def call(method, path, body=None, raw=False, **headers):
             connection = HTTPConnection("127.0.0.1", port)
             connection.request(method, path, None if body is None else json.dumps(body), headers)
             response = connection.getresponse()
             data = response.read()
-            return response.status, json.loads(data) if "json" in response.getheader("Content-Type") else data
+            return response.status, json.loads(data) if not raw and "json" in response.getheader("Content-Type") else data
 
         call.calls = calls
         yield call
@@ -195,6 +195,16 @@ def test_days_at_a_place(server):
     assert server("GET", "/days/gfs-2026139900?lat=40.9&lon=-73.6")[0] == 400
 
 
+def test_base_map_and_towns(server):
+    import gzip
+
+    for path, layers in (("/base/coarse", {"coast", "lakes", "nations", "states"}), ("/base/fine", {"counties", "interstates", "rivers"})):
+        status, body = server("GET", path, raw=True)
+        assert status == 200 and layers <= set(json.loads(gzip.decompress(body)))
+    towns = json.loads(gzip.decompress(server("GET", "/towns", raw=True)[1]))
+    assert ["Glen Cove", 40.891, -73.651] in [[n, round(y, 3), round(x, 3)] for n, y, x in towns] or any(t[0] == "Glen Cove" for t in towns)
+
+
 def test_two_readers_do_not_share_marks(server):
     """Marking for one region must not change what another is given."""
     key = server("POST", "/api/build", MAPS)[1]["key"]
@@ -234,7 +244,7 @@ def test_opening_page_and_choices(server):
 
 
 @pytest.mark.parametrize("path", ["/page/../../etc/passwd", "/page/none", "/etc/passwd", "/data/gfs-2026122200-24/surface",
-                                  "/lines/../x", "/page/gfs-2026122200-24"])
+                                  "/base/../x", "/base/other", "/lines/50m", "/page/gfs-2026122200-24"])
 def test_serves_nothing_else(server, path):
     assert server("GET", path)[0] == 404
 

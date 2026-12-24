@@ -166,7 +166,7 @@ def test_says_so_when_it_cannot_answer(text, says):
 def test_page_is_self_contained(tmp_path):
     fields, lat, lon = ensemble()
     path = tmp_path / "ask.html"
-    write_ask_page(pack(fields, lat, lon, CYCLE, stride=1), path, lines=[])
+    write_ask_page(pack(fields, lat, lon, CYCLE, stride=1), path)
     text = path.read_text(encoding="utf-8")
     assert "$sensitivity" not in text and "$data" not in text
     assert "https://" not in text and "http://" not in text
