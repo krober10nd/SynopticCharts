@@ -265,7 +265,9 @@ if (window.parent !== window) {
   document.body.className = "inside";
   // The app passes on questions from the maps.
   window.addEventListener("message", event => {
-    if (event.origin === window.location.origin && event.source === window.parent && typeof event.data.ask === "string") ask(event.data.ask);
+    if (event.origin !== window.location.origin || event.source !== window.parent) return;
+    if (typeof event.data.ask === "string") ask(event.data.ask);
+    if (typeof event.data.suggest === "string") $$("question").value = event.data.suggest;
   });
   window.parent.postMessage({ready: true}, window.location.origin);
 }

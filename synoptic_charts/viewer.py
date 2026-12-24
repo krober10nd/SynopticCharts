@@ -1,36 +1,36 @@
-"""Write an explanation as one self-contained web page."""
+"""Describe an explanation's maps as data that ``map.js`` draws in the browser."""
 
 import base64
 import html
-import io
 import json
 import logging
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
-from typing import Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.colors import LinearSegmentedColormap, to_hex
-from matplotlib.figure import Figure
-from scipy.interpolate import RegularGridInterpolator
 from scipy.ndimage import binary_dilation
 
 from .explain import MIXING_FRACTION, Example, Explanation, Panel, format_place
+from .frames import quantize
 from .mixing import KNOTS, OBSERVED_ABOVE, OBSERVED_BELOW, TESTED_JET_KT, pack_columns
 from .reminders import REMINDERS
 
 logger = logging.getLogger("synoptic_charts.viewer")
 
 # Blue against, gray neutral, red for the named process.
-DIVERGING = LinearSegmentedColormap.from_list(
-    "forcing", ["#104281", "#3987e5", "#b7d3f6", "#f0efec", "#f6c1c1", "#e34948", "#8f1f1f"]
-)
+DIVERGING = ["#104281", "#3987e5", "#b7d3f6", "#f0efec", "#f6c1c1", "#e34948", "#8f1f1f"]
 BINS = 20
-PRECIPITATION = LinearSegmentedColormap.from_list(
-    "precipitation", ["#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
-)
+SEQUENTIAL = ["#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
+
+
+def shades(stops: List[str], count: int) -> List[str]:
+    """Evenly spaced colors along a ramp, ends included."""
+    rgb = np.array([[int(s[k : k + 2], 16) for k in (1, 3, 5)] for s in stops], dtype=float)
+    at = np.linspace(0, len(stops) - 1, count)
+    mixed = np.stack([np.interp(at, np.arange(len(stops)), rgb[:, c]) for c in range(3)], axis=1)
+    return ["#%02x%02x%02x" % tuple(int(round(v)) for v in row) for row in mixed]
 
 
 class LambertMap:
@@ -72,7 +72,7 @@ class LambertMap:
         return lat, self.lon0 + np.degrees(np.arctan2(px, -py) / self.n)
 
 
-def natural_earth_lines(region: dict) -> List[Tuple[np.ndarray, float]]:
+def natural_earth_lines(region: dict, resolution: str = "50m") -> List[Tuple[np.ndarray, float]]:
     """Coastlines and borders as (lon-lat points, line width), via Cartopy."""
     from cartopy.io import shapereader
     from shapely.geometry import box
@@ -85,7 +85,7 @@ def natural_earth_lines(region: dict) -> List[Tuple[np.ndarray, float]]:
         ("cultural", "admin_0_boundary_lines_land", 0.9),
         ("cultural", "admin_1_states_provinces_lines", 0.45),
     ):
-        path = shapereader.natural_earth(resolution="50m", category=category, name=name)
+        path = shapereader.natural_earth(resolution=resolution, category=category, name=name)
         for geometry in shapereader.Reader(path).geometries():
             clipped = geometry.intersection(window) if geometry is not None else None
             if clipped is None or clipped.is_empty:
@@ -100,7 +100,7 @@ def natural_earth_lines(region: dict) -> List[Tuple[np.ndarray, float]]:
 class Lines:
     """One set of contour lines."""
 
-    values: np.ndarray
+    field: str
     step: float
     color: str
     width: float
@@ -108,96 +108,41 @@ class Lines:
     bold: Optional[float] = None
 
 
-def _render(grid, view: LambertMap, values, levels, colors, extend, contours: List[Lines], coast,
-            vectors=None, background="#d9d8d4") -> str:
-    """Draw one map; the axes fill the image, so 0..1 maps to the picture."""
-    LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
-    X, Y = view.forward(LAT, LON)
-    # Fit the picture inside 10 by 8 inches whatever the region's shape.
-    width = min(10.0, 8.0 * view.aspect)
-    fig = Figure(figsize=(width, width / view.aspect), dpi=130)
-    FigureCanvasAgg(fig)
-    ax = fig.add_axes([0, 0, 1, 1])
-    ax.set_xlim(0, 1)
-    ax.set_ylim(0, 1)
-    ax.axis("off")
-    fig.patch.set_facecolor(background)  # shows where there is no data
+class Sheet:
+    """The part of the grid that a region's map can show."""
 
-    ax.contourf(X, Y, np.ma.masked_invalid(values), levels=levels, cmap=colors, extend=extend)
-    for points, line_width in coast:
-        lx, ly = view.forward(points[:, 1], points[:, 0])
-        ax.plot(lx, ly, color="#52514e", lw=line_width, alpha=0.75)
+    def __init__(self, explanation: Explanation, view: LambertMap):
+        grid = explanation.grid
+        edge = np.linspace(0, 1, 41)
+        lat, lon = view.inverse(np.concatenate([edge, edge, edge * 0, edge * 0 + 1]),
+                                np.concatenate([edge * 0, edge * 0 + 1, edge, edge]))
+        self.order = slice(None, None, 1 if grid.lat[1] > grid.lat[0] else -1)
+        ascending = grid.lat[self.order]
+        i = np.flatnonzero((ascending > lat.min() - 1) & (ascending < lat.max() + 1))
+        j = np.flatnonzero((grid.lon > lon.min() - 1) & (grid.lon < lon.max() + 1))
+        self.i, self.j = slice(i[0], i[-1] + 1), slice(j[0], j[-1] + 1)
+        self.lat, self.lon = ascending[self.i], grid.lon[self.j]
+        self.grid = {"south": float(self.lat[0]), "west": float(self.lon[0]), "rows": self.lat.size,
+                     "columns": self.lon.size, "step": [float(self.lat[1] - self.lat[0]), float(self.lon[1] - self.lon[0])]}
 
-    # Contour only what is on the map, so that labels fall on the map too.
-    off_map = (X < -0.05) | (X > 1.05) | (Y < -0.05) | (Y > 1.05)
-    for line in contours:
-        shown = np.ma.masked_where(off_map, line.values)
-        steps = np.arange(np.floor(shown.min() / line.step) * line.step, shown.max() + line.step, line.step)
-        drawn = ax.contour(
-            X, Y, shown, levels=steps, colors=line.color, linestyles="--" if line.dashed else "-",
-            linewidths=[line.width * (2.2 if line.bold is not None and np.isclose(v, line.bold) else 1) for v in steps],
-        )
-        ax.clabel(drawn, fmt="%d", fontsize=8)
+    def cut(self, values) -> np.ndarray:
+        return np.asarray(values)[self.order][self.i, self.j]
 
-    if vectors is not None:
-        qx, qy = vectors
-        gx, gy = np.meshgrid(np.linspace(0.03, 0.97, 28), np.linspace(0.03, 0.97, round(28 / view.aspect)))
-        lat, lon = view.inverse(gx, gy)
-        order = np.argsort(grid.lat)
-
-        def sample(a):
-            a = np.where(np.isfinite(values), a, np.nan)
-            return RegularGridInterpolator((grid.lat[order], grid.lon), a[order],
-                                           bounds_error=False)((lat, lon))
-
-        # Turn east and north components to the map's directions.
-        turn = view.n * np.radians(lon - view.lon0)
-        east, north = sample(qx), sample(qy)
-        px = east * np.cos(turn) - north * np.sin(turn)
-        py = east * np.sin(turn) + north * np.cos(turn)
-        longest = np.nanpercentile(np.hypot(px, py), 98)
-        ax.quiver(gx, gy, px, py, scale=longest * 22, width=0.0016, color="#0b0b0b", alpha=0.8)
-
-    buffer = io.BytesIO()
-    fig.savefig(buffer, format="png")
-    return base64.b64encode(buffer.getvalue()).decode()
+    def pack(self, values) -> dict:
+        whole, scale, offset = quantize(self.cut(values))
+        return {"data": base64.b64encode(whole.tobytes()).decode(), "scale": scale, "offset": offset}
 
 
-def _outline(explanation: Explanation, field, example: Example, fraction: float, view: LambertMap) -> str:
-    """SVG path around an example, in a 1000-wide picture."""
+def _outline(explanation: Explanation, values, example: Example, fraction: float) -> list:
+    """Lines around an example, as lists of longitude and latitude in turn."""
     import contourpy
 
     grid = explanation.grid
     # Keep one cell beyond the area so its edge is interpolated, not stepped.
     nearby = binary_dilation(example.mask, structure=np.ones((3, 3)))
-    values = np.where(nearby, np.nan_to_num(field), 0.0)
-    lines = contourpy.contour_generator(grid.lon, grid.lat, values).lines(example.value * fraction)
-    path = []
-    for line in lines:
-        x, y = view.forward(line[:, 1], line[:, 0])
-        points = [f"{a * 1000:.0f} {(1 - b) * 1000 / view.aspect:.0f}" for a, b in zip(x, y)]
-        path.append("M" + "L".join(points) + "Z")
-    return "".join(path)
-
-
-def _readout(explanation: Explanation, values, view: LambertMap, columns: int = 100) -> dict:
-    """Values on a coarse picture grid, for reading off under the pointer."""
-    grid = explanation.grid
-    rows = round(columns / view.aspect)
-    x, y = np.meshgrid((np.arange(columns) + 0.5) / columns, 1 - (np.arange(rows) + 0.5) / rows)
-    order = np.argsort(grid.lat)
-    sampled = RegularGridInterpolator((grid.lat[order], grid.lon), values[order], bounds_error=False)(
-        view.inverse(x, y)
-    )
-    return {
-        "columns": columns,
-        "rows": rows,
-        "values": [None if not np.isfinite(v) else round(float(v), 1) for v in sampled.ravel()],
-    }
-
-
-def _gradient(colors) -> str:
-    return ", ".join(to_hex(colors((i + 0.5) / 40)) for i in range(40))
+    held = np.where(nearby, np.nan_to_num(values), 0.0)
+    lines = contourpy.contour_generator(grid.lon, grid.lat, held).lines(example.value * fraction)
+    return [[round(float(v), 3) for v in line.ravel()] for line in lines]
 
 
 def _card(key: str) -> dict:
@@ -205,120 +150,152 @@ def _card(key: str) -> dict:
     return {"Shows": card.shows, "Equation": card.equation, "Look for": card.look_for, "Careful": card.careful}
 
 
-def _surface_panel(explanation: Explanation, view: LambertMap, coast) -> dict:
-    surface, grid = explanation.surface, explanation.grid
+def _example(e: Example, number: int, **more) -> dict:
+    place = format_place(e.lat, e.lon)
+    return {"lat": e.lat, "lon": e.lon, "label": str(number), "place": place, "name": f"Near {place}",
+            "sentence": e.sentence, "elsewhere": e.elsewhere, **more}
+
+
+def _panel(sheet: Sheet, title: str, fields: Dict[str, np.ndarray], views: List[dict], lines: List[Lines], **more) -> dict:
+    return {"title": title, "grid": sheet.grid, "fields": {k: sheet.pack(v) for k, v in fields.items()},
+            "views": views, "lines": [vars(line) for line in lines], **more}
+
+
+def _surface_panel(explanation: Explanation, sheet: Sheet) -> dict:
+    surface = explanation.surface
     rain = surface.precipitation
-    if rain is None:
-        rain = np.zeros(surface.mslp.shape)
-    levels = [0.25, 1, 2.5, 5, 10, 15, 25, 40]
-    contours = [Lines(surface.thickness, 6, "#b3361d", 0.9, dashed=True, bold=540),
-                Lines(surface.mslp, 4, "#0b0b0b", 1.2)]
     names = {"L": "Low", "H": "High"}
-    examples = []
-    for letter, lat, lon, pressure in surface.centers:
-        x, y = view.forward(lat, lon)
-        examples.append({"x": float(x) * 100, "y": (1 - float(y)) * 100, "label": letter,
-                         "place": format_place(lat, lon), "name": f"{names[letter]}, {pressure:.0f} hPa",
-                         "sentence": "", "elsewhere": "", "outline": ""})
+    levels = [0.25, 1, 2.5, 5, 10, 15, 25, 40]
     period = (f"Color: precipitation over the last {surface.hours} hours. " if surface.hours
               else "No precipitation field at this time. ")
-    return {
-        "title": "Surface", "units": "mm", "low": "0.25", "high": "40", "gradient": _gradient(PRECIPITATION),
-        "caption": period + "Solid lines: sea-level pressure (hPa). Dashed: 1000-500 mb thickness (dam), 540 in bold.",
-        "empty": "No closed centers on this chart",
-        "views": [{"name": "Total", "readout": _readout(explanation, rain, view),
-                   "image": _render(grid, view, np.where(rain < levels[0], np.nan, rain), levels,
-                                    PRECIPITATION, "max", contours, coast, background="#f5f4f0")}],
-        "examples": examples, "reminder": _card("surface"),
-    }
+    return _panel(
+        sheet, "Surface",
+        {"rain": np.zeros(surface.mslp.shape) if rain is None else rain, "mslp": surface.mslp, "thickness": surface.thickness},
+        [{"name": "Total", "field": "rain"}],
+        [Lines("thickness", 6, "#b3361d", 0.9, dashed=True, bold=540), Lines("mslp", 4, "#0b0b0b", 1.2)],
+        units="mm", low="0.25", high="40", levels=levels, colors=["#f5f4f0"] + shades(SEQUENTIAL, len(levels)),
+        caption=period + "Solid lines: sea-level pressure (hPa). Dashed: 1000-500 mb thickness (dam), 540 in bold.",
+        empty="No closed centers on this chart",
+        examples=[{"lat": lat, "lon": lon, "label": letter, "place": format_place(lat, lon),
+                   "name": f"{names[letter]}, {pressure:.0f} hPa", "sentence": "", "elsewhere": "", "outline": []}
+                  for letter, lat, lon, pressure in surface.centers],
+        reminder=_card("surface"),
+    )
 
 
-def _mixing_panel(explanation: Explanation, view: LambertMap, coast) -> dict:
-    grid, mixed, columns = explanation.grid, explanation.mixed, explanation.columns
-    contours = [Lines(explanation.surface.mslp, 4, "#0b0b0b", 1.0)] if explanation.surface else []
+def _mixing_panel(explanation: Explanation, sheet: Sheet) -> dict:
+    mixed, columns = explanation.mixed, explanation.columns
     fields = {"Mixed down": mixed.wind, "Strongest aloft": mixed.jet}
     if columns.gust is not None:
         fields["Model gust"] = columns.gust
-    examples = []
-    for number, e in enumerate(explanation.mixing_examples, 1):
-        x, y = view.forward(e.lat, e.lon)
-        examples.append({"x": float(x) * 100, "y": (1 - float(y)) * 100, "label": str(number),
-                         "place": format_place(e.lat, e.lon), "name": f"Near {format_place(e.lat, e.lon)}",
-                         "sentence": e.sentence, "elsewhere": "", "lat": e.lat, "lon": e.lon,
-                         "outline": _outline(explanation, mixed.wind * KNOTS, e, MIXING_FRACTION, view)})
-    views = []
-    for name, values in fields.items():
-        knots = np.asarray(values) * KNOTS
-        views.append({"name": name, "readout": _readout(explanation, knots, view),
-                      "image": _render(grid, view, np.where(knots < 20, np.nan, knots), np.arange(20, 81, 5),
-                                       PRECIPITATION, "max", contours, coast, background="#f5f4f0")})
-    return {
-        "title": "Wind mixing", "units": "kt", "low": "20", "high": "80", "gradient": _gradient(PRECIPITATION),
-        "caption": "Color: wind that could mix down, the strongest wind in the lowest 1500 m, "
-                   "or the model’s own gust. Lines: sea-level pressure (hPa). Outlines: most wind mixed down.",
-        "empty": "Less than 35 kt mixes down anywhere on this chart",
-        "views": views, "examples": examples, "reminder": _card("mixing"),
-    }
+    fields = {name: np.asarray(values) * KNOTS for name, values in fields.items()}
+    views, lines = [{"name": name, "field": name} for name in fields], []
+    if explanation.surface:
+        fields["mslp"], lines = explanation.surface.mslp, [Lines("mslp", 4, "#0b0b0b", 1.0)]
+    levels = [float(v) for v in range(20, 81, 5)]
+    return _panel(
+        sheet, "Wind mixing", fields, views, lines,
+        units="kt", low="20", high="80", levels=levels, colors=["#f5f4f0"] + shades(SEQUENTIAL, len(levels)),
+        caption="Color: wind that could mix down, the strongest wind in the lowest 1500 m, "
+                "or the model’s own gust. Lines: sea-level pressure (hPa). Outlines: most wind mixed down.",
+        empty="Less than 35 kt mixes down anywhere on this chart",
+        examples=[_example(e, n, outline=_outline(explanation, mixed.wind * KNOTS, e, MIXING_FRACTION))
+                  for n, e in enumerate(explanation.mixing_examples, 1)],
+        reminder=_card("mixing"),
+    )
 
 
-def _diagnostic_panel(explanation: Explanation, panel: Panel, view: LambertMap, coast) -> dict:
-    spec, grid = panel.spec, explanation.grid
-    contours = [Lines(panel.height / 10, 6 if spec.level == 500 else 3, "#0b0b0b", 1.1)]
+def _diagnostic_panel(explanation: Explanation, panel: Panel, sheet: Sheet) -> dict:
+    spec, result, lead = panel.spec, panel.result, explanation.lead_time
+    fields = {name: values * spec.scale for name, values in {"Total": result.total, **result.terms}.items()}
+    views = [{"name": name, "field": name} for name in fields]
+    fields["height"] = panel.height / 10
+    lines = [Lines("height", 6 if spec.level == 500 else 3, "#0b0b0b", 1.1)]
     if panel.temperature is not None:
-        contours.append(Lines(panel.temperature - 273.15, 3, "#8a4b00", 0.8, dashed=True))
-    examples = []
-    for number, e in enumerate(panel.examples, 1):
-        x, y = view.forward(e.lat, e.lon)
-        examples.append({
-            "x": float(x) * 100, "y": (1 - float(y)) * 100, "label": str(number),
-            "place": format_place(e.lat, e.lon), "name": f"Near {format_place(e.lat, e.lon)}",
-            "sentence": e.sentence, "elsewhere": e.elsewhere,
-            "outline": _outline(explanation, panel.result.total * spec.scale, e, 0.5, view),
-            "ask": f"What drives the uncertainty in {spec.ask} at {abs(e.lat):.1f}N {abs(e.lon):.1f}W "
-                   f"at {explanation.lead_time} hours?" if e.lat > 0 > e.lon and explanation.lead_time else "",
-        })
-    views = []
-    for name, values in {"Total": panel.result.total, **panel.result.terms}.items():
-        shown = values * spec.scale
-        views.append({
-            "name": name, "readout": _readout(explanation, shown, view),
-            "image": _render(grid, view, shown, np.linspace(-spec.limit, spec.limit, BINS + 1), DIVERGING,
-                             "both", contours, coast, panel.result.vector if name == "Total" else None),
-        })
-    return {
-        "title": spec.title, "units": spec.units, "gradient": _gradient(DIVERGING),
-        "low": f"−{spec.limit} {spec.negative}", "high": f"{spec.positive} +{spec.limit}",
-        "caption": f"Solid lines: {spec.level} mb height (dam). "
-                   + ("Dashed: temperature (°C). " if panel.temperature is not None else "")
-                   + ("Arrows: Q-vectors. " if panel.result.vector is not None else "")
-                   + f"Gray: below ground. Smoothed over about {spec.smoothing_km} km.",
-        "empty": "No clear example on this chart",
-        "views": views, "examples": examples, "reminder": _card(spec.key),
-    }
+        fields["temperature"] = panel.temperature - 273.15
+        lines.append(Lines("temperature", 3, "#8a4b00", 0.8, dashed=True))
+    if result.vector is not None:
+        east, north = result.vector
+        fields["east"], fields["north"] = (np.where(np.isfinite(result.total), v, np.nan) for v in (east, north))
+        length = np.hypot(*(sheet.cut(fields[k]) for k in ("east", "north")))
+        views[0]["vectors"] = float(np.nanpercentile(length, 98)) if np.isfinite(length).any() else 0
+    return _panel(
+        sheet, spec.title, fields, views, lines,
+        units=spec.units, low=f"−{spec.limit} {spec.negative}", high=f"{spec.positive} +{spec.limit}",
+        levels=[float(v) for v in np.linspace(-spec.limit, spec.limit, BINS + 1)], colors=shades(DIVERGING, BINS + 2),
+        caption=f"Solid lines: {spec.level} mb height (dam). "
+                + ("Dashed: temperature (°C). " if panel.temperature is not None else "")
+                + ("Arrows: Q-vectors. " if result.vector is not None else "")
+                + f"Gray: below ground. Smoothed over about {spec.smoothing_km} km.",
+        empty="No clear example on this chart",
+        examples=[_example(e, n, outline=_outline(explanation, result.total * spec.scale, e, 0.5),
+                           ask=f"What drives the uncertainty in {spec.ask} at {abs(e.lat):.1f}N {abs(e.lon):.1f}W "
+                               f"at {lead} hours?" if e.lat > 0 > e.lon and lead else "")
+                  for n, e in enumerate(panel.examples, 1)],
+        reminder=_card(spec.key),
+    )
+
+
+def panel_keys(explanation: Explanation) -> List[str]:
+    keys = ["surface"] if explanation.surface else []
+    return keys + (["mixing"] if explanation.mixed is not None else []) + [p.spec.key for p in explanation.panels]
+
+
+def describe_panel(explanation: Explanation, key: str, view: LambertMap) -> dict:
+    """Everything the browser needs to draw and explain one map."""
+    sheet = Sheet(explanation, view)
+    if key == "surface":
+        return _surface_panel(explanation, sheet)
+    if key == "mixing":
+        return _mixing_panel(explanation, sheet)
+    return _diagnostic_panel(explanation, next(p for p in explanation.panels if p.spec.key == key), sheet)
+
+
+def projection(view: LambertMap) -> dict:
+    return {k: float(getattr(view, k)) for k in ("n", "f", "lon0", "x0", "y0", "width", "height")}
+
+
+def pack_lines(lines: Iterable[Tuple[np.ndarray, float]], digits: int = 2) -> list:
+    """Map lines as [width, longitude, latitude, longitude, ...], repeated points dropped."""
+    packed = []
+    for points, width in lines:
+        rounded = np.round(points[:, :2], digits)
+        rounded = rounded[np.r_[True, np.any(np.diff(rounded, axis=0) != 0, axis=1)]]
+        if len(rounded) > 1:
+            packed.append([width, *(float(v) for v in rounded.ravel())])
+    return packed
+
+
+def render_viewer(page: Optional[dict] = None, title: str = "Maps") -> str:
+    """The viewer page: with one time inside it, or empty for the app to fill."""
+    here = Path(__file__).parent
+    read = lambda name: (here / name).read_text(encoding="utf-8")  # noqa: E731
+    return Template(read("viewer.html")).substitute(
+        title=html.escape(title), mapjs=read("map.js"), profilejs=read("profile.js"),
+        band=json.dumps([OBSERVED_BELOW, OBSERVED_ABOVE, TESTED_JET_KT]),
+        # "</" would end the script element early.
+        page=json.dumps(page, ensure_ascii=False).replace("</", "<\\/"),
+    )
+
+
+def load_cities() -> list:
+    """Cities to label, as [name, latitude, longitude, rank]; 0 is the most prominent."""
+    return json.loads((Path(__file__).parent / "places" / "cities.json").read_text(encoding="utf-8"))
 
 
 def write_page(explanation: Explanation, path: Path, lines: Iterable = None) -> None:
-    """Write the page. ``lines`` replaces the coastlines, mainly for tests."""
+    """Write one time as a self-contained page. ``lines`` replaces the coastlines, mainly for tests."""
     view = LambertMap(explanation.region)
     coast = natural_earth_lines(explanation.region) if lines is None else list(lines)
-    panels = [_surface_panel(explanation, view, coast)] if explanation.surface else []
-    if explanation.columns is not None:
-        panels.append(_mixing_panel(explanation, view, coast))
-    panels += [_diagnostic_panel(explanation, panel, view, coast) for panel in explanation.panels]
     profiles = None
     if explanation.columns is not None:
         profiles = pack_columns(explanation.columns, explanation.region, explanation.coarse_levels)
-    here = Path(__file__).parent
-    page = Template((here / "viewer.html").read_text(encoding="utf-8")).substitute(
-        title=html.escape(f"{explanation.model} {explanation.lead_time}-hour forecast"),
-        times=html.escape(f"Valid {explanation.valid_time:%a %d %b %Y %H} UTC, from the "
-                          f"{explanation.cycle:%d %b %H} UTC run"),
-        height=f"{1000 / view.aspect:.0f}",
-        profilejs=(here / "profile.js").read_text(encoding="utf-8"),
-        profiles=json.dumps(profiles),
-        band=json.dumps([OBSERVED_BELOW, OBSERVED_ABOVE, TESTED_JET_KT]),
-        projection=json.dumps({k: float(getattr(view, k)) for k in ("n", "f", "lon0", "x0", "y0", "width", "height")}),
-        # "</" would end the script element early.
-        data=json.dumps(panels, ensure_ascii=False).replace("</", "<\\/"),
-    )
-    Path(path).write_text(page, encoding="utf-8")
+    west, east, south, north = explanation.region["extent"]
+    page = {
+        "times": f"Valid {explanation.valid_time:%a %d %b %Y %H} UTC, from the {explanation.cycle:%d %b %H} UTC run",
+        "panels": {key: describe_panel(explanation, key, view) for key in panel_keys(explanation)},
+        "projection": projection(view), "profiles": profiles, "lines": pack_lines(coast),
+        "cities": [c for c in load_cities() if west - 3 < c[2] < east + 3 and south - 3 < c[1] < north + 3],
+    }
+    text = render_viewer(page, f"{explanation.model} {explanation.lead_time}-hour forecast")
+    Path(path).write_text(text, encoding="utf-8")

@@ -1,0 +1,17 @@
+# What changed, and on which branch
+
+The branches of #1 to #9 hold nothing that is missing from `main`.
+
+| Pull request | Branch | What it brought |
+| --- | --- | --- |
+| [#1](https://github.com/krober10nd/SynopticCharts/pull/1) | `foundation-fixes` | Working installation; correct highs, lows and accumulated precipitation; ECMWF access; tests; MetPy removed |
+| [#2](https://github.com/krober10nd/SynopticCharts/pull/2) | `dynamics-reminders` | Vorticity and temperature advection, Q-vectors and frontogenesis on the sphere; marked examples; reminder cards |
+| [#3](https://github.com/krober10nd/SynopticCharts/pull/3) | `ask-uncertainty` | Questions about what drives the ensemble spread |
+| [#4](https://github.com/krober10nd/SynopticCharts/pull/4) | `dynamics-reminders` | Carried #2 and #3 to `main`; they had been merged into each other's branches |
+| [#5](https://github.com/krober10nd/SynopticCharts/pull/5) | `app` | One app for maps and questions; surface map; four more regions |
+| [#6](https://github.com/krober10nd/SynopticCharts/pull/6) | `wind-mixing` | Wind mixing map; low-level profile wherever you tap |
+| [#7](https://github.com/krober10nd/SynopticCharts/pull/7) | `saturated-mixing` | Condensation in cloudy air |
+| [#8](https://github.com/krober10nd/SynopticCharts/pull/8) | `check-gusts` | Comparison with observed airport gusts |
+| [#9](https://github.com/krober10nd/SynopticCharts/pull/9) | `mixing-headline` | One wind estimate with its measured error, scored on eight more storms; shorter readme |
+| [#10](https://github.com/krober10nd/SynopticCharts/pull/10) | `run-to-run` | Trend view comparing successive runs at one time |
+| [#11](https://github.com/krober10nd/SynopticCharts/pull/11) | `readme-refresh` | Runs prepared ahead, with progress; a time bar; zoom, cities and maps centered on a place; new logo and pictures; this list |

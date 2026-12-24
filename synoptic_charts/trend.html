@@ -39,7 +39,7 @@ summary { cursor:pointer; min-height:44px; padding:10px 0; font-weight:600; } dt
 <p class="soft" id="about"></p>
 <div class="row">
 <label>Variable<select id="field"></select></label>
-<label>Region<select id="region"></select></label>
+<label id="regionbox">Region<select id="region"></select></label>
 <div class="row" id="systems" role="group" aria-label="Model" style="margin:0"></div>
 </div>
 <div class="layout">
@@ -85,8 +85,30 @@ const signed = (v, d) => (+num(v, d) === 0 ? "" : v > 0 ? "+" : "−") + num(v, 
 const plain = (v, d) => (v < 0 && +num(v, d) ? "−" : "") + num(v, d);
 const at = (lat, lon) => Math.abs(lat).toFixed(1) + "°" + (lat < 0 ? "S" : "N") + " " + Math.abs(lon).toFixed(1) + "°" + (lon < 0 ? "W" : "E");
 
-const wanted = decodeURIComponent(location.hash.slice(1));
-const state = {field: "mslp", region: T.regions[wanted] ? wanted : "NORTHEAST", system: KEYS[0], mode: "previous", step: 0, place: null, chain: null, moved: false};
+const state = {field: "mslp", region: "NORTHEAST", system: KEYS[0], mode: "previous", step: 0, place: null, chain: null, moved: false};
+// Inside the app its controls choose the area, and a page for another time keeps these choices.
+const inApp = window.parent !== window;
+function keep() { if (inApp) try { sessionStorage.setItem("trend", JSON.stringify({field: state.field, system: state.system, mode: state.mode, area: location.hash, place: state.moved ? state.place : null})); } catch (e) { /* not kept */ } }
+function recall() {
+  let kept = null;
+  if (inApp) try { kept = JSON.parse(sessionStorage.getItem("trend")); } catch (e) { /* nothing kept */ }
+  if (!kept) return;
+  if (T.quantities[kept.field]) state.field = kept.field;
+  if (T.systems[kept.system]) state.system = kept.system;
+  state.mode = kept.mode;  // checked when the buttons are made
+  if (kept.area === location.hash && kept.place) { state.place = kept.place; state.moved = true; }
+}
+// The address ends in a region, or a latitude, longitude and radius in km.
+function choose(text) {
+  const [lat, lon, km] = text.split(",").map(Number);
+  state.chain = null; state.moved = false; limits = {};
+  if (km > 0 && Math.abs(lat) < 80) {
+    const tall = km / 111.2, wide = tall / Math.cos(lat * Math.PI / 180);
+    T.regions.PLACE = {name: "Around a place", extent: [lon - wide, lon + wide, lat - tall, lat + tall], center: lon, parallels: [lat - 0.6 * tall, lat + 0.6 * tall]};
+    state.region = "PLACE"; state.place = [lat, lon]; state.moved = true;
+  } else if (T.regions[text]) state.region = text;
+  view = project(T.regions[state.region]);
+}
 
 // ---- map projection: Lambert conformal, one per region
 let view;
@@ -376,7 +398,7 @@ function controls() {
 function refresh() {
   controls();
   if (!state.moved) state.place = Trend.mostChanged(T, state.system, field(), view.extent) || [(view.extent[2] + view.extent[3]) / 2, (view.extent[0] + view.extent[1]) / 2];
-  side(); chains(); agree(); tracing(); paint();
+  side(); chains(); agree(); tracing(); paint(); keep();
 }
 let timer = null;
 const stop = () => { clearInterval(timer); timer = null; el("play").textContent = "Play"; };
@@ -385,9 +407,10 @@ el("back").onclick = () => { stop(); move(Math.max(0, state.step - 1)); }; el("n
 el("step").oninput = () => { stop(); move(+el("step").value); };
 el("play").onclick = () => { if (timer) { stop(); return; } el("play").textContent = "Stop"; if (state.step === steps().length - 1) move(0); timer = setInterval(() => move(state.step + 1), 700); };
 el("field").onchange = () => { stop(); state.field = el("field").value; state.step = Infinity; refresh(); };
-el("region").onchange = () => { state.region = el("region").value; view = project(T.regions[state.region]); state.moved = false; state.chain = null; refresh(); };
+el("region").onchange = () => { choose(el("region").value); refresh(); };
+window.addEventListener("hashchange", () => { choose(decodeURIComponent(location.hash.slice(1))); refresh(); });
 const position = event => { const b = el("canvas").getBoundingClientRect(); return [(event.clientX - b.left) / b.width * W, (event.clientY - b.top) / b.height * view.H, b]; };
-el("canvas").onclick = event => { const [x, y] = position(event); state.place = view.inverse(x, y); state.moved = true; side(); tracing(); paint(); };
+el("canvas").onclick = event => { const [x, y] = position(event); state.place = view.inverse(x, y); state.moved = true; side(); tracing(); paint(); keep(); };
 el("canvas").onpointermove = event => {
   const [x, y, b] = position(event), v = Trend.sample(shown.grid, shown.values, ...view.inverse(x, y)), tip = el("tip");
   tip.hidden = v !== v; if (v !== v) return;
@@ -401,7 +424,8 @@ el("about").textContent = "Forecasts valid " + stamp(T.valid) + ", from runs bet
 for (const [key, q] of Object.entries(T.quantities)) el("field").add(new Option(q.name[0].toUpperCase() + q.name.slice(1), key, false, key === state.field));
 for (const [key, r] of Object.entries(T.regions)) el("region").add(new Option(r.name, key, false, key === state.region));
 for (const [k, v] of Object.entries(T.reminder)) el("card").querySelector("dl").append(make("dt", k), make("dd", v));
-view = project(T.regions[state.region]); state.step = Infinity; refresh();
+choose(decodeURIComponent(location.hash.slice(1))); recall(); el("region").value = state.region; el("regionbox").hidden = document.querySelector("h1").hidden = inApp;
+state.step = Infinity; refresh();
 </script>
 </body>
 </html>

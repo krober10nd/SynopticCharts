@@ -5,27 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SynopticCharts</title>
 <style>
-:root { color-scheme: light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; }
+:root { color-scheme: light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; --blue:#2a78d6; }
 * { box-sizing: border-box; }
 html, body { height:100%; }
 body { margin:0; background:var(--page); color:var(--ink); font:16px/1.4 system-ui, sans-serif; display:flex; flex-direction:column; }
-header { border-bottom:1px solid var(--line); padding:12px 16px; display:flex; flex-wrap:wrap; gap:12px 20px; align-items:end; }
+header { padding:12px 16px 4px; display:flex; flex-wrap:wrap; gap:10px 16px; align-items:end; }
 h1 { font-size:1.1rem; margin:0; align-self:center; }
 label { display:grid; gap:2px; font-size:.85rem; color:var(--soft); }
-select, button { font:inherit; color:var(--ink); background:#fff; border:1px solid #8c8b86; border-radius:6px; padding:6px 10px; min-height:44px; }
+select, button, input { font:inherit; color:var(--ink); background:#fff; border:1px solid #8c8b86; border-radius:6px; padding:6px 10px; min-height:44px; }
 button { cursor:pointer; } button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
-:is(select, button, input):focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
+:is(select, button, input, [role=slider]):focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
 .group { display:flex; gap:8px; }
-.time { flex:1 1 320px; display:grid; grid-template-columns:44px 1fr 44px; gap:8px; align-items:center; }
-.time output { grid-column:1 / -1; font-size:.95rem; } .time button { padding:0; }
-input[type=range] { width:100%; min-height:44px; accent-color:var(--ink); }
+.place { position:relative; } .place input { width:190px; padding-right:36px; } #clear { position:absolute; right:0; bottom:0; width:36px; padding:0; border:0; background:none; font-size:1.2rem; }
+#found { position:absolute; z-index:5; top:100%; left:0; min-width:100%; margin:2px 0 0; padding:4px; list-style:none; background:#fff; border:1px solid #8c8b86; border-radius:6px; color:var(--ink); font-size:1rem; box-shadow:0 4px 14px rgba(0,0,0,.12); }
+#found li { padding:9px 10px; border-radius:4px; cursor:pointer; white-space:nowrap; } #found li[aria-selected=true] { background:#e4eefb; } #found .none { color:var(--soft); cursor:default; white-space:normal; }
+.time.still { grid-template-columns:205px 1fr; }
+.time { display:grid; grid-template-columns:auto 205px 1fr; gap:0 14px; align-items:center; padding:6px 16px 0; }
+#play { width:44px; padding:0; } #valid { font-weight:600; font-variant-numeric:tabular-nums; } #valid small { display:block; font-weight:400; color:var(--soft); font-size:.85rem; }
+#bar { position:relative; height:52px; touch-action:none; cursor:pointer; user-select:none; -webkit-user-select:none; border-radius:4px; }
+#cells { position:absolute; left:0; right:0; top:10px; height:14px; display:flex; gap:1px; }
+#cells i { flex:1; background:#dddcd6; } #cells i:first-child { border-radius:4px 0 0 4px; } #cells i:last-child { border-radius:0 4px 4px 0; }
+#cells i.ready { background:#86b6ef; } #cells i.failed { background:repeating-linear-gradient(45deg, #dddcd6 0 3px, #b9b8b2 3px 6px); }
+#cells i.working { background:#b7d3f6; animation:pulse 1.2s ease-in-out infinite alternate; }
+@keyframes pulse { to { background:#dddcd6; } } @media (prefers-reduced-motion:reduce) { #cells i.working { animation:none; } }
+#hand { position:absolute; top:2px; width:14px; height:30px; margin-left:-7px; border-radius:7px; background:var(--ink); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); pointer-events:none; }
+#days { position:absolute; inset:0; pointer-events:none; } #days span { position:absolute; top:31px; font-size:.8rem; color:var(--soft); padding-left:4px; border-left:1px solid #8c8b86; white-space:nowrap; line-height:1.2; }
+#peek { position:absolute; bottom:100%; transform:translateX(-50%); background:#fff; border:1px solid var(--line); border-radius:4px; padding:2px 8px; font-size:.85rem; white-space:nowrap; pointer-events:none; }
+.ahead { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; padding:2px 16px 8px; border-bottom:1px solid var(--line); font-size:.85rem; color:var(--soft); }
+.ahead progress { flex:1 1 160px; height:8px; accent-color:var(--blue); } .ahead button { min-height:32px; padding:2px 10px; font-size:.85rem; }
 #content { flex:1; position:relative; min-height:0; padding-top:12px; }
 iframe { border:0; width:100%; height:100%; display:block; }
-#message { max-width:520px; margin:10vh auto; padding:0 16px; }
-#message p { margin:8px 0; } #message .soft { color:var(--soft); }
-progress { width:100%; accent-color:#2a78d6; }
+#message { max-width:520px; margin:10vh auto; padding:0 16px; } #message p { margin:8px 0; } #message .soft { color:var(--soft); }
+#message progress { width:100%; accent-color:var(--blue); }
 [hidden] { display:none !important; }
-@media (max-width:700px) { html, body { height:auto; } body { min-height:100%; } iframe { height:1400px; } }
+@media (max-width:700px) { html, body { height:auto; } body { min-height:100%; } iframe { height:1500px; } .time { grid-template-columns:auto 1fr; } .time.still { grid-template-columns:1fr; } #bar { grid-column:1 / -1; } }
 </style>
 </head>
 <body>
@@ -35,100 +48,294 @@ progress { width:100%; accent-color:#2a78d6; }
 <label id="modelbox">Model<select id="model"></select></label>
 <label>Run<select id="cycle"></select></label>
 <label id="regionbox">Region<select id="region"></select></label>
-<div class="time" id="timebox"><output id="valid"></output><button id="back" type="button" aria-label="Earlier">◀</button><input id="lead" type="range" min="0" step="1" aria-label="Forecast time"><button id="next" type="button" aria-label="Later">▶</button></div>
+<label id="placebox" class="place">Center on a place<input id="place" type="text" autocomplete="off" spellcheck="false" placeholder="City, or lat, lon" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list"><button id="clear" type="button" aria-label="Clear the place" hidden>×</button><ul id="found" role="listbox" hidden></ul></label>
+<label id="radiusbox" hidden>Radius<select id="radius"></select></label>
 </header>
+<div class="time" id="timebox">
+<button id="play" type="button" aria-label="Play">▶</button>
+<div id="valid"></div>
+<div id="bar" role="slider" tabindex="0" aria-label="Forecast time" aria-valuemin="0"><div id="cells"></div><div id="days"></div><div id="hand"></div><div id="peek" hidden></div></div>
+</div>
+<div class="ahead" id="ahead"><span id="stage">Starting</span><progress id="progress" max="1"></progress><button id="pause" type="button">Pause</button></div>
 <div id="content">
-<div id="message" role="status"><p id="headline"></p><p id="detail" class="soft"></p><progress id="progress"></progress><button id="retry" type="button">Try again</button></div>
-<iframe id="frame" title="Maps" hidden></iframe>
+<div id="message" role="status" hidden><p id="headline"></p><p id="detail" class="soft"></p><progress id="busy"></progress><button id="retry" type="button">Try again</button></div>
+<iframe id="frame" title="Maps" src="/view"></iframe>
+<iframe id="askframe" title="Ask what drives the uncertainty" hidden></iframe>
+<iframe id="trendframe" title="Run to run" hidden></iframe>
 </div>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-let options, view = "maps", map = "", question = null, turn = 0, delay = 0;
+let options, status = {times: {}, stages: [], messages: {}}, view = "maps", at = 0, place = null, question = null, turn = 0, playing = 0;
 const start = c => Date.UTC(+c.slice(0, 4), +c.slice(4, 6) - 1, +c.slice(6, 8), +c.slice(8));
 const day = t => { const d = new Date(t); return DAY[d.getUTCDay()] + " " + d.getUTCDate() + ", " + String(d.getUTCHours()).padStart(2, "0") + " UTC"; };
+const local = t => new Date(t).toLocaleString([], {weekday: "short", hour: "numeric"});
 const fill = (select, entries, keep) => { select.replaceChildren(...entries.map(([v, t]) => new Option(t, v))); if (entries.some(e => e[0] === keep)) select.value = keep; };
-const times = () => options.models[$("model").value];
-const lead = () => times()[+$("lead").value];
+const times = () => view === "trend" ? options.trend : options.models[$("model").value];
+const run = () => (view === "trend" ? "trend" : $("model").value.toLowerCase()) + "-" + $("cycle").value;
+const state = i => (status.times[run()] || {})[times()[i]] || "none";
+const when = i => start($("cycle").value) + times()[i] * 3600e3;
+const viewer = () => $("frame").contentWindow.Viewer;
+const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).then(async r => { const v = await r.json(); if (!r.ok) throw new Error(v.message); return v; });
+const store = (key, value) => { try { if (value === undefined) return JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify(value)); } catch (e) { return null; } };
 
-function controls() {
-  for (const v of ["maps", "trend", "ask"]) $(v).setAttribute("aria-pressed", v === view);
-  $("modelbox").hidden = $("regionbox").hidden = view !== "maps";
-  const runs = options.cycles[{maps: $("model").value, trend: "GFS", ask: "GEFS"}[view]];
-  fill($("cycle"), runs.map(c => [c, day(start(c))]), $("cycle").value);
-  $("lead").max = times().length - 1;
-  label();
+// ---- Time bar
+function drawBar() {
+  const n = times().length;
+  $("cells").replaceChildren(...times().map(() => document.createElement("i")));
+  const days = [];
+  for (let i = 0; i < n; i++) if (new Date(when(i)).getUTCHours() < 3 && (i === 0 || new Date(when(i)).getUTCDate() !== new Date(when(i - 1)).getUTCDate())) {
+    const s = document.createElement("span"), d = new Date(when(i));
+    s.textContent = DAY[d.getUTCDay()] + " " + d.getUTCDate(); s.style.left = (i + 0.5) / n * 100 + "%";
+    if (i < n - 2) days.push(s);
+  }
+  $("days").replaceChildren(...days);
+  $("bar").setAttribute("aria-valuemax", n - 1);
+  drawStates(); drawHand();
 }
-function label() {
-  // Successive runs share only times 6 hours apart.
-  const h = view === "trend" ? Math.min(120, Math.max(6, Math.floor((lead() + 3) / 6) * 6)) : lead();
-  const text = day(start($("cycle").value) + h * 3600e3) + " (" + h + " hours)";
-  $("valid").textContent = view === "ask" ? "Times up to " + day(start($("cycle").value) + Math.max(48, Math.ceil(lead() / 12) * 12) * 3600e3) : text;
-  $("lead").setAttribute("aria-valuetext", text);
+function drawStates() { times().forEach((t, i) => { $("cells").children[i].className = state(i); }); }
+function drawHand() {
+  $("hand").style.left = (at + 0.5) / times().length * 100 + "%";
+  const note = document.createElement("small"); note.textContent = times()[at] + " hours · " + local(when(at)) + " here";
+  $("valid").replaceChildren(day(when(at)), note);
+  $("bar").setAttribute("aria-valuenow", at); $("bar").setAttribute("aria-valuetext", day(when(at)) + ", " + times()[at] + " hours");
+}
+function go(i) {
+  i = Math.max(0, Math.min(times().length - 1, i));
+  if (i === at) return;
+  at = i; remember(); drawHand(); show();
+}
+const under = e => { const b = $("bar").getBoundingClientRect(); return Math.max(0, Math.min(times().length - 1, Math.floor((e.clientX - b.left) / b.width * times().length))); };
+let dragging = false;
+$("bar").onpointerdown = e => { stop(); dragging = true; $("bar").setPointerCapture(e.pointerId); $("bar").focus(); go(under(e)); };
+$("bar").onpointermove = e => {
+  const i = under(e);
+  if (dragging) go(i);
+  const p = $("peek"); p.hidden = dragging; p.textContent = day(when(i)) + {ready: "", working: ", being prepared", waiting: ", in line", none: "", failed: ", not available"}[state(i)]; p.style.left = (i + 0.5) / times().length * 100 + "%";
+};
+$("bar").onpointerup = $("bar").onpointercancel = () => { dragging = false; want(); };
+$("bar").onpointerleave = () => { $("peek").hidden = true; };
+function keys(e) {
+  const step = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -8, PageUp: 8, Home: -999, End: 999}[e.key];
+  if (step) { e.preventDefault(); stop(); go(at + step); want(); }
+  else if (e.key === " ") { e.preventDefault(); $("play").click(); }
+}
+$("bar").onkeydown = keys;
+// Arrow keys step through time from anywhere that does not use them itself.
+const outside = e => { if (view === "maps" && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.target.closest("input, select, [role=slider]")) keys(e); };
+document.addEventListener("keydown", outside);
+function stop() { clearInterval(playing); playing = 0; $("play").textContent = "▶"; $("play").setAttribute("aria-label", "Play"); }
+$("play").onclick = () => {
+  if (playing) { stop(); return; }
+  $("play").textContent = "❚❚"; $("play").setAttribute("aria-label", "Pause playing");
+  playing = setInterval(() => {
+    // Wait for each time to arrive, skip those not made yet, and start again at the end.
+    for (let k = 1; k <= times().length; k++) {
+      const i = (at + k) % times().length;
+      if (state(i) !== "ready") continue;
+      if (viewer().has(key(i))) go(i); else viewer().ahead([key(i)]);
+      return;
+    }
+  }, 220);
+};
+
+// ---- Maps
+const key = i => run() + "-" + times()[i];
+const query = () => place ? "lat=" + place.lat + "&lon=" + place.lon + "&km=" + $("radius").value : "region=" + $("region").value;
+let projection = {};
+async function show() {
+  if (view === "trend") soon();
+  if (view !== "maps" || !viewer()) return;
+  const mine = ++turn, q = query();
+  if (projection.query !== q) {
+    const found = await (await fetch("/region?" + q)).json();
+    if (mine !== turn) return;
+    projection = {query: q, value: found};
+  }
+  const s = state(at), message = s === "failed" ? "Not available yet. " + (status.messages[key(at)] || "") : s === "working" ? "Preparing this time" : "In line to be prepared";
+  await viewer().show({time: key(at), query: q, projection: projection.value, place, ready: s === "ready", message});
+  if (mine === turn && s === "ready" && !dragging) ahead();
+}
+let fetched = "";
+function ahead() {
+  const near = times().map((_, i) => i).filter(i => state(i) === "ready").sort((a, b) => Math.abs(a - at) - Math.abs(b - at)).map(key);
+  const mark = [query(), viewer().tab, run(), near.length].join();
+  if (mark !== fetched) { fetched = mark; viewer().ahead(near.filter(k => !viewer().has(k))); }
+}
+// Ask for the time on screen first, then the rest of its run.
+let asked = "";
+function want() {
+  if (view === "trend") soon();
+  if (view !== "maps" || state(at) === "ready" || asked === key(at)) return;
+  asked = key(at);
+  post("/api/build", {kind: "maps", model: $("model").value, cycle: $("cycle").value, lead: times()[at]}).then(refresh).catch(() => {});
+}
+
+// ---- Preparing ahead
+let ticking = 0;
+async function refresh() {
+  clearTimeout(ticking);
+  try {
+    const before = view === "maps" ? state(at) : "";
+    status = await (await fetch("/api/progress")).json();
+    drawStates();
+    if (view === "maps" && viewer() && (state(at) !== before || state(at) === "failed")) show(); else if (view === "maps" && viewer() && state(at) === "ready") ahead();
+    const current = status.stages.find(s => s.done + s.failed < s.total) || status.stages[status.stages.length - 1];
+    if (current) {
+      const left = current.done + current.failed < current.total, first = status.working[0] || "";
+      const [name, cycle] = first.split("-"), doing = first ? ({ask: "ensemble", trend: "run to run"}[name] || name.toUpperCase()) + " " + day(start(cycle)) : "";
+      $("stage").textContent = left ? current.name + ": " + current.done + " of " + current.total + " times ready" + (status.paused ? ", paused" : doing ? ", now " + doing : "")
+        : "The latest and three earlier runs are ready" + (status.stages.some(s => s.failed) ? ", except times not published yet" : "");
+      $("progress").value = (current.done + current.failed) / current.total; $("progress").hidden = $("pause").hidden = !left;
+      $("pause").textContent = status.paused ? "Resume" : "Pause";
+    }
+  } catch (error) { $("stage").textContent = "The app is not responding. Check that it is still running in the terminal."; $("progress").hidden = true; }
+  ticking = setTimeout(refresh, status.busy ? 1000 : 10000);
+}
+$("pause").onclick = () => post("/api/pause", {paused: !status.paused}).then(refresh);
+
+// ---- Ask and Trend: whole pages, made when asked for
+const PAGES = {
+  ask: ["Downloading the 31 ensemble members", "This takes a few minutes the first time for each run. After that it opens at once."],
+  trend: ["Downloading the last nine runs of each model", "This takes a minute or two the first time for each forecast time. After that it opens at once."],
+};
+const area = () => place ? [place.lat, place.lon, $("radius").value].join() : $("region").value;
+// The bar may pass many times on the way to the one wanted.
+let settling = 0;
+function soon() {
+  turn++; clearTimeout(settling);
+  settling = setTimeout(() => { if (view === "trend" && !dragging) showPage(); }, 400);
 }
 function tell(headline, detail, busy, retry) {
-  $("frame").hidden = true; $("message").hidden = false;
-  $("headline").textContent = headline; $("detail").textContent = detail;
-  $("progress").hidden = !busy; $("retry").hidden = !retry;
+  $("askframe").hidden = $("trendframe").hidden = true; $("message").hidden = false;
+  $("headline").textContent = headline; $("detail").textContent = detail; $("busy").hidden = !busy; $("retry").hidden = !retry;
 }
-async function show() {
-  const mine = ++turn;
-  const body = {kind: view, cycle: $("cycle").value, lead: lead()};
-  if (view === "maps") Object.assign(body, {model: $("model").value, region: $("region").value});
-  const [what, expect] = {
-    maps: ["Downloading and drawing the maps", "About half a minute the first time. After that it opens at once."],
-    trend: ["Downloading the last nine runs of each model", "This takes a minute or two the first time. After that it opens at once."],
-    ask: ["Downloading the 31 ensemble members", "This takes a few minutes the first time. After that the page opens at once, and answers need no connection."],
-  }[view];
+async function showPage() {
+  const mine = ++turn, kind = view, frame = $(kind + "frame"), [what, expect] = PAGES[kind];
   try {
-    let r = await (await fetch("/api/build", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json();
-    const key = r.key;
+    let r = await post("/api/build", {kind, cycle: $("cycle").value, lead: times()[at]});
+    if (r.state !== "ready") refresh();
     while (mine === turn && (r.state === "working" || r.state === "waiting")) {
-      tell(r.state === "waiting" ? "Waiting for earlier work to finish" : what, expect + (r.seconds > 5 ? " " + r.seconds + " seconds so far." : ""), true, false);
+      tell(r.state === "waiting" ? "In line, after the times being prepared now" : what, expect + (r.seconds > 5 ? " " + r.seconds + " seconds so far." : ""), true, false);
       await new Promise(done => setTimeout(done, 1000));
-      if (mine === turn) r = await (await fetch("/api/status?key=" + key)).json();
+      if (mine === turn) r = {key: r.key, ...await (await fetch("/api/status?key=" + r.key)).json()};
     }
     if (mine !== turn) return;
     if (r.state !== "ready") { tell("This could not be made.", r.message || "", false, true); return; }
-    $("frame").title = {maps: "Maps", trend: "Run to run", ask: "Ask what drives the uncertainty"}[view];
-    $("frame").onload = () => { if (mine === turn) { $("message").hidden = true; $("frame").hidden = false; } };
-    // The frame is replaced rather than navigated, so Back leaves the app.
-    $("frame").contentWindow.location.replace(r.url + (view === "maps" && map ? "#" + encodeURIComponent(map) : view === "trend" ? "#" + $("region").value : ""));
-  } catch (error) {
-    if (mine === turn) tell("The app is not responding.", "Check that it is still running in the terminal where you started it.", false, true);
-  }
+    const same = frame.dataset.url === r.url, address = r.url + (kind === "trend" ? "#" + area() : "");
+    if (same) { $("message").hidden = true; frame.hidden = false; }
+    else frame.onload = () => { if (mine === turn) { $("message").hidden = true; frame.hidden = false; } };
+    frame.dataset.url = r.url;
+    // The frame is replaced rather than navigated, so Back leaves the app. With only the
+    // part after # changed, the page stays and moves its map.
+    if (!same || kind === "trend") frame.contentWindow.location.replace(address);
+    if (same && kind === "ask") send();
+  } catch (error) { if (mine === turn) tell("This could not be made.", error.message || "", false, true); }
 }
-const soon = () => { label(); turn++; clearTimeout(delay); delay = setTimeout(show, 500); };
-function go(next) { view = next; controls(); show(); }
-function move(step) { $("lead").value = +$("lead").value + step; soon(); }
-$("maps").onclick = () => go("maps"); $("trend").onclick = () => go("trend"); $("ask").onclick = () => go("ask");
+function send() {
+  const to = $("askframe").contentWindow;
+  if (question) to.postMessage({ask: question}, window.location.origin);
+  else if (place) to.postMessage({suggest: "What drives the uncertainty in 925 mb wind at " + Math.abs(place.lat).toFixed(1) + "N " + Math.abs(place.lon).toFixed(1) + "W at " + Math.max(12, Math.round(times()[at] / 12) * 12) + " hours?"}, window.location.origin);
+  question = null;
+}
+$("retry").onclick = showPage;
+
+// ---- Choosing
+function controls() {
+  const ensemble = view === "ask";
+  for (const v of ["maps", "trend", "ask"]) $(v).setAttribute("aria-pressed", v === view);
+  for (const id of ["placebox", "timebox"]) $(id).hidden = ensemble;
+  $("modelbox").hidden = $("play").hidden = view !== "maps"; $("timebox").classList.toggle("still", view !== "maps");
+  $("regionbox").hidden = ensemble || !!place; $("radiusbox").hidden = ensemble || !place;
+  fill($("cycle"), options.cycles[{maps: $("model").value, trend: "GFS", ask: "GEFS"}[view]].map(c => [c, day(start(c))]), $("cycle").value);
+}
+// Keep the valid time wherever the new choice has it.
+const nearest = (t = when.last) => times().reduce((best, _, i) => Math.abs(when(i) - t) < Math.abs(when(best) - t) ? i : best, 0);
+function open(next) {
+  stop(); turn++; view = next; controls(); at = nearest();
+  $("frame").hidden = view !== "maps"; $("askframe").hidden = $("trendframe").hidden = $("message").hidden = true;
+  if (view === "ask") showPage(); else { drawBar(); show(); want(); }
+}
+for (const v of ["maps", "trend", "ask"]) $(v).onclick = () => open(v);
 $("model").onchange = () => {
-  const old = Math.min(+$("lead").dataset.hours, 120);
-  controls(); $("lead").value = times().reduce((best, t, i) => Math.abs(t - old) < Math.abs(times()[best] - old) ? i : best, 0); label(); show();
+  controls(); at = nearest(); remember(); drawBar(); show(); want();
 };
-$("cycle").onchange = $("region").onchange = () => { label(); show(); };
-$("lead").oninput = () => { $("lead").dataset.hours = lead(); soon(); };
-$("back").onclick = () => move(-1); $("next").onclick = () => move(1); $("retry").onclick = show;
-window.addEventListener("message", event => {
-  if (event.origin !== window.location.origin || event.source !== $("frame").contentWindow) return;
-  if (typeof event.data.map === "string") map = event.data.map;
-  if (typeof event.data.ask === "string") {
-    question = event.data.ask;
-    // Keep the same run if the ensemble has it.
-    const run = $("cycle").value; view = "ask"; controls();
-    if (options.cycles.GEFS.includes(run)) $("cycle").value = run;
-    else question = question.replace(/at (\d+) hours/, (all, h) => "at " + Math.round((start(run) - start($("cycle").value)) / 3600e3 + +h) + " hours");
-    label(); show();
+$("cycle").onchange = () => {
+  if (view === "ask") { showPage(); return; }
+  at = nearest(); remember(); drawBar(); show(); want();
+};
+const remember = () => { when.last = when(at); };
+$("region").onchange = () => { store("region", $("region").value); show(); };
+$("radius").onchange = () => { store("radius", $("radius").value); show(); };
+
+// ---- Finding a place
+let list = [], active = 0, typing = 0;
+function setPlace(p) {
+  place = p; store("place", p); $("place").value = p ? p.name : ""; $("clear").hidden = !p; offer(null); controls(); show();
+}
+function offer(found) {
+  list = found || []; active = 0;
+  $("found").hidden = !found; $("place").setAttribute("aria-expanded", !!found);
+  if (!found) return;
+  const item = (text, i) => { const li = document.createElement("li"); li.textContent = text; if (i === undefined) li.className = "none"; else { li.setAttribute("role", "option"); li.id = "found" + i; li.setAttribute("aria-selected", i === active); li.onpointerdown = e => { e.preventDefault(); setPlace(list[i]); }; } return li; };
+  $("found").replaceChildren(...(list.length ? list.map((p, i) => item(p.name, i)) : [item("No place by that name. Try a nearby town, or type a latitude and longitude such as 40.9, -73.6.")]));
+  $("place").setAttribute("aria-activedescendant", list.length ? "found0" : "");
+}
+$("place").oninput = () => {
+  clearTimeout(typing);
+  const text = $("place").value.trim(), pair = text.match(/^(-?\d+(?:\.\d+)?)\s*°?\s*([NnSs])?[,\s]+(-?\d+(?:\.\d+)?)\s*°?\s*([EeWw])?$/);
+  if (!text) { offer(null); return; }
+  if (pair) {
+    const lat = +pair[1] * (/s/i.test(pair[2]) ? -1 : 1), lon = +pair[3] * (/w/i.test(pair[4]) ? -1 : 1);
+    offer([{name: lat.toFixed(2) + ", " + lon.toFixed(2), lat, lon}]); return;
   }
-  if (event.data.ready && question) { $("frame").contentWindow.postMessage({ask: question}, window.location.origin); question = null; }
+  typing = setTimeout(async () => { const found = await (await fetch("/places?q=" + encodeURIComponent(text))).json(); if ($("place").value.trim() === text) offer(found); }, 120);
+};
+$("place").onkeydown = e => {
+  if (e.key === "Escape") { offer(null); $("place").value = place ? place.name : ""; }
+  if (!list.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault(); active = (active + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length;
+    [...$("found").children].forEach((li, i) => li.setAttribute("aria-selected", i === active)); $("place").setAttribute("aria-activedescendant", "found" + active);
+  }
+  if (e.key === "Enter") { e.preventDefault(); setPlace(list[active]); }
+};
+$("place").onblur = () => { offer(null); $("place").value = place ? place.name : ""; };
+$("place").onfocus = () => $("place").select();
+$("clear").onclick = e => { e.preventDefault(); setPlace(null); };
+
+window.addEventListener("message", event => {
+  if (event.origin !== window.location.origin) return;
+  if (event.source === $("frame").contentWindow) {
+    if (event.data.map) { fetched = ""; ahead(); }
+    if (typeof event.data.ask === "string") {
+      question = event.data.ask;
+      // Keep the same run if the ensemble has it.
+      const cycle = $("cycle").value; view = "ask"; controls();
+      if (options.cycles.GEFS.includes(cycle)) $("cycle").value = cycle;
+      else question = question.replace(/at (\d+) hours/, (all, h) => "at " + Math.round((start(cycle) - start($("cycle").value)) / 3600e3 + +h) + " hours");
+      open("ask");
+    }
+  }
+  if (event.source === $("askframe").contentWindow && event.data.ready) send();
 });
-(async () => {
+async function begin() {
   options = await (await fetch("/api/options")).json();
-  fill($("model"), Object.keys(options.models).map(m => [m, m])); fill($("region"), Object.entries(options.regions), "NORTHEAST");
-  $("lead").max = times().length - 1; $("lead").value = times().indexOf(24); $("lead").dataset.hours = 24;
-  go("maps");
-})();
+  fill($("model"), Object.keys(options.models).map(m => [m, m]));
+  fill($("region"), Object.entries(options.regions), store("region") || "NORTHEAST");
+  fill($("radius"), options.radii.map(km => [String(km), km + " km (" + Math.round(km / 1.609 / 10) * 10 + " mi)"]), store("radius") || String(options.radius));
+  if (!$("radius").value || !store("radius")) $("radius").value = String(options.radius);
+  place = store("place"); if (place) { $("place").value = place.name; $("clear").hidden = false; }
+  controls();
+  // Open at the time nearest to now.
+  at = nearest(Date.now());
+  drawBar(); remember();
+  $("frame").contentDocument.addEventListener("keydown", outside);
+  await refresh(); show(); want();
+}
+const ready = () => viewer() ? begin() : setTimeout(ready, 50);
+ready();
 </script>
 </body>
 </html>
