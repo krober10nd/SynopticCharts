@@ -140,25 +140,38 @@ def test_ask_page(config):
     assert data["members"] >= 25
 
 
+# Mid-month 24-hour forecasts from one cool season, fixed so that the answer does not change from day to day.
+MIDMONTH = [datetime(2025, 11, 15), datetime(2025, 12, 15), datetime(2026, 1, 15), datetime(2026, 2, 15), datetime(2026, 3, 15), datetime(2026, 4, 15)]
+
+
 def test_forcing_goes_with_the_models_own_rising_air(config):
-    """The point of the theory: the total should match vertical motion better than either part, or 500 mb alone."""
+    """Vertical motion solved from the total should match the model's better than from 500 mb vorticity advection."""
+    from scipy.stats import pearsonr
+    from test_dynamics import solve_ascent
+
     from synoptic_charts.data.fields import _ranges, _source, decode, fetch_time
     from synoptic_charts.dynamics import vorticity_advection
     from synoptic_charts.explain import explain_time
 
     scores = []
-    for lead in (24, 48, 72):
-        time = fetch_time("GFS", CYCLE, lead, config)
-        e = explain_time(time, REGIONS["CONUS"], "GFS", CYCLE, lead)
+    for day in MIDMONTH:
+        time = fetch_time("GFS", day, 24, config)
+        e = explain_time(time, REGIONS["CONUS"], "GFS", day, 24)
         grid, panels = e.grid, {p.spec.key: p.result for p in e.panels}
-        rising = -grid.smooth(next(iter(decode(_ranges(_source("GFS", CYCLE, lead, config), ":VVEL:700 mb:")))).values, 150)
+        rising = -grid.smooth(next(iter(decode(_ranges(_source("GFS", day, 24, config), ":VVEL:700 mb:")))).values, 150)
         old = vorticity_advection(grid, *(grid.smooth(time.aloft[(n, 500)], 100) for n in ("u", "v"))).total
         a = panels["ascent"]
         inside = (np.abs(grid.lat[:, None] - 40) < 10) & (np.abs(grid.lon[None, :] + 95) < 30) & np.isfinite(a.total)
+        near = (np.abs(grid.lat - 40) < 20), (np.abs(grid.lon + 95) < 45)
         fields = {"total": a.total, **a.terms, "Q-vectors": panels["q_vector"].total, "500 mb alone": old}
-        scores.append({k: np.corrcoef(v[inside], rising[inside])[0, 1] for k, v in fields.items()})
-        print("RISING", lead, {k: round(float(v), 2) for k, v in scores[-1].items()}, "two forms", round(float(np.corrcoef(a.total[inside], panels["q_vector"].total[inside])[0, 1]), 3))
-    mean = {k: np.mean([s[k] for s in scores]) for k in scores[0]}
+        row = {}
+        for name, forcing in fields.items():
+            solved = np.full(forcing.shape, np.nan)
+            solved[np.ix_(*near)] = solve_ascent(grid.lat[near[0]], grid.lon[near[1]], np.nan_to_num(forcing[np.ix_(*near)]))
+            row[name] = pearsonr(solved[inside], rising[inside])[0], pearsonr(forcing[inside], rising[inside])[0]
+        scores.append(row)
+        print("RISING", day.date(), {k: (round(float(v), 2), round(float(w), 2)) for k, (v, w) in row.items()}, "(solved, forcing itself)")
+    mean = {k: np.mean([s[k][0] for s in scores]) for k in scores[0]}
     print("RISING mean", {k: round(float(v), 2) for k, v in mean.items()})
     assert mean["total"] > 0.3 and mean["total"] > mean["500 mb alone"]
 

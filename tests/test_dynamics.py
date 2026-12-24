@@ -222,3 +222,35 @@ def test_smoothing_width_is_the_same_in_km_at_all_latitudes():
         x = (g.lon - g.lon[j]) * 111.2 * np.cos(np.radians(g.lat[i]))
         widths.append(np.sqrt((row * x**2).sum() / row.sum()))
     np.testing.assert_allclose(widths, 200, rtol=0.02)
+
+
+def solve_ascent(lat, lon, forcing, radius_km=450.0):
+    """Vertical motion from its forcing, positive up, in arbitrary units: (lap - 1/radius^2) w = -forcing.
+
+    One mode in the vertical, zero at the edges. The radius is depth * sqrt(stability) / (pi f), for a depth of
+    1000 hPa and a stability of 2e-6 m^2 Pa^-2 s^-2.
+    """
+    from scipy.sparse import diags, eye, kron
+    from scipy.sparse.linalg import spsolve
+
+    phi, lam = np.deg2rad(lat), np.deg2rad(lon)
+    n, m, dp, dl = len(phi), len(lam), phi[1] - phi[0], lam[1] - lam[0]
+    cos, half = np.cos(phi), lambda s: np.cos(phi + s * dp / 2)  # noqa: E731
+    north_south = diags([half(-1)[1:], -(half(1) + half(-1)), half(1)[:-1]], [-1, 0, 1]) / dp**2
+    along = diags([np.ones(m - 1), -2 * np.ones(m), np.ones(m - 1)], [-1, 0, 1]) / dl**2
+    a = 6.371e6
+    operator = kron(diags(1 / cos) @ north_south, eye(m)) + kron(diags(1 / cos**2), along) - (a / (radius_km * 1e3)) ** 2 * eye(n * m)
+    return spsolve(operator.tocsc(), -(a**2) * np.asarray(forcing).ravel()).reshape(n, m)
+
+
+def test_solving_for_ascent_converges_to_exact():
+    def error(step):
+        lat, lon = np.arange(60 - step, 20 + step / 2, -step), np.arange(-130 + step, -60 - step / 2, step)
+        phi, lam = np.deg2rad(lat)[:, None], np.deg2rad(lon)[None, :]
+        k, m = 3 * np.pi / np.deg2rad(40), 4 * np.pi / np.deg2rad(70)  # zero at 20N, 60N, 130W and 60W
+        north, east = k * (phi - np.deg2rad(20)), np.sin(m * (lam - np.deg2rad(-130)))
+        w = np.sin(north) * east
+        lap = (-(k**2) * np.sin(north) - np.tan(phi) * k * np.cos(north) - m**2 / np.cos(phi) ** 2 * np.sin(north)) * east / 6.371e6**2
+        return np.sqrt(np.mean((solve_ascent(lat, lon, w / 450e3**2 - lap) - w) ** 2) / np.mean(w**2))
+
+    assert error(0.5) < 0.005 and error(1.0) / error(0.5) > 3.8
