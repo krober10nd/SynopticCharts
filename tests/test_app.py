@@ -107,6 +107,15 @@ def test_ask_pages_are_shared_between_times():
     assert [ask(0), ask(48), ask(51), ask(84), ask(120)] == [48, 48, 60, 84, 120]
 
 
+def test_trend_pages_are_remade_when_another_model_arrives():
+    def trend(lead, hour):
+        return normalize({"kind": "trend", "cycle": "2026122200", "lead": lead}, datetime(2026, 12, 22, hour))
+
+    assert [trend(h, 12)["lead"] for h in (0, 24, 27, 51, 120)] == [6, 24, 30, 54, 120]
+    assert len({trend(24, h)["ready"] for h in (5, 7, 9)}) == 3
+    assert trend(24, 9) == trend(24, 20)
+
+
 def test_latest_run_is_one_that_is_out():
     now = datetime(2026, 12, 22, 4, 30)
     assert recent_cycles("GFS", now)[0] == datetime(2026, 12, 21, 18)

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run to run: d(prog)/dt</title>
+<style>
+:root { color-scheme: light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:1400px; margin:auto; padding:16px; }
+h1 { font-size:1.25rem; margin:0; } h2 { font-size:1.05rem; margin:24px 0 4px; } p { margin:6px 0; }
+.soft { color:var(--soft); font-size:.9rem; }
+.layout { display:grid; gap:24px; grid-template-columns:minmax(0,1fr) 420px; margin-top:12px; }
+.row { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; align-items:end; }
+label { display:grid; gap:2px; font-size:.85rem; color:var(--soft); }
+select, button { font:inherit; color:var(--ink); background:#fff; border:1px solid #8c8b86; border-radius:6px; padding:6px 12px; min-height:44px; cursor:pointer; text-align:left; }
+button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+button:disabled { color:#8c8b86; border-color:var(--line); cursor:default; }
+:is(select, button, input, summary, canvas):focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
+.map { position:relative; } #canvas { width:100%; display:block; cursor:crosshair; }
+.place { position:absolute; transform:translate(-50%,-50%) rotate(45deg); width:16px; height:16px; background:#eda100; border:2px solid var(--ink); pointer-events:none; }
+.tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:4px; padding:4px 8px; font-size:.85rem; white-space:pre-line; line-height:1.4; z-index:1; }
+.bar { height:12px; margin-top:10px; } .scale { display:flex; justify-content:space-between; font-size:.85rem; color:var(--soft); }
+.time { display:grid; grid-template-columns:44px 1fr 44px 88px; gap:8px; align-items:center; }
+.time output { grid-column:1 / -1; } .time button { padding:0; text-align:center; } input[type=range] { width:100%; min-height:44px; accent-color:var(--ink); }
+.key { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:.9rem; margin:8px 0; } .key span { display:flex; align-items:center; gap:6px; } .key i { width:18px; height:3px; }
+.chart { position:relative; } svg { width:100%; height:auto; display:block; } svg text { font:13px system-ui, sans-serif; fill:var(--soft); }
+.system { width:100%; margin:4px 0; }
+.wide { overflow-x:auto; } table { border-collapse:collapse; font-size:.9rem; font-variant-numeric:tabular-nums; } th, td { padding:4px 10px 4px 0; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; } th:first-child, td:first-child { text-align:left; }
+summary { cursor:pointer; min-height:44px; padding:10px 0; font-weight:600; } dt { font-weight:600; margin-top:8px; } dd { margin:0; }
+[hidden] { display:none !important; }
+@media (max-width:900px) { .layout { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<main>
+<h1>Run to run: d(prog)/dt</h1>
+<p class="soft" id="about"></p>
+<div class="row">
+<label>Variable<select id="field"></select></label>
+<label>Region<select id="region"></select></label>
+<div class="row" id="systems" role="group" aria-label="Model" style="margin:0"></div>
+</div>
+<div class="layout">
+<section>
+<div class="row" id="modes" role="group" aria-label="Map"></div>
+<div class="map" id="map"><canvas id="canvas" role="img"></canvas><div class="place" id="place"></div><div class="tip" id="tip" hidden></div></div>
+<div class="bar" id="bar"></div>
+<div class="scale"><span id="low"></span><span id="middle"></span><span id="high"></span></div>
+<div class="time"><output id="when"></output><button id="back" type="button" aria-label="Earlier">◀</button><input id="step" type="range" min="0" step="1" aria-label="Run"><button id="next" type="button" aria-label="Later">▶</button><button id="play" type="button">Play</button></div>
+<p class="soft" id="caption"></p>
+<p id="origin"></p>
+</section>
+<section>
+<h2 id="here" style="margin-top:0"></h2>
+<div class="key" id="key"></div>
+<div class="chart" id="series"></div>
+<div id="words"></div>
+<h2>Lows and troughs</h2>
+<div id="chains"></div>
+<div id="agreement"></div>
+<details id="card"><summary>Remind me</summary><dl></dl></details>
+</section>
+</div>
+</main>
+<script>$engine</script>
+<script>
+"use strict";
+const T = Trend.load($data);
+const el = id => document.getElementById(id);
+const make = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+const svg = (tag, at, text) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const stamp = t => { const d = new Date(t); return DAY[d.getUTCDay()] + " " + String(d.getUTCHours()).padStart(2, "0") + " UTC"; };
+const LABEL = {GFS: "American (GFS)", ECMWF: "European (ECMWF)", GEFS: "American ensemble mean (GEFS)"};
+const SHORT = {GFS: "American", ECMWF: "European", GEFS: "Ensemble mean"};
+const COLOR = {GFS: "#2a78d6", ECMWF: "#c2570c", GEFS: "#1b8a5a"};
+const KEYS = Object.keys(T.systems);
+// "Where it began" is about 500 mb height, whatever is chosen.
+const field = () => state.mode === "origin" ? "z500" : state.field;
+const quantity = () => T.quantities[field()];
+const num = (v, d) => Math.abs(v).toFixed(d);
+const signed = (v, d) => (+num(v, d) === 0 ? "" : v > 0 ? "+" : "−") + num(v, d);
+const plain = (v, d) => (v < 0 && +num(v, d) ? "−" : "") + num(v, d);
+const at = (lat, lon) => Math.abs(lat).toFixed(1) + "°" + (lat < 0 ? "S" : "N") + " " + Math.abs(lon).toFixed(1) + "°" + (lon < 0 ? "W" : "E");
+
+const wanted = decodeURIComponent(location.hash.slice(1));
+const state = {field: "mslp", region: T.regions[wanted] ? wanted : "NORTHEAST", system: KEYS[0], mode: "previous", step: 0, place: null, chain: null, moved: false};
+
+// ---- map projection: Lambert conformal, one per region
+let view;
+const W = screen.width < 700 ? 620 : 1000; // so labels stay readable on a phone
+function project(region) {
+  const rad = Math.PI / 180, [p1, p2] = region.parallels.map(p => p * rad), [west, east, south, north] = region.extent;
+  const tan = p => Math.tan(Math.PI / 4 + p / 2), N = Math.log(Math.cos(p1) / Math.cos(p2)) / Math.log(tan(p2) / tan(p1)), F = Math.cos(p1) * tan(p1) ** N / N;
+  const raw = (lat, lon) => { const r = F / tan(lat * rad) ** N, a = N * (lon - region.center) * rad; return [r * Math.sin(a), r * Math.cos(a)]; };
+  const xs = [], ys = [];
+  for (let i = 0; i <= 60; i++) for (const [a, o] of [[south, west + (east - west) * i / 60], [north, west + (east - west) * i / 60], [south + (north - south) * i / 60, west], [south + (north - south) * i / 60, east]]) { const [x, y] = raw(a, o); xs.push(x); ys.push(y); }
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, H = Math.round(W * h / w);
+  const forward = (lat, lon) => { const [x, y] = raw(lat, lon); return [(x - x0) / w * W, (y - y0) / h * H]; };
+  const inverse = (px, py) => { const x = px / W * w + x0, y = py / H * h + y0, r = Math.hypot(x, y); return [2 * Math.atan((F / r) ** (1 / N)) / rad - 90, region.center + Math.atan2(x, y) / rad / N]; };
+  const lat = new Float32Array(W * H), lon = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) [lat[y * W + x], lon[y * W + x]] = inverse(x + 0.5, y + 0.5);
+  return {H, forward, inverse, lat, lon, extent: region.extent};
+}
+const ramp = stops => { const c = stops.map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16))); return u => { const x = Math.max(0, Math.min(1, u)) * (c.length - 1), i = Math.min(c.length - 2, Math.floor(x)); return c[i].map((v, k) => Math.round(v + (c[i + 1][k] - v) * (x - i))); }; };
+const DIVERGE = ["#104281", "#3987e5", "#b7d3f6", "#f0efec", "#f6c1c1", "#e34948", "#8f1f1f"], diverge = ramp(DIVERGE), BANDS = 13;
+const band = u => { const k = Math.max(0, Math.min(BANDS - 1, Math.floor((u + 1) / 2 * BANDS))); return diverge(k / (BANDS - 1)); };
+
+function segments(grid, a, level) {
+  const out = [], nx = grid.lon.length, ny = grid.lat.length, dy = grid.lat[1] - grid.lat[0], dx = grid.lon[1] - grid.lon[0], [west, east, south, north] = view.extent;
+  const cut = (p, q, u, v) => { const t = (level - u) / (v - u); return [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]; };
+  for (let i = 0; i < ny - 1; i++) { if (grid.lat[i] < south - 3 || grid.lat[i] > north + 3) continue;
+    for (let j = 0; j < nx - 1; j++) {
+      if (grid.lon[j] < west - 6 || grid.lon[j] > east + 6) continue;
+      const k = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]], v = k.map(([y, x]) => a[y * nx + x]);
+      if (v.some(z => z !== z)) continue;
+      const hit = [];
+      for (let e = 0; e < 4; e++) { const f = (e + 1) % 4; if (v[e] >= level !== v[f] >= level) hit.push(cut(k[e], k[f], v[e], v[f])); }
+      for (let h = 0; h + 1 < hit.length; h += 2) out.push([hit[h], hit[h + 1]].map(([y, x]) => view.forward(grid.lat[0] + y * dy, grid.lon[0] + x * dx)));
+    } }
+  return out;
+}
+
+// ---- what the map shows
+const system = () => T.systems[state.system];
+const others = () => ["GFS", "ECMWF"].filter(k => T.systems[k]);
+const shared = () => T.systems.GFS && T.systems.ECMWF ? T.systems.GFS.runs.filter(r => T.systems.ECMWF.runs.includes(r)) : [];
+const MODES = [
+  ["previous", "Since the run before", () => true],
+  ["first", "Since the first run", () => true],
+  ["steady", "Steadiness", () => system().runs.length >= 4],
+  ["ratio", "Against ensemble spread", () => state.field !== "precip" && T.systems.GEFS && Trend.spreadBefore(T, state.field, system().runs[system().runs.length - 1])],
+  ["models", "American minus European", () => shared().length > 0],
+  ["origin", "Where it began", () => !!system().origin],
+];
+function steps() {
+  if (state.mode === "origin") return system().origin.times;
+  if (state.mode === "models") return shared();
+  const from = {previous: 1, first: 1, steady: 3, ratio: 1}[state.mode];
+  const runs = system().runs.slice(from);
+  return state.mode === "ratio" ? runs.filter(r => Trend.spreadBefore(T, state.field, r)) : runs;
+}
+// A round number that covers all but the largest changes on this map, at every step.
+let limits = {};
+function limit(maps, key, least, grid) {
+  key = [key, state.region, state.system].join();
+  if (limits[key]) return limits[key];
+  const [west, east, south, north] = view.extent, seen = [], nx = grid.lon.length;
+  for (const m of maps()) for (let p = 0; p < m.length; p += 1) { const la = grid.lat[Math.floor(p / nx)], lo = grid.lon[p % nx]; if (m[p] === m[p] && la >= south && la <= north && lo >= west && lo <= east) seen.push(Math.abs(m[p])); }
+  seen.sort((a, b) => a - b);
+  const top = Math.max(least, seen[Math.floor(seen.length * 0.995)] || 0), size = 10 ** Math.floor(Math.log10(top));
+  return limits[key] = [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map(k => k * size).find(v => v >= top * 0.999);
+}
+function layer() {
+  const s = system(), q = quantity(), maps = s.fields[state.field], list = steps(), when = list[state.step], k = s.runs.indexOf(when), n = q.name;
+  const label = r => stamp(r) + " run", small = Trend.SMALL[state.field], unit = " " + q.unit;
+  const base = {grid: T, step: q.step, unit};
+  if (state.mode === "previous") return {...base, values: Trend.subtract(maps[k], maps[k - 1]), front: maps[k], behind: maps[k - 1],
+    limit: limit(() => maps.slice(1).map((m, i) => Trend.subtract(m, maps[i])), "previous" + state.field, small, T),
+    caption: "Color: change in " + n + " from the " + label(s.runs[k - 1]) + " to the " + label(when) + ". Solid lines: the later run (" + q.unit + "). Dashed: the earlier one."};
+  if (state.mode === "first") return {...base, values: Trend.subtract(maps[k], maps[0]), front: maps[k], behind: maps[0],
+    limit: limit(() => maps.slice(1).map(m => Trend.subtract(m, maps[0])), "first" + state.field, small, T),
+    caption: "Color: change in " + n + " from the " + label(s.runs[0]) + " to the " + label(when) + ". Solid lines: the later run (" + q.unit + "). Dashed: the first one."};
+  if (state.mode === "steady") return {...base, values: Trend.steadinessMap(maps.slice(0, k + 1), small), front: maps[k], limit: 1, unit: "", decimals: 2, words: ["fell in every run", "back and forth", "rose in every run"],
+    caption: "Color: net change divided by the sum of all the run-to-run changes, up to the " + label(when) + ". Unrelated changes would average about ±" + Trend.chance(k).toFixed(2) + ". Gray: the runs hardly differ. Lines: " + n + " (" + q.unit + ")."};
+  if (state.mode === "ratio") return {...base, values: Trend.ratioMap(Trend.subtract(maps[k], maps[k - 1]), Trend.spreadBefore(T, state.field, when)), front: maps[k], behind: maps[k - 1], limit: 3, unit: " × spread", decimals: 1,
+    caption: "Color: change in " + n + " from the " + label(s.runs[k - 1]) + " to the " + label(when) + ", divided by the ensemble spread forecast before it. A change beyond ±2 should be rare if the spread was realistic. Lines as before (" + q.unit + ")."};
+  if (state.mode === "models") {
+    const pick = (key, r) => T.systems[key].fields[state.field][T.systems[key].runs.indexOf(r)], a = pick("GFS", when), b = pick("ECMWF", when);
+    return {...base, values: Trend.subtract(a, b), front: a, behind: b, limit: limit(() => list.map(r => Trend.subtract(pick("GFS", r), pick("ECMWF", r))), "models" + state.field, small, T),
+      caption: "Color: American minus European " + n + " in the " + label(when) + "s. Solid lines: American (" + q.unit + "). Dashed: European."};
+  }
+  const o = s.origin, runs = s.runs.slice(-2);
+  return {grid: o, step: 6, unit: " dam", decimals: 1, values: o.change[state.step], front: o.height[state.step], limit: limit(() => o.change, "origin", 1, o),
+    caption: "Color: 500 mb height at " + stamp(when) + ", " + label(runs[1]) + " minus " + label(runs[0]) + ". Lines: the later run (dam). The line of dots follows the change at the diamond back in time."};
+}
+
+let shown = null;
+function paint() {
+  const L = shown = layer(), H = view.H, canvas = el("canvas"), c = canvas.getContext("2d");
+  if (canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  const image = c.createImageData(W, H), g = L.grid, nx = g.lon.length, ny = g.lat.length, dy = g.lat[1] - g.lat[0], dx = g.lon[1] - g.lon[0], v = L.values;
+  for (let k = 0; k < W * H; k++) {
+    const y = (view.lat[k] - g.lat[0]) / dy, x = (view.lon[k] - g.lon[0]) / dx, i = Math.floor(y), j = Math.floor(x);
+    let rgb = [217, 216, 212];
+    if (i >= 0 && j >= 0 && i < ny - 1 && j < nx - 1) {
+      const t = y - i, s = x - j, p = i * nx + j, z = (v[p] * (1 - s) + v[p + 1] * s) * (1 - t) + (v[p + nx] * (1 - s) + v[p + nx + 1] * s) * t;
+      if (z === z) rgb = band(z / L.limit);
+    }
+    image.data[4 * k] = rgb[0]; image.data[4 * k + 1] = rgb[1]; image.data[4 * k + 2] = rgb[2]; image.data[4 * k + 3] = 255;
+  }
+  c.putImageData(image, 0, 0);
+  c.lineJoin = c.lineCap = "round"; c.setLineDash([]); c.strokeStyle = "#8c8b86"; c.lineWidth = 1.2; c.beginPath();
+  for (const line of T.lines) line.forEach(([lon, lat], i) => { const [x, y] = view.forward(lat, lon); i ? c.lineTo(x, y) : c.moveTo(x, y); });
+  c.stroke();
+  const labels = []; c.font = "bold 14px system-ui, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+  for (const [map, ink, dash, width] of [[L.behind, "#52514e", [7, 6], 1.2], [L.front, "#0b0b0b", [], 1.6]]) {
+    if (!map) continue;
+    const seen = map.filter((z, p) => z === z && g.lon[p % nx] > view.extent[0] - 6 && g.lon[p % nx] < view.extent[1] + 6 && g.lat[Math.floor(p / nx)] > view.extent[2] - 3 && g.lat[Math.floor(p / nx)] < view.extent[3] + 3);
+    if (!seen.length) continue;
+    const lo = seen.reduce((a, b) => Math.min(a, b)), hi = seen.reduce((a, b) => Math.max(a, b));
+    c.strokeStyle = ink; c.lineWidth = width; c.setLineDash(dash);
+    for (let level = Math.ceil(lo / L.step) * L.step; level <= hi; level += L.step) {
+      const s = segments(g, map, level);
+      c.beginPath(); for (const line of join(s)) line.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke();
+      if (map === L.front) for (const column of [0.28, 0.7]) {
+        const spot = s.map(z => z[0]).filter(z => z[1] > 20 && z[1] < H - 20).sort((a, b) => Math.abs(a[0] - column * W) - Math.abs(b[0] - column * W))[0];
+        if (spot && Math.abs(spot[0] - column * W) < 60 && !labels.some(l => Math.hypot(l[0] - spot[0], l[1] - spot[1]) < 42)) labels.push([...spot, level]);
+      }
+    }
+  }
+  c.setLineDash([]); c.lineWidth = 4; c.strokeStyle = "#fff"; c.fillStyle = "#0b0b0b";
+  for (const [x, y, level] of labels) { c.strokeText(level, x, y); c.fillText(level, x, y); }
+  if (state.mode === "origin") drawTrace(c); else drawChains(c);
+  const [px, py] = view.forward(...state.place); el("place").style.left = px / W * 100 + "%"; el("place").style.top = py / H * 100 + "%"; el("place").hidden = px < 0 || py < 0 || px > W || py > H;
+  el("bar").style.background = "linear-gradient(90deg," + Array.from({length: BANDS}, (_, k) => { const s = "rgb(" + diverge(k / (BANDS - 1)) + ")"; return s + " " + k / BANDS * 100 + "%," + s + " " + (k + 1) / BANDS * 100 + "%"; }).join() + ")";
+  const edge = L.limit >= 10 || Number.isInteger(L.limit) ? 0 : 1;
+  el("low").textContent = L.words ? "−1: " + L.words[0] : "−" + L.limit.toFixed(edge) + L.unit; el("high").textContent = L.words ? L.words[2] + ": +1" : "+" + L.limit.toFixed(edge) + L.unit;
+  el("middle").textContent = L.words ? L.words[1] : "0"; el("caption").textContent = L.caption; canvas.setAttribute("aria-label", L.caption);
+  const when = steps()[state.step];
+  el("when").textContent = state.mode === "origin" ? "At " + stamp(when) : stamp(when) + " run, " + Math.round((T.valid - when) / 3600e3) + " hours ahead";
+}
+// Join loose segments so that dashes run along the line.
+function join(parts) {
+  const key = p => p[0].toFixed(2) + "," + p[1].toFixed(2), ends = new Map(), used = new Set(), lines = [];
+  parts.forEach((s, i) => s.forEach(p => { const k = key(p); ends.has(k) ? ends.get(k).push(i) : ends.set(k, [i]); }));
+  const walk = (line) => { for (;;) { const k = key(line[line.length - 1]), i = (ends.get(k) || []).find(n => !used.has(n)); if (i === undefined) return line; used.add(i); line.push(key(parts[i][0]) === k ? parts[i][1] : parts[i][0]); } };
+  parts.forEach((s, i) => { if (used.has(i)) return; used.add(i); const line = walk([s[0], s[1]]).reverse(); lines.push(walk(line)); });
+  return lines;
+}
+function dots(c, points, color, big, letter) {
+  const xy = points.map(p => view.forward(p[0], p[1]));
+  for (const [w, ink] of [[big ? 6 : 4, "#fff"], [big ? 3 : 2, color]]) { c.strokeStyle = ink; c.lineWidth = w; c.beginPath(); xy.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); }
+  xy.forEach((p, i) => { const last = i === xy.length - 1; c.beginPath(); c.arc(p[0], p[1], last ? (big ? 13 : 8) : (big ? 5 : 3.5), 0, 7); c.fillStyle = i === 0 && !last ? "#fff" : color; c.fill(); c.lineWidth = 2; c.strokeStyle = i === 0 && !last ? color : "#fff"; c.stroke(); if (last && big) { c.fillStyle = "#fff"; c.font = "bold 16px system-ui, sans-serif"; c.fillText(letter, p[0], p[1] + 1); } });
+}
+function partners() {
+  const own = system().chains[state.chain];
+  if (!own) return [];
+  const here = own.places[own.places.length - 1];
+  return KEYS.filter(k => k !== state.system).map(k => {
+    const near = T.systems[k].chains.filter(c => c.kind === own.kind).map(c => [c, Trend.distance(here[0], here[1], ...c.places[c.places.length - 1].slice(0, 2))]).sort((a, b) => a[1] - b[1])[0];
+    return near && near[1] < 600 ? [k, near[0]] : null;
+  }).filter(Boolean).concat([[state.system, own]]);
+}
+function drawChains(c) { for (const [k, chain] of partners()) dots(c, chain.places.filter(Boolean), COLOR[k], k === state.system, chain.kind === "low" ? "L" : "T"); }
+let traced = null;
+function drawTrace(c) {
+  if (!traced.path.length) return;
+  const now = steps()[state.step], xy = traced.path.map(p => view.forward(p.lat, p.lon));
+  for (const [w, ink] of [[6, "#fff"], [3, "#0b0b0b"]]) { c.strokeStyle = ink; c.lineWidth = w; c.beginPath(); xy.forEach((p, i) => i ? c.lineTo(...p) : c.moveTo(...p)); c.stroke(); }
+  traced.path.forEach((p, i) => { const here = p.time === now; c.beginPath(); c.arc(...xy[i], here ? 11 : 5, 0, 7); c.fillStyle = here ? "#eda100" : "#0b0b0b"; c.fill(); c.lineWidth = 2; c.strokeStyle = here ? "#0b0b0b" : "#fff"; c.stroke(); });
+}
+
+// ---- side panel
+function lineChart(box, sets, options) {
+  const w = 420, h = 230, left = 50, right = 14, top = 12, bottom = 30, runs = [...new Set(sets.flatMap(s => s.points.map(p => p[0])))].sort((a, b) => a - b);
+  const all = sets.flatMap(s => s.points.flatMap((p, i) => s.band ? [p[1] - s.band[i], p[1] + s.band[i]] : [p[1]]));
+  let lo = options.zero ? 0 : Math.min(...all), hi = Math.max(...all);
+  const room = Math.max(hi - lo, options.least), raw = room / 4, size = 10 ** Math.floor(Math.log10(raw)), tick = [1, 2, 5, 10].map(k => k * size).find(v => v >= raw);
+  if (hi - lo < room) { const mid = (hi + lo) / 2; lo = options.zero ? 0 : mid - room / 2; hi = lo + room; }
+  lo = Math.floor(lo / tick) * tick; hi = Math.ceil(hi / tick) * tick;
+  const X = t => runs.length > 1 ? left + (w - left - right) * (t - runs[0]) / (runs[runs.length - 1] - runs[0]) : (w + left) / 2, Y = v => top + (h - top - bottom) * (1 - (v - lo) / (hi - lo));
+  const g = svg("svg", {viewBox: "0 0 " + w + " " + h, role: "img", "aria-label": options.label}), digits = Math.max(0, -Math.floor(Math.log10(tick)));
+  for (let v = lo; v <= hi + tick / 2; v += tick) g.append(svg("line", {x1: left, x2: w - right, y1: Y(v), y2: Y(v), stroke: "#d5d4cf"}), svg("text", {x: left - 8, y: Y(v) + 4, "text-anchor": "end"}, plain(v, digits)));
+  const labelled = runs.length > 1 ? [runs[0], runs[Math.floor((runs.length - 1) / 2)], runs[runs.length - 1]] : runs;
+  [...new Set(labelled)].forEach((t, i, a) => g.append(svg("text", {x: X(t), y: h - 8, "text-anchor": a.length === 1 ? "middle" : i === 0 ? "start" : i === a.length - 1 ? "end" : "middle"}, stamp(t))));
+  for (const s of sets) if (s.band) g.append(svg("path", {d: "M" + s.points.map((p, i) => X(p[0]) + " " + Y(p[1] + s.band[i])).concat(s.points.map((p, i) => X(p[0]) + " " + Y(p[1] - s.band[i])).reverse()).join("L") + "Z", fill: s.color, opacity: 0.15}));
+  for (const s of sets) {
+    g.append(svg("path", {d: "M" + s.points.map(p => X(p[0]) + " " + Y(p[1])).join("L"), fill: "none", stroke: s.color, "stroke-width": 2}));
+    for (const p of s.points) g.append(svg("circle", {cx: X(p[0]), cy: Y(p[1]), r: 4, fill: s.color, stroke: "#f9f9f7", "stroke-width": 1.5}));
+  }
+  const tip = make("div", null, "tip"); tip.hidden = true;
+  g.onpointermove = event => {
+    const b = g.getBoundingClientRect(), x = (event.clientX - b.left) / b.width * w, t = runs.reduce((a, r) => Math.abs(X(r) - x) < Math.abs(X(a) - x) ? r : a);
+    tip.textContent = [stamp(t) + " run", ...sets.map(s => { const i = s.points.findIndex(p => p[0] === t); return i < 0 ? null : s.name + " " + plain(s.points[i][1], options.decimals) + (s.band ? " ± " + num(s.band[i], options.decimals) : "") + " " + options.unit; }).filter(Boolean)].join("\n");
+    tip.hidden = false; const place = X(t) / w * b.width; tip.style.top = "0"; tip.style.left = Math.max(0, place > b.width / 2 ? place - tip.offsetWidth - 12 : place + 12) + "px";
+  };
+  g.onpointerleave = () => { tip.hidden = true; };
+  box.replaceChildren(g, tip);
+}
+function side() {
+  const q = quantity(), [lat, lon] = state.place, sets = [], words = [];
+  el("here").textContent = q.name[0].toUpperCase() + q.name.slice(1) + " at " + at(lat, lon);
+  for (const k of KEYS) {
+    const s = Trend.series(T, k, field(), lat, lon);
+    if (!s) continue;
+    sets.push({key: k, name: SHORT[k], color: COLOR[k], points: s.runs.map((r, i) => [r, s.values[i]]), band: s.spread});
+    const n = s.values.length, d = q.decimals, p = make("p"), name = make("strong", SHORT[k] + ": ");
+    let text = plain(s.values[0], d) + " → " + plain(s.values[n - 1], d) + " " + q.unit + " over " + n + " runs";
+    text += {still: ", hardly any change.", steady: ", mostly one way (steadiness " + signed(s.steady, 2) + ").", swinging: ", back and forth rather than a trend (steadiness " + signed(s.steady, 2) + ").", mixed: ", an uneven change (steadiness " + signed(s.steady, 2) + ")."}[s.kind];
+    if (s.kind !== "still") {
+      text += " The latest change was " + signed(s.last, d) + " " + q.unit;
+      const before = Trend.spreadBefore(T, field(), s.runs[n - 1]), e = before && Trend.sample(T, before, lat, lon);
+      text += e > 0 ? ", " + num(s.last / e, 1) + " times the ensemble spread." : ".";
+    }
+    p.append(name, text); words.push(p);
+  }
+  if (!sets.length) { el("series").replaceChildren(make("p", "No data here: outside the area, or this level is below ground.")); el("words").replaceChildren(); el("key").replaceChildren(); return; }
+  el("key").replaceChildren(...sets.map(s => { const n = make("span"), i = make("i"); i.style.background = s.color; n.append(i, LABEL[s.key] + (s.band ? ", band: spread" : "")); return n; }));
+  lineChart(el("series"), sets, {least: 2 * Trend.SMALL[field()], unit: q.unit, decimals: q.decimals, label: "Forecast value by run; the text below has the main figures"});
+  if (sets.length > 1) {
+    const net = sets.filter(s => s.key !== "GEFS").map(s => s.points[s.points.length - 1][1] - s.points[0][1]);
+    if (net.length === 2 && net.every(v => Math.abs(v) >= Trend.SMALL[field()])) words.push(make("p", net[0] * net[1] > 0 ? "Both models moved the same way." : "The two models moved in opposite directions."));
+  }
+  el("words").replaceChildren(...words);
+}
+const compass = (east, north) => ["east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast"][(Math.round(Math.atan2(north, east) / (Math.PI / 4)) + 8) % 8];
+function describe(chain, runs) {
+  const s = chain.summary, parts = [], low = chain.kind === "low";
+  if (s.ahead !== undefined) {
+    if (Math.abs(s.ahead) >= 50) parts.push(Math.abs(s.ahead) + " km farther " + (s.ahead > 0 ? "along" : "back along") + " its path (about " + num(s.hours, 0) + " hours " + (s.ahead > 0 ? "faster" : "slower") + ")");
+    if (Math.abs(s.left) >= 50) parts.push(Math.abs(s.left) + " km to the " + (s.left > 0 ? "left" : "right") + " of its path");
+  } else if (s.km >= 50) parts.push(s.km + " km " + compass(s.east, s.north));
+  if (Math.abs(s.strength) >= (low ? 1 : 0.5)) parts.push(low ? num(s.strength, 0) + " hPa " + (s.strength < 0 ? "deeper" : "shallower") : "vorticity " + num(s.strength, 1) + " × 10⁻⁵ s⁻¹ " + (s.strength > 0 ? "stronger" : "weaker"));
+  return "Since the " + stamp(runs[s.first]) + " run: " + (parts.length ? parts.join(", ") + "." : "within 50 km, and about as strong.");
+}
+const inside = ([lat, lon]) => { const [a, b, c, d] = view.extent; return lon > a - 2 && lon < b + 2 && lat > c - 2 && lat < d + 2; };
+function chains() {
+  const s = system(), box = el("chains"), nodes = [];
+  const list = s.chains.map((c, i) => [c, i]).filter(([c]) => inside(c.places[c.places.length - 1]));
+  if (!list.some(([, i]) => i === state.chain)) state.chain = list.length ? list[0][1] : null;
+  if (!list.length) nodes.push(make("p", "None in this region could be followed through the runs of this model."));
+  for (const [c, i] of list) {
+    const low = c.kind === "low", last = c.places[c.places.length - 1], b = make("button", (low ? "Surface low, " + num(last[2], 0) + " hPa, " : "500 mb trough, ") + at(last[0], last[1]), "system");
+    b.type = "button"; b.setAttribute("aria-pressed", i === state.chain); b.onclick = () => { state.chain = i; chains(); paint(); }; nodes.push(b);
+    if (i !== state.chain) continue;
+    nodes.push(make("p", describe(c, s.runs)));
+    if (partners().length > 1) nodes.push(make("p", "The map also shows where " + partners().filter(p => p[0] !== state.system).map(p => p[0] === "GEFS" ? "the ensemble mean" : "the " + SHORT[p[0]] + " model").join(" and ") + " put it. Open circle: first run. Letter: newest.", "soft"));
+    const more = make("details"), table = make("table"), head = make("tr"), wide = make("div", null, "wide"); more.append(make("summary", "Every run"));
+    for (const h of ["Run", "Position", low ? "hPa" : "10⁻⁵ s⁻¹"]) head.append(make("th", h)); table.append(head);
+    c.places.forEach((p, k) => { const row = make("tr"); for (const t of [stamp(s.runs[k]), p ? at(p[0], p[1]) : "not found", p ? num(p[2], low ? 0 : 1) : "–"]) row.append(make("td", t)); table.append(row); });
+    wide.append(table); more.append(wide); nodes.push(more);
+  }
+  box.replaceChildren(...nodes);
+}
+function agree() {
+  const box = el("agreement"), q = quantity(), points = Trend.agreement(T, field(), "GFS", "ECMWF", view.extent);
+  if (points.length < 3) { box.replaceChildren(); return; }
+  const third = Math.max(1, Math.floor(points.length / 3)), mean = a => a.reduce((s, p) => s + p[1], 0) / a.length, early = mean(points.slice(0, third)), late = mean(points.slice(-third)), r = late / early;
+  const chart = make("div", null, "chart");
+  box.replaceChildren(make("h2", "Are the two models converging?"), make("p", (r < 0.75 ? "Yes. " : r > 1.33 ? "No, they are moving apart. " : "Not clearly. ") + "Their typical difference over this region went from " + num(early, 1) + " to " + num(late, 1) + " " + q.unit + " (average of the first and last " + (third > 1 ? third + " shared runs" : "shared run") + ")."), chart);
+  lineChart(chart, [{name: "Difference", color: "#52514e", points}], {zero: true, least: Trend.SMALL[field()], unit: q.unit, decimals: 1, label: "Difference between the models by run"});
+}
+function tracing() {
+  traced = system().origin ? Trend.trace(system().origin, ...state.place) : {path: []};
+  const box = el("origin"); box.hidden = state.mode !== "origin"; if (box.hidden) return;
+  if (!traced.path.length) { box.textContent = "The two newest runs hardly differ near the diamond, so there is nothing to follow."; return; }
+  const a = traced.path[0], b = traced.path[traced.path.length - 1];
+  let text = "Near the diamond the newest run changed by " + signed(b.value, 1) + " dam. ";
+  if (traced.path.length === 1) text += "The change does not stand out at any earlier time.";
+  else text += traced.reachedStart ? "Followed back, it was already there when the run started: " + signed(a.value, 1) + " dam near " + at(a.lat, a.lon) + ". The new analysis differed from the older forecast there." : "Followed back, it first stands out at " + stamp(a.time) + ", " + signed(a.value, 1) + " dam near " + at(a.lat, a.lon) + ".";
+  box.textContent = text + " This follows the nearest strong difference; it does not prove cause.";
+}
+
+// ---- controls
+function controls() {
+  const usable = MODES.filter(m => m[2]());
+  if (!usable.some(m => m[0] === state.mode)) state.mode = "previous";
+  el("modes").replaceChildren(...usable.map(([key, name]) => { const b = make("button", name); b.type = "button"; b.setAttribute("aria-pressed", key === state.mode); b.onclick = () => { stop(); state.mode = key; state.step = Infinity; refresh(); }; return b; }));
+  el("systems").replaceChildren(...KEYS.map(key => { const b = make("button", LABEL[key]); b.type = "button"; b.setAttribute("aria-pressed", key === state.system); b.onclick = () => { stop(); state.system = key; state.chain = null; state.step = Infinity; refresh(); }; return b; }));
+  const n = steps().length; state.step = Math.min(state.step, n - 1);
+  el("step").max = n - 1; el("step").value = state.step; el("step").setAttribute("aria-label", state.mode === "origin" ? "Time" : "Run");
+  for (const id of ["step", "back", "next", "play"]) el(id).disabled = n < 2;
+  el("field").disabled = state.mode === "origin"; el("field").value = field();
+}
+function refresh() {
+  controls();
+  if (!state.moved) state.place = Trend.mostChanged(T, state.system, field(), view.extent) || [(view.extent[2] + view.extent[3]) / 2, (view.extent[0] + view.extent[1]) / 2];
+  side(); chains(); agree(); tracing(); paint();
+}
+let timer = null;
+const stop = () => { clearInterval(timer); timer = null; el("play").textContent = "Play"; };
+const move = k => { const n = steps().length; state.step = (k + n) % n; el("step").value = state.step; paint(); };
+el("back").onclick = () => { stop(); move(Math.max(0, state.step - 1)); }; el("next").onclick = () => { stop(); move(Math.min(steps().length - 1, state.step + 1)); };
+el("step").oninput = () => { stop(); move(+el("step").value); };
+el("play").onclick = () => { if (timer) { stop(); return; } el("play").textContent = "Stop"; if (state.step === steps().length - 1) move(0); timer = setInterval(() => move(state.step + 1), 700); };
+el("field").onchange = () => { stop(); state.field = el("field").value; state.step = Infinity; refresh(); };
+el("region").onchange = () => { state.region = el("region").value; view = project(T.regions[state.region]); state.moved = false; state.chain = null; refresh(); };
+const position = event => { const b = el("canvas").getBoundingClientRect(); return [(event.clientX - b.left) / b.width * W, (event.clientY - b.top) / b.height * view.H, b]; };
+el("canvas").onclick = event => { const [x, y] = position(event); state.place = view.inverse(x, y); state.moved = true; side(); tracing(); paint(); };
+el("canvas").onpointermove = event => {
+  const [x, y, b] = position(event), v = Trend.sample(shown.grid, shown.values, ...view.inverse(x, y)), tip = el("tip");
+  tip.hidden = v !== v; if (v !== v) return;
+  tip.textContent = signed(v, shown.decimals === undefined ? quantity().decimals : shown.decimals) + shown.unit;
+  tip.style.left = Math.min(x / W * b.width + 14, b.width - tip.offsetWidth - 4) + "px"; tip.style.top = Math.max(4, y / view.H * b.height - 34) + "px";
+};
+el("canvas").onpointerleave = () => { el("tip").hidden = true; };
+
+const every = KEYS.flatMap(k => T.systems[k].runs), missing = ["GFS", "ECMWF", "GEFS"].filter(k => !T.systems[k]);
+el("about").textContent = "Forecasts valid " + stamp(T.valid) + ", from runs between " + stamp(Math.min(...every)) + " and " + stamp(Math.max(...every)) + ". " + KEYS.map(k => SHORT[k] + ": " + T.systems[k].runs.length + " runs").join(", ") + "." + (missing.length ? " Not available: " + missing.map(k => LABEL[k]).join(", ") + "." : "");
+for (const [key, q] of Object.entries(T.quantities)) el("field").add(new Option(q.name[0].toUpperCase() + q.name.slice(1), key, false, key === state.field));
+for (const [key, r] of Object.entries(T.regions)) el("region").add(new Option(r.name, key, false, key === state.region));
+for (const [k, v] of Object.entries(T.reminder)) el("card").querySelector("dl").append(make("dt", k), make("dd", v));
+view = project(T.regions[state.region]); state.step = Infinity; refresh();
+</script>
+</body>
+</html>

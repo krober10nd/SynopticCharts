@@ -58,7 +58,7 @@ def panel(result, key):
 
 
 def test_every_diagnostic_has_a_reminder():
-    assert {"surface", "mixing"} | {s.key for s in SPECS} == set(REMINDERS)
+    assert {"surface", "mixing", "trend"} | {s.key for s in SPECS} == set(REMINDERS)
 
 
 @pytest.mark.parametrize("key, trough", [("vorticity_advection", -80), ("q_vector", -77),

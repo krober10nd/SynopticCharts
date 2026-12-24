@@ -40,8 +40,11 @@ def recent_cycles(model: str, now: datetime, count: int = 8) -> list:
     return [latest - timedelta(hours=6 * i) for i in range(count)]
 
 
-def normalize(request: dict) -> dict:
+def normalize(request: dict, now: Optional[datetime] = None) -> dict:
     """Check a request and reduce it to what decides the page's content.
+
+    Args:
+        now: UTC time, used to tell which systems have published a run.
 
     Raises:
         InvalidParameterError: If anything is not one of the offered choices.
@@ -69,6 +72,13 @@ def normalize(request: dict) -> dict:
         # One ensemble page covers every time up to its last.
         last = max(48, -(-lead // ASK_INTERVAL) * ASK_INTERVAL)
         return {"kind": kind, "cycle": cycle, "lead": last}
+    if kind == "trend":
+        # Runs are 6 hours apart, so only times 6 hours apart are in all of them.
+        now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+        age = now - datetime.strptime(cycle, "%Y%m%d%H")
+        # Counting what is out makes a new page once a later system arrives.
+        ready = sum(age >= timedelta(hours=h) for h in DELAY.values())
+        return {"kind": kind, "cycle": cycle, "lead": min(MAX_LEAD, max(6, (lead + 3) // 6 * 6)), "ready": ready}
     raise InvalidParameterError("Unknown kind of page")
 
 
@@ -83,6 +93,10 @@ def build(request: dict, output: str, cache_dir: str) -> str:
 
         create_explanation(request["model"], cycle, request["lead"], partial,
                            region=request["region"], config=config)
+    elif request["kind"] == "trend":
+        from .trend import create_trend_page
+
+        create_trend_page(cycle, partial, request["lead"], config=config)
     else:
         from .uncertainty import create_ask_page
 

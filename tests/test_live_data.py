@@ -210,3 +210,37 @@ def test_check_command_on_a_past_storm(config):
     rows = collect("GFS", datetime(2023, 12, 17), ["KISP"], datetime(2023, 12, 18, 9), datetime(2023, 12, 18, 15), config)
     print("CHECK", summarize(rows))
     assert len(rows) == 3 and max(r.observed for r in rows) >= 40
+
+
+def test_trend_page(config):
+    """Every system arrives, on one grid, with believable changes."""
+    import time
+
+    from synoptic_charts.trend import collect as collect_runs
+    from synoptic_charts.trend import pack, precipitation_window, write_trend_page
+
+    begun = time.time()
+    found, valid = collect_runs(CYCLE, 48, 9, config)
+    print("TREND", round(time.time() - begun), "s to download")
+    data = pack(found, valid, precipitation_window(48))
+    for runs in found:
+        print("TREND", runs.system, len(runs.runs), "runs; origin", None if runs.origin is None else len(runs.origin.times),
+              "; either side", sorted(runs.around))
+        for key, maps in runs.fields.items():
+            step = np.sqrt(np.mean(np.diff(maps, axis=0) ** 2, axis=(1, 2)))
+            spread = runs.spread.get(key)
+            print("TREND  ", key, "range", maps.min().round(1), maps.max().round(1), "change per run", step.round(2),
+                  "" if spread is None else f"spread {spread.mean(axis=(1, 2)).round(2)}")
+        for c in data["systems"][runs.system]["chains"]:
+            print("TREND  ", c["kind"], c["places"], c["summary"])
+    out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), "trend.html")
+    write_trend_page(data, out)
+    print("TREND MB", os.path.getsize(out) / 1e6)
+    assert [r.system for r in found] == ["GFS", "ECMWF", "GEFS"]
+    assert all(len(r.runs) >= 7 for r in found)
+    # The mean and its spread are different files; swapping them would show here.
+    assert found[2].spread["z500"].max() < 100 < found[2].fields["z500"].min()
+    # 24-hour totals from different kinds of record must agree roughly.
+    rain = [r.fields["precip"][-1].mean() for r in found]
+    print("TREND rain", np.round(rain, 2))
+    assert max(rain) < 1.8 * min(rain)

@@ -31,7 +31,7 @@ progress { width:100%; accent-color:#2a78d6; }
 <body>
 <header>
 <h1>SynopticCharts</h1>
-<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="ask" type="button">Ask</button></div>
+<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="trend" type="button">Trend</button><button id="ask" type="button">Ask</button></div>
 <label id="modelbox">Model<select id="model"></select></label>
 <label>Run<select id="cycle"></select></label>
 <label id="regionbox">Region<select id="region"></select></label>
@@ -53,16 +53,17 @@ const times = () => options.models[$("model").value];
 const lead = () => times()[+$("lead").value];
 
 function controls() {
-  const ensemble = view === "ask";
-  $("maps").setAttribute("aria-pressed", !ensemble); $("ask").setAttribute("aria-pressed", ensemble);
-  $("modelbox").hidden = $("regionbox").hidden = ensemble;
-  const runs = options.cycles[ensemble ? "GEFS" : $("model").value];
+  for (const v of ["maps", "trend", "ask"]) $(v).setAttribute("aria-pressed", v === view);
+  $("modelbox").hidden = $("regionbox").hidden = view !== "maps";
+  const runs = options.cycles[{maps: $("model").value, trend: "GFS", ask: "GEFS"}[view]];
   fill($("cycle"), runs.map(c => [c, day(start(c))]), $("cycle").value);
   $("lead").max = times().length - 1;
   label();
 }
 function label() {
-  const text = day(start($("cycle").value) + lead() * 3600e3) + " (" + lead() + " hours)";
+  // Successive runs share only times 6 hours apart.
+  const h = view === "trend" ? Math.min(120, Math.max(6, Math.floor((lead() + 3) / 6) * 6)) : lead();
+  const text = day(start($("cycle").value) + h * 3600e3) + " (" + h + " hours)";
   $("valid").textContent = view === "ask" ? "Times up to " + day(start($("cycle").value) + Math.max(48, Math.ceil(lead() / 12) * 12) * 3600e3) : text;
   $("lead").setAttribute("aria-valuetext", text);
 }
@@ -75,8 +76,11 @@ async function show() {
   const mine = ++turn;
   const body = {kind: view, cycle: $("cycle").value, lead: lead()};
   if (view === "maps") Object.assign(body, {model: $("model").value, region: $("region").value});
-  const what = view === "ask" ? "Downloading the 31 ensemble members" : "Downloading and drawing the maps";
-  const expect = view === "ask" ? "This takes a few minutes the first time. After that the page opens at once, and answers need no connection." : "About half a minute the first time. After that it opens at once.";
+  const [what, expect] = {
+    maps: ["Downloading and drawing the maps", "About half a minute the first time. After that it opens at once."],
+    trend: ["Downloading the last nine runs of each model", "This takes a few minutes the first time. After that it opens at once."],
+    ask: ["Downloading the 31 ensemble members", "This takes a few minutes the first time. After that the page opens at once, and answers need no connection."],
+  }[view];
   try {
     let r = await (await fetch("/api/build", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json();
     const key = r.key;
@@ -87,10 +91,10 @@ async function show() {
     }
     if (mine !== turn) return;
     if (r.state !== "ready") { tell("This could not be made.", r.message || "", false, true); return; }
-    $("frame").title = view === "ask" ? "Ask what drives the uncertainty" : "Maps";
+    $("frame").title = {maps: "Maps", trend: "Run to run", ask: "Ask what drives the uncertainty"}[view];
     $("frame").onload = () => { if (mine === turn) { $("message").hidden = true; $("frame").hidden = false; } };
     // The frame is replaced rather than navigated, so Back leaves the app.
-    $("frame").contentWindow.location.replace(r.url + (view === "maps" && map ? "#" + encodeURIComponent(map) : ""));
+    $("frame").contentWindow.location.replace(r.url + (view === "maps" && map ? "#" + encodeURIComponent(map) : view === "trend" ? "#" + $("region").value : ""));
   } catch (error) {
     if (mine === turn) tell("The app is not responding.", "Check that it is still running in the terminal where you started it.", false, true);
   }
@@ -98,7 +102,7 @@ async function show() {
 const soon = () => { label(); turn++; clearTimeout(delay); delay = setTimeout(show, 500); };
 function go(next) { view = next; controls(); show(); }
 function move(step) { $("lead").value = +$("lead").value + step; soon(); }
-$("maps").onclick = () => go("maps"); $("ask").onclick = () => go("ask");
+$("maps").onclick = () => go("maps"); $("trend").onclick = () => go("trend"); $("ask").onclick = () => go("ask");
 $("model").onchange = () => {
   const old = Math.min(+$("lead").dataset.hours, 120);
   controls(); $("lead").value = times().reduce((best, t, i) => Math.abs(t - old) < Math.abs(times()[best] - old) ? i : best, 0); label(); show();

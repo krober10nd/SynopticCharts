@@ -63,4 +63,12 @@ REMINDERS = {
         "50 kt aloft the GFS gust was better. Showers can bring down more. Correcting the surface "
         "temperature did not improve it, so treat the slider as a what-if, not a forecast.",
     ),
+    "trend": Reminder(
+        "How the forecast for one fixed time has changed from run to run.",
+        "Steadiness = (newest − oldest) / Σ|change between runs|: ±1 is all one way, near 0 is back and forth",
+        "Whether the change is timing, track or strength; whether both models moved the same "
+        "way; and whether it was larger than the ensemble spread.",
+        "A trend is not a forecast of the next run. The ensemble mean also sharpens as its spread "
+        "falls, so its lows deepen and its winds rise even without a real trend.",
+    ),
 }
