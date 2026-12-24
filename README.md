@@ -147,7 +147,7 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
   change was undone by the outcome, even after a steady trend. Forecasts that jumped more did tend
   to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).
 - **Days.** Precipitation type comes from the wet-bulb profile (Bourgouin 2000), which has few levels
-  in the European model. Snow depth assumes 10 to 1. Cloud above about 650 mb is not counted. Levels
+  in the European model. Snow depth assumes 10 to 1. Levels
   for wind, cold and heat are general ones, not the local National Weather Service criteria. None of
   this has been scored against observations yet. "Thunderstorms possible" means instability while it
   rains; it does not judge how severe they could be.

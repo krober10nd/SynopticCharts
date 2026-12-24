@@ -61,6 +61,17 @@ def test_units_agree_between_models(model):
     assert out.aloft[("height", 500)][0, 0] == 5000
 
 
+def test_cloud_from_either_model():
+    def cloud(name, value, steps=(48, 48)):
+        return Record(name, 0, steps, np.full((LAT.size, LON.size), float(value)), LAT, LON)
+
+    # The average over past hours comes first in the file, and must not be used.
+    layers = [cloud("lcc", 99, (42, 48)), cloud("lcc", 50), cloud("mcc", 0), cloud("hcc", 100)]
+    assert collect(records("GFS") + layers, "GFS", CYCLE, 48).near["cloud"][0, 0] == pytest.approx(75)
+    assert collect(records("ECMWF") + [cloud("tcc", 0.4)], "ECMWF", CYCLE, 48).near["cloud"][0, 0] == pytest.approx(40)
+    assert "cloud" not in collect(records("ECMWF"), "ECMWF", CYCLE, 48).near
+
+
 def test_a_missing_field_is_named():
     short = [r for r in records("GFS") if (r.name, r.level) != ("gh", 500)]
     with pytest.raises(DataFetchError, match="height at 500 mb.*not be published"):

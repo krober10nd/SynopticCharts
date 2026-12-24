@@ -139,6 +139,17 @@ def test_ask_page(config):
     assert data["members"] >= 25
 
 
+@pytest.mark.parametrize("model", ["GFS", "ECMWF"])
+def test_cloud(config, model):
+    """Without it the days fall back on an estimate from humidity."""
+    from synoptic_charts.data.fields import fetch_time
+
+    cloud = fetch_time(model, CYCLE, 24, config).near.get("cloud")
+    print("CLOUD", model, "none" if cloud is None else np.round(np.percentile(cloud, [0, 25, 50, 75, 100])))
+    if model == "GFS" or cloud is not None:
+        assert cloud.min() >= -0.1 and 50 < cloud.max() <= 100.1
+
+
 def _draw_trend(address, picture):
     """Open a page of successive runs in a browser, and read what it says."""
     import html

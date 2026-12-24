@@ -49,6 +49,8 @@ Z = np.array([10, 200, 500, 900, 1400, 2000, 3000.0])
     ([-1, -1, 1, 4, 3, -2, -8], "freezing rain"),
     ([-6, -8, -8, -4, 3, -2, -8], "sleet"),
     ([4, 2, -1, 2, 3, -2, -8], "rain"),  # melts again near the ground
+    ([1.2, 0.4, -1, 2, 3, -2, -8], "rain"),  # freezes on nothing: the surface is above freezing
+    ([0.6, -7, -8, -4, 3, -2, -8], "sleet"),  # already frozen when it gets there
     ([-2, -3, -2, 0.2, -1, -5, -10], "snow"),  # a warm layer that hardly melts anything
 ])
 def test_kind_of_precipitation(celsius, kind):
@@ -75,7 +77,7 @@ def make(change, metric=False, missing=(), leads=LEADS):
     def read(path, lat, lon):
         lead = int(path)
         m = dict(lead=lead, valid=CYCLE + timedelta(hours=lead), temperature=5.0, feels=5.0, wind=8.0, gust=12.0, jet=20.0,
-                 cloud=0.1, cape=0.0, precipitation=0.0, hours=3 if lead else 0, kind="rain", dynamics=dict(QUIET), systems=[])
+                 cloud=0.1, cape=0.0, precipitation=0.0, hours=3 if lead else 0, kind="rain", advection=0.0, dynamics=dict(QUIET), systems=[])
         change(lead, m)
         return Moment(**m)
 
@@ -150,10 +152,16 @@ def test_no_cause_is_claimed_without_one():
 
 def test_cold_that_is_arriving_and_cold_in_place():
     def cold(rate):
-        return lambda h, m: m.update(feels=-30.0, temperature=-20.0, dynamics={**QUIET, "temperature_advection": rate})
+        return lambda h, m: m.update(feels=-30.0, temperature=-20.0, advection=rate)
 
     assert "Cold advection at 850 mb has averaged 6.0 K per 6 hours" in on(make(cold(-6.0)), "2026-12-26")["text"]
     assert "already in place" in on(make(cold(0.1)), "2026-12-26")["text"]
+
+
+def test_distant_days_say_so():
+    storm = make(lambda h, m: m.update(precipitation=5.0))
+    assert "details will change" in on(storm, "2026-12-28")["text"] and "details will change" not in on(storm, "2026-12-25")["text"]
+    assert "details will change" not in on(make(lambda h, m: None), "2026-12-28")["text"]
 
 
 def test_a_day_waits_until_all_its_times_are_ready():
@@ -173,6 +181,8 @@ def test_reading_a_stored_time(tmp_path, monkeypatch):
     assert m.precipitation == pytest.approx(storm.surface.precipitation[i, j], abs=0.01) and m.hours == 3
     q = next(p for p in storm.panels if p.spec.key == "q_vector")
     assert 0 < m.dynamics["q_vector"] < np.nanmax(q.result.total) * 1e18
+    assert m.advection < m.dynamics["temperature_advection"]  # an average, and the stronger parts
+    assert m.cloud > 0.9  # its air is at 97 percent humidity
     low = min(km for kind, km, _, _ in m.systems if kind == "L")
     assert low < 600
     assert read_moment(str(path), 41.0, -72.0) is m  # kept

@@ -22,11 +22,11 @@ from .dynamics.diagnostics import DRY_AIR_GAS_CONSTANT, KAPPA
 from .dynamics.sphere import GRAVITY
 from .explain import SPECS, _distance_km
 from .frames import restore
-from .mixing import KNOTS, LEVELS, cloud_fraction, saturation_vapor_pressure
+from .mixing import KNOTS, LEVELS, saturation_vapor_pressure
 
 FREEZING = 273.15
-NEAR_KM = 200.0  # the dynamics are averaged this far around the place
-SYSTEM_KM = 1200.0  # how far away a low or high is still mentioned
+NEAR_KM = 200.0  # the dynamics are looked at this far around the place
+SYSTEM_KM = {"L": 700.0, "H": 900.0}  # how far away a low or high is still mentioned
 # The mixing estimate beat the model's own gust only with at least this much wind aloft.
 MIXING_JET_KT = 50
 
@@ -93,7 +93,10 @@ def precipitation_kind(height, wet) -> str:
         return "rain"
     if melt < 2:
         return "snow"
-    return "sleet" if freeze > 56 + 0.66 * melt else "freezing rain"
+    if freeze > 56 + 0.66 * melt:
+        return "sleet"
+    # Drops freeze on contact only where the surface itself is below freezing.
+    return "rain" if warm[0] else "freezing rain"
 
 
 def feels_like(celsius: float, wind_kt: float, humidity: float) -> float:
@@ -119,12 +122,13 @@ class Moment:
     wind: float  # kt, 10 m
     gust: float  # kt
     jet: float  # kt, strongest in the lowest 1500 m
-    cloud: float  # 0 to 1, below about 650 mb
+    cloud: float  # 0 to 1
     cape: float
     precipitation: float  # mm over the last `hours`
     hours: int
     kind: str
-    dynamics: Dict[str, float]  # average near the place, in each map's own units
+    advection: float  # average 850 mb temperature advection near the place, K per 6 h
+    dynamics: Dict[str, float]  # the stronger parts of each map near the place, in its own units
     systems: List[Tuple[str, float, float, float]] = field(default_factory=list)  # "L" or "H", km, bearing, hPa
 
 
@@ -156,37 +160,45 @@ def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
             return restore(file[name][(..., *where)], *scales[name]) if name in scales else None
 
         column = {n: get(f"columns/{n}", i, j) for n in ("height", "theta_v", "humidity", "u", "v")}
-        gust, cape = get("columns/gust", i, j), get("columns/cape", i, j)
+        gust, cape, cloud = (get(f"columns/{n}", i, j) for n in ("gust", "cape", "cloud"))
         mixed, jet = float(get("mixed/wind", i, j)) * KNOTS, float(get("mixed/jet", i, j)) * KNOTS
         rain = get("surface/precipitation", i, j)
         near = box(NEAR_KM)
         close = _distance_km(*np.meshgrid(lats[near[0]], lons[near[1]], indexing="ij"), lat, lon) <= NEAR_KM
-        dynamics = {}
+        dynamics, advection = {}, float("nan")
         for spec in SPECS:
-            values = get(f"{spec.key}/total", *near)[close]
-            dynamics[spec.key] = float(np.nanmean(values)) * spec.scale if np.isfinite(values).any() else float("nan")
-        wide = box(SYSTEM_KM)
+            values = get(f"{spec.key}/total", *near)[close] * spec.scale
+            some = np.isfinite(values).any()
+            # Ascent and descent lie side by side, so an average would cancel them.
+            dynamics[spec.key] = float(np.nanpercentile(values, 90)) if some else float("nan")
+            if spec.key == "temperature_advection" and some:
+                advection = float(np.nanmean(values))
+        # Wider than is mentioned, since a center counts only if its isobar closes.
+        wide = box(2 * max(SYSTEM_KM.values()))
         pressure, y, x = get("surface/mslp", *wide), lats[wide[0]], lons[wide[1]]
     systems = []
     for letter, sign in (("L", 1), ("H", -1)):
         for a, b in find_closed_minima(sign * pressure, y, x, 2.0):
             km = float(_distance_km(lat, lon, y[a], x[b]))
-            if km <= SYSTEM_KM:
+            if km <= SYSTEM_KM[letter]:
                 systems.append((letter, km, bearing(lat, lon, y[a], x[b]), float(pressure[a, b])))
 
     kelvin, _ = profile_temperature(about["model"], column["height"], column["theta_v"], column["humidity"])
     celsius = kelvin - FREEZING
     wind = float(np.hypot(column["u"][0], column["v"][0])) * KNOTS
-    clear = 1 - cloud_fraction(column["humidity"][1:])
+    if cloud is None or not np.isfinite(cloud):
+        # Estimate it from humidity, which misses anything above the profile.
+        part = 1 - np.sqrt(np.clip((100 - column["humidity"][1:]) / 20, 0, 1))
+        cloud = 100 * (1 - np.nanprod(np.where(np.isfinite(part), 1 - part, 1)))
     own = None if gust is None or not np.isfinite(gust) else float(gust) * KNOTS
     return Moment(
         about["lead"], datetime.fromisoformat(about["cycle"]) + timedelta(hours=about["lead"]),
         float(celsius[0]), feels_like(float(celsius[0]), wind, float(column["humidity"][0])), wind,
         max(wind, mixed if own is None or jet >= MIXING_JET_KT else own), jet,
-        float(1 - np.nanprod(np.where(np.isfinite(clear), clear, 1))),
+        float(cloud) / 100,
         0.0 if cape is None or not np.isfinite(cape) else float(cape),
         0.0 if rain is None or not np.isfinite(rain) else float(rain), about["hours"],
-        precipitation_kind(column["height"], wet_bulb(celsius, column["humidity"])), dynamics, systems,
+        precipitation_kind(column["height"], wet_bulb(celsius, column["humidity"])), advection, dynamics, systems,
     )
 
 
@@ -206,7 +218,7 @@ class Units:
     def depth(self, mm):
         """Snow at 10 to 1."""
         size, unit = (mm, "cm") if self.metric else (mm / 2.54, "in")
-        return f"{size:.0f} {unit}" if size >= 1 else f"under 1 {unit}"
+        return f"roughly {size:.0f} {unit}" if size >= 1 else f"under 1 {unit}"
 
 
 COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"]
@@ -241,7 +253,7 @@ def _hits(day: "Day") -> List[str]:
     light = [x.cloud for x in m if 8 <= x.valid.hour <= 18] or [x.cloud for x in m]
     sky = float(np.mean(light))
     out = [name for name, applies in checks if applies]
-    return list(dict.fromkeys(out)) + ["sun" if sky < 0.25 else "part" if sky < 0.7 else "cloud"]
+    return list(dict.fromkeys(out)) + ["sun" if sky < 0.3 else "part" if sky < 0.7 else "cloud"]
 
 
 @dataclass
@@ -293,7 +305,7 @@ def _wet_sentence(day: Day, units: Units) -> str:
     text = f"{words[0].upper()}{words[1:]} {'through the day' if whole else f'between {clock(begin)} and {clock(end)}'}, "
     text += f"a total of {units.liquid(sum(day.amounts.values()))}"
     if day.amounts["snow"] >= 1:
-        text += f"{' as liquid' if len(kinds) == 1 else ''}, with roughly {units.depth(day.amounts['snow'])} of snow at 10 to 1"
+        text += f"{' as liquid' if len(kinds) == 1 else ''}, with {units.depth(day.amounts['snow'])} of snow at 10 to 1"
     return text + "."
 
 
@@ -302,9 +314,7 @@ def _system_sentence(day: Day, letter: str) -> str:
     if not found:
         return ""
     km, angle, hpa, m = min(found, key=lambda f: f[0])
-    name, away = ("low", 900) if letter == "L" else ("high", SYSTEM_KM)
-    if km > away:
-        return ""
+    name = "low" if letter == "L" else "high"
     where = "overhead" if km < 60 else f"{round(km, -1):.0f} km to the {direction(angle)}"
     return f"A {hpa:.0f} hPa {name} is closest at {clock(m.valid)}, {where}."
 
@@ -313,13 +323,12 @@ def _lifting(moment: Moment) -> List[Tuple[float, str]]:
     """The maps that favor ascent near the place, strongest first, each against its own color scale."""
     found = [(moment.dynamics[s.key] / s.limit, s) for s in SPECS]
     return [(strength, s) for strength, s in sorted(found, key=lambda f: -np.nan_to_num(f[0], nan=-9))
-            if np.isfinite(strength) and moment.dynamics[s.key] >= s.floor / 2]
+            if np.isfinite(strength) and moment.dynamics[s.key] >= s.floor]
 
 
 def _advection(day: Day) -> Tuple[float, int]:
     """Average 850 mb temperature advection over the day before the extreme, K per 6 hours."""
-    values = [m.dynamics["temperature_advection"] for m in day.before + day.moments]
-    values = [v for v in values if np.isfinite(v)]
+    values = [m.advection for m in day.before + day.moments if np.isfinite(m.advection)]
     return (float(np.mean(values)), len(values)) if values else (float("nan"), 0)
 
 
@@ -340,8 +349,7 @@ def describe(day: Day, units: Units) -> dict:
         lifting = _lifting(key)
         if lifting:
             panel = lifting[0][1].key
-            weak = " though weak," if key.dynamics[panel] < lifting[0][1].floor else ""
-            text = f"When it is heaviest, around {clock(key.valid)}, the strongest{',' if weak else ''}{weak} signal for ascent near here is {CAUSES[panel]}"
+            text = f"When it is heaviest, around {clock(key.valid)}, the strongest signal for ascent near here is {CAUSES[panel]}"
             if len(lifting) > 1:
                 text += f", with {CAUSES[lifting[1][1].key]} as well"
             said.append(text + ".")
@@ -367,12 +375,14 @@ def describe(day: Day, units: Units) -> dict:
         said.append(_system_sentence(day, "H"))
     else:
         key, panel = min(day.moments, key=lambda m: abs(m.valid.hour - 15)), "surface"
-        said.append({"sun": "Mostly clear", "part": "Partly cloudy", "cloud": "Cloudy"}[icon] + " and dry"
-                    + (f", with a trace of {max(day.amounts, key=day.amounts.get)}" if sum(day.amounts.values()) >= 0.2 else "") + ".")
+        said.append({"sun": "Mostly clear", "part": "Partly cloudy", "cloud": "Cloudy"}[icon]
+                    + (f", with a trace of {max(day.amounts, key=day.amounts.get)}" if sum(day.amounts.values()) >= 0.2 else " and dry") + ".")
         said.append(_system_sentence(day, "H") or _system_sentence(day, "L"))
         rate, count = _advection(day)
         if count and abs(rate) >= 1:
             said.append(f"{'Warm' if rate > 0 else 'Cold'} advection at 850 mb averages {abs(rate):.1f} K per 6 hours.")
+    if key.lead > 72 and day.icons[0]:
+        said.append("This far ahead the details will change; see how it moved from run to run.")
     return {"text": " ".join(s for s in said if s), "lead": key.lead, "panel": panel,
             "ask": ASK.get(icon, "precipitation" if icon in WET else "sea-level pressure"),
             "trend": TREND.get(icon, "precip" if icon in WET else "t2m")}

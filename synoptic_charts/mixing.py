@@ -65,6 +65,7 @@ class Columns:
     allowance: np.ndarray  # K; the rise in theta_v that condensation makes free
     gust: Optional[np.ndarray] = None  # the model's own, m/s
     cape: Optional[np.ndarray] = None  # J/kg
+    cloud: Optional[np.ndarray] = None  # percent of the sky
 
 
 @dataclass
@@ -134,7 +135,7 @@ def make_columns(
         levels: Pressure levels in hPa, matching the first axis of the fields.
         height, temperature, q, u, v: (level, lat, lon), in m, K, kg/kg, m/s.
         surface: "pressure" (Pa), "temperature" (2 m, K), "q" (2 m, kg/kg),
-            "u" and "v" (10 m, m/s); optionally "gust" (m/s) and "cape".
+            "u" and "v" (10 m, m/s); optionally "gust" (m/s), "cape" and "cloud".
     """
     order = np.argsort(levels)[::-1]
     p = np.asarray(levels, dtype=float)[order]
@@ -172,7 +173,7 @@ def make_columns(
         np.asarray(lat, dtype=float), np.asarray(lon, dtype=float), z,
         stack(surface["temperature"] * (1 + 0.608 * surface["q"]) * (1000 / ps) ** KAPPA, tv * exner),
         stack(surface["u"], u), stack(surface["v"], v),
-        humidity, allowance, surface.get("gust"), surface.get("cape"),
+        humidity, allowance, surface.get("gust"), surface.get("cape"), surface.get("cloud"),
     )
 
 
