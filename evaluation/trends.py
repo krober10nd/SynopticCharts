@@ -8,6 +8,12 @@ case was picked for its behavior. The first sample, every 10 days at 12 UTC only
 gave the same picture; this one moves through all four valid hours. Each forecast is checked against the GFS analysis at
 the valid time, over North America. Resampling is by date, since points and lead
 times on one date are not independent.
+
+Result, 141 dates. Extending the last change raised the error by 10 to 28% at
+every lead and for every field. The share of the last change that carried on in
+500 mb height was +0.14 at 24 h, +0.02 at 48 h, -0.16 at 72 h and -0.31 at 120 h,
+and no better where the runs had moved steadily. Jumpier forecasts were less
+accurate even with the season removed (correlation 0.3 to 0.5). GFS only.
 """
 
 import json

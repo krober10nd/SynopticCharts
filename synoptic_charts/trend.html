@@ -174,7 +174,7 @@ function layer() {
   }
   const o = s.origin, runs = s.runs.slice(-2);
   return {grid: o, step: 6, unit: " dam", decimals: 1, values: o.change[state.step], front: o.height[state.step], limit: limit(() => o.change, "origin", 1, o),
-    caption: "Color: 500 mb height at " + stamp(when) + ", " + label(runs[1]) + " minus " + label(runs[0]) + ". Lines: the later run (dam). The line of dots follows the change at the diamond back in time."};
+    caption: "Color: 500 mb height at " + stamp(when) + ", " + label(runs[1]) + " minus " + label(runs[0]) + ". Lines: the later run (dam). The line of dots follows the center of change nearest the diamond back in time."};
 }
 
 let shown = null;
@@ -304,6 +304,13 @@ function side() {
     const net = sets.filter(s => s.key !== "GEFS").map(s => s.points[s.points.length - 1][1] - s.points[0][1]);
     if (net.length === 2 && net.every(v => Math.abs(v) >= Trend.SMALL[field()])) words.push(make("p", net[0] * net[1] > 0 ? "Both models moved the same way." : "The two models moved in opposite directions."));
   }
+  // From evaluation/trends.py: 141 dates, 2023 to 2026, over North America.
+  const hours = (T.valid - Math.max(...KEYS.flatMap(k => T.systems[k].runs))) / 3600e3;
+  words.push(make("p", "In 141 past American forecasts at about this range, " + (hours < 36
+    ? "roughly a sixth of the latest change in height and pressure carried on, and none of it in temperature."
+    : hours < 60 ? "the latest change in height and pressure said nothing about the next one, and a little of the change in temperature was undone."
+    : "a sixth to a third of the latest change was then undone, and no less where the trend had been steady.")
+    + " Extending the trend made the forecast worse at every range.", "soft"));
   el("words").replaceChildren(...words);
 }
 const compass = (east, north) => ["east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast"][(Math.round(Math.atan2(north, east) / (Math.PI / 4)) + 8) % 8];
@@ -352,7 +359,7 @@ function tracing() {
   let text = "Near the diamond the newest run changed by " + signed(b.value, 1) + " dam. ";
   if (traced.path.length === 1) text += "The change does not stand out at any earlier time.";
   else text += traced.reachedStart ? "Followed back, it was already there when the run started: " + signed(a.value, 1) + " dam near " + at(a.lat, a.lon) + ". The new analysis differed from the older forecast there." : "Followed back, it first stands out at " + stamp(a.time) + ", " + signed(a.value, 1) + " dam near " + at(a.lat, a.lon) + ".";
-  box.textContent = text + " This follows the nearest strong difference; it does not prove cause.";
+  box.textContent = text + " Only one center is followed. An earlier difference upstream can also set a change off, so step back through the times and look west.";
 }
 
 // ---- controls

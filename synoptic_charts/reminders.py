@@ -68,7 +68,8 @@ REMINDERS = {
         "Steadiness = (newest − oldest) / Σ|change between runs|: ±1 is all one way, near 0 is back and forth",
         "Whether the change is timing, track or strength; whether both models moved the same "
         "way; and whether it was larger than the ensemble spread.",
-        "A trend is not a forecast of the next run. The ensemble mean also sharpens as its spread "
+        "A trend is not a forecast of the next run: extending it made past forecasts worse. Large "
+        "swings do hint at a larger error. The ensemble mean also sharpens as its spread "
         "falls, so its lows deepen and its winds rise even without a real trend.",
     ),
 }

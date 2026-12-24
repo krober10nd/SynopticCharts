@@ -219,6 +219,16 @@ def test_change_is_followed_to_its_start(tmp_path, speed):
 
 
 @needs_node
+def test_does_not_hop_to_a_change_of_the_other_sign(tmp_path):
+    origin, end = packet_origin(noise=0.1, born=4)
+    k = np.arange(4)[:, None, None]
+    # A deeper, opposite change sits where the search will look next.
+    origin.change[:4] += 4 * bump(44, -101, 400) * (k >= 0)
+    got = run_node(tmp_path, pack([make_runs(origin=origin)], VALID, 24), TRACE, 45, end)
+    assert not got["reachedStart"] and {np.sign(p["value"]) for p in got["path"]} == {-1}
+
+
+@needs_node
 def test_change_that_began_later_is_not_followed_further(tmp_path):
     """The search must stop, not hop to unrelated noise."""
     late = 0

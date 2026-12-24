@@ -27,7 +27,7 @@ function load(data) {
     systems[key] = Object.assign({}, s, {fields: all(s.fields, points), spread: all(s.spread, points)});
     if (s.origin) {
       const n = s.origin.lat.length * s.origin.lon.length;
-      systems[key].origin = Object.assign({}, s.origin, all({height: s.origin.height, change: s.origin.change, envelope: s.origin.envelope}, n));
+      systems[key].origin = Object.assign({}, s.origin, all({height: s.origin.height, change: s.origin.change, broad: s.origin.broad}, n));
     }
   }
   return Object.assign({}, data, {points, systems});
@@ -116,44 +116,37 @@ function distance(lat1, lon1, lat2, lon2) {
 
 const median = map => { const s = Array.from(map).filter(Number.isFinite).sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
 
-// Follow a height change back in time. Changes travel mostly eastward, so each
-// earlier position is sought to the west, among places where the two runs
-// already differed. It stops where the difference no longer stands out.
-const DRIFT = 15, WANDER = 12, STANDS_OUT = 1.5, LEAST = 0.3; // m/s, m/s, times the median, dam
+// Follow one center of height change back in time. Centers travel mostly
+// eastward, so at each earlier time the same sign is sought a little to the
+// west. Where no center of that sign is close enough and strong enough to stand
+// out, the search stops rather than jump to another feature.
+const DRIFT = 12, REACH_KM = 450, STANDS_OUT = 2, LEAST = 0.3; // m/s, km, times the median size, dam
 function trace(origin, lat, lon) {
-  const {envelope, times} = origin, ny = origin.lat.length, nx = origin.lon.length;
-  const at = p => [origin.lat[Math.floor(p / nx)], origin.lon[p % nx]];
-  const seek = (map, score) => {
-    let best = 0, found = -1;
+  const {broad, change, times} = origin, ny = origin.lat.length, nx = origin.lon.length;
+  // Middle of the strongest center near a point, allowing for distance.
+  const seek = (k, a, o, reach, sign) => {
+    const map = broad[k], enough = Math.max(LEAST, STANDS_OUT * median(map.map(Math.abs)));
+    let best = 0, found = null;
     for (let i = 1; i < ny - 1; i++) for (let j = 1; j < nx - 1; j++) {
-      const p = i * nx + j, s = score(map[p], origin.lat[i], origin.lon[j]);
-      if (s > best) { best = s; found = p; }
-    }
-    // Climb to the middle of the area it lies in.
-    for (let moved = found >= 0; moved;) {
-      moved = false;
-      const i = Math.floor(found / nx), j = found % nx;
-      for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) {
-        const y = i + a, x = j + b;
-        if (y > 0 && x > 0 && y < ny - 1 && x < nx - 1 && map[y * nx + x] > map[found]) { found = y * nx + x; moved = true; }
-      }
+      const p = i * nx + j, s = sign || Math.sign(map[p]), v = s * map[p];
+      if (v < enough) continue;
+      let top = true;
+      for (const q of [p - 1, p + 1, p - nx - 1, p - nx, p - nx + 1, p + nx - 1, p + nx, p + nx + 1]) if (s * map[q] > v) top = false;
+      if (!top) continue;
+      const km = distance(a, o, origin.lat[i], origin.lon[j]), score = v * Math.exp(-0.5 * (km / (reach / 1.8)) ** 2);
+      if (km <= reach && score > best) { best = score; found = {lat: origin.lat[i], lon: origin.lon[j], sign: s}; }
     }
     return found;
   };
+  // Its value before the extra smoothing.
+  const peak = (k, c) => { let v = 0; change[k].forEach((x, p) => { if (c.sign * x > c.sign * v && distance(c.lat, c.lon, origin.lat[Math.floor(p / nx)], origin.lon[p % nx]) < 300) v = x; }); return v; };
   const path = [];
-  let k = times.length - 1;
-  let p = seek(envelope[k], (v, a, o) => { const km = distance(lat, lon, a, o); return km < 1000 ? v * Math.exp(-0.5 * (km / 400) ** 2) : 0; });
-  while (p >= 0 && envelope[k][p] >= Math.max(LEAST, STANDS_OUT * median(envelope[k]))) {
-    const [a, o] = at(p);
-    // The largest change of either sign near the middle of the packet.
-    let value = 0;
-    origin.change[k].forEach((v, q) => { if (Math.abs(v) > Math.abs(value)) { const [b, c] = at(q); if (distance(a, o, b, c) < 500) value = v; } });
-    path.unshift({time: times[k], lat: a, lon: o, value});
+  let k = times.length - 1, c = seek(k, lat, lon, 700, 0);
+  while (c) {
+    path.unshift({time: times[k], lat: c.lat, lon: c.lon, value: peak(k, c)});
     if (k === 0) break;
-    const seconds = (times[k] - times[k - 1]) / 1000;
-    const west = o - DRIFT * seconds / 1000 / (111.2 * Math.cos(a * Math.PI / 180)), reach = Math.max(300, WANDER * seconds / 1000);
-    k--;
-    p = seek(envelope[k], (v, b, c) => { const km = distance(a, west, b, c); return km < 3 * reach ? v * Math.exp(-0.5 * (km / reach) ** 2) : 0; });
+    const km = DRIFT * (times[k] - times[k - 1]) / 1e6, west = c.lon - km / (111.2 * Math.cos(c.lat * Math.PI / 180));
+    c = seek(--k, c.lat, west, REACH_KM, c.sign);
   }
   return {path, reachedStart: path.length > 0 && path[0].time === times[0]};
 }

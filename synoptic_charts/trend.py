@@ -349,9 +349,7 @@ def fetch_origin(runs: Runs, valid: datetime, files: Files) -> None:
     """Add the 500 mb height difference between the two newest runs at earlier times."""
     kind, (old, new) = _center(runs.system), runs.runs[-2:]
     length = hours_between(new, valid)
-    step = 6 if length <= 72 else 12
-    # Count back from the valid time, and always include the start of the newest run.
-    times = sorted({valid - timedelta(hours=h) for h in range(0, length + 1, step)} | {new})
+    times = [new + timedelta(hours=h) for h in range(0, length + 1, STEP_HOURS)]
     for t in times:
         for run in (old, new):
             files.ask(runs.system, run, hours_between(run, t), _PATTERN[kind])
@@ -378,11 +376,6 @@ def _pack(values: np.ndarray, mask: Optional[np.ndarray] = None) -> dict:
     step = max((high - low) / 32000, 1e-9)
     whole = np.where(np.isfinite(values), np.rint((np.nan_to_num(values) - low) / step), -1)
     return {"low": low, "step": step, "q": base64.b64encode(np.ascontiguousarray(whole, dtype="<i2").tobytes()).decode()}
-
-
-def envelope(grid: SphereGrid, change: np.ndarray) -> np.ndarray:
-    """Local size of a change whatever its sign, so a wave packet is one object."""
-    return np.sqrt(np.maximum(0, grid.smooth(change**2, 300)))
 
 
 def pack(systems: Sequence[Runs], valid: datetime, window: int) -> dict:
@@ -420,7 +413,7 @@ def pack(systems: Sequence[Runs], valid: datetime, window: int) -> dict:
             entry["origin"] = {
                 "times": [stamp(t) for t in runs.origin.times], "lat": [float(x) for x in coarse.lat],
                 "lon": [float(x) for x in coarse.lon], "height": _pack(runs.origin.height[:, ::2, ::2]),
-                "change": _pack(thin), "envelope": _pack(np.stack([envelope(coarse, c) for c in thin])),
+                "change": _pack(thin), "broad": _pack(np.stack([coarse.smooth(c, 150) for c in thin])),
             }
         out["systems"][runs.system] = entry
     return out

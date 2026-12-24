@@ -104,6 +104,10 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
   exact solutions on the sphere.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a
   straight-line estimate. The share explained is tested on members left out of the search.
+- **Trends.** Not a forecast of the next run. On 141 past dates, extending the last change made
+  the GFS worse at every range, by 10 to 28%. From three days out, a sixth to a third of the last
+  change was undone by the outcome, even after a steady trend. Forecasts that jumped more did tend
+  to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).
 - **Wind mixing.** In eight past Northeast windstorms the average error was 7.9 kt, against
   9.2 kt for the GFS gust. It did better with a strong jet and worse with less than 50 kt aloft.
   A fixed 56% of the strongest wind aloft did nearly as well. Scores are in
