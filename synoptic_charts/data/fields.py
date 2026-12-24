@@ -30,6 +30,10 @@ logger = logging.getLogger("synoptic_charts.data.fields")
 
 DOMAIN = (-137.0, -56.0, 14.0, 60.0)  # west, east, south, north
 PAUSE_S = 2.5  # between requests to the grib filter, in each of up to four processes
+# The grib filter usually takes 2 to 3 s, but sometimes hangs, or trickles, for minutes.
+PATIENCE_S = 15  # without a word
+FILTER_LIMIT_S = 45  # in all
+REST_S = 300  # then the global file is used for this long
 MISSING = 9.999e20
 Key = Tuple[str, Optional[int]]
 
@@ -39,9 +43,15 @@ _INSTANT = r"(?:anl|\d+ (?:hour|day) fcst)"
 _NEAR = {
     "temperature": ("2t",), "q": ("2sh", "2d"), "u": ("10u",), "v": ("10v",),
     "gust": ("gust", "10fg"), "cape": ("cape", "mucape"),
+    "cloud": ("tcc",), "low cloud": ("lcc",), "middle cloud": ("mcc",), "high cloud": ("hcc",),
 }
 _ALOFT = {"height": "gh", "temperature": "t", "q": "q", "u": "u", "v": "v"}
 _last_request = 0.0
+_filter_rests_until = 0.0
+
+
+class ServerSlow(DataFetchError):
+    """The server failed or hung, which says nothing about whether the data exist."""
 
 
 @dataclass
@@ -49,8 +59,8 @@ class TimeFields:
     """Fields for one time on one grid, latitude and longitude increasing.
 
     ``aloft`` is keyed by (name, level in hPa), in m, K, kg/kg and m/s. ``near``
-    holds 2 m temperature and humidity, 10 m wind, gust, CAPE and surface
-    "pressure" (Pa); "mslp" is in hPa.
+    holds 2 m temperature and humidity, 10 m wind, gust, CAPE, cloud (percent)
+    and surface "pressure" (Pa); "mslp" is in hPa.
     """
 
     lat: np.ndarray
@@ -119,31 +129,38 @@ def decode(data: bytes) -> Iterator[Record]:
             ec.codes_release(handle)
 
 
-def _get(url: str, headers: Optional[dict] = None, tries: int = 3) -> bytes:
+def _get(url: str, headers: Optional[dict] = None, tries: int = 3, patience: float = 60, limit: float = 240) -> bytes:
     import requests
 
     for attempt in range(tries):
         try:
-            reply = requests.get(url, headers=headers, timeout=60)
-            if reply.status_code in (200, 206):
-                return reply.content
-            if reply.status_code in (403, 404):
-                raise DataFetchError(f"Not available ({reply.status_code})")
-            problem = f"the server answered {reply.status_code}"
+            begun = time.monotonic()
+            with requests.get(url, headers=headers, timeout=patience, stream=True) as reply:
+                if reply.status_code in (403, 404):
+                    raise DataFetchError(f"Not available ({reply.status_code})")
+                if reply.status_code in (200, 206):
+                    parts = []
+                    for part in reply.iter_content(1 << 16):
+                        parts.append(part)
+                        if time.monotonic() - begun > limit:
+                            raise requests.Timeout("The server is too slow")
+                    return b"".join(parts)
+                problem = f"the server answered {reply.status_code}"
         except requests.RequestException as error:
             problem = type(error).__name__
         if attempt + 1 < tries:
             time.sleep(2 * 2**attempt)
-    raise DataFetchError(f"Download failed: {problem}")
+    raise ServerSlow(f"Download failed: {problem}")
 
 
 def _filtered(cycle: datetime, lead: int) -> bytes:
     """GFS records for the domain, cut out by NOAA's server."""
     global _last_request
     west, east, south, north = DOMAIN
-    names = ["HGT", "TMP", "SPFH", "UGRD", "VGRD", "PRMSL", "PRES", "GUST", "CAPE", "APCP"]
+    names = ["HGT", "TMP", "SPFH", "UGRD", "VGRD", "PRMSL", "PRES", "GUST", "CAPE", "APCP", "LCDC", "MCDC", "HCDC"]
     places = [f"{p}_mb" for p in levels_needed("GFS")]
-    places += ["mean_sea_level", "surface", "2_m_above_ground", "10_m_above_ground"]
+    places += ["mean_sea_level", "surface", "2_m_above_ground", "10_m_above_ground",
+               "low_cloud_layer", "middle_cloud_layer", "high_cloud_layer"]
     url = (
         f"{_FILTER}?dir=%2Fgfs.{cycle:%Y%m%d}%2F{cycle:%H}%2Fatmos&file=gfs.t{cycle:%H}z.pgrb2.0p25.f{lead:03d}"
         + "".join(f"&var_{n}=on" for n in names) + "".join(f"&lev_{p}=on" for p in places)
@@ -151,7 +168,7 @@ def _filtered(cycle: datetime, lead: int) -> bytes:
     )
     time.sleep(max(0.0, _last_request + PAUSE_S - time.monotonic()))
     _last_request = time.monotonic()
-    data = _get(url, tries=2)
+    data = _get(url, tries=1, patience=PATIENCE_S, limit=FILTER_LIMIT_S)
     if not data.startswith(b"GRIB"):
         raise DataFetchError("The grib filter sent no data")
     return data
@@ -189,8 +206,9 @@ def _search(model: str) -> str:
     levels = "|".join(str(p) for p in levels_needed(model) if p != 500)
     if model == "GFS":
         return (rf":(?:(?:HGT|TMP|SPFH|UGRD|VGRD):(?:{levels}) mb|(?:HGT|UGRD|VGRD):500 mb|PRMSL:mean sea level|(?:PRES|GUST|CAPE):surface"
-                rf"|(?:TMP|SPFH):2 m above ground|(?:UGRD|VGRD):10 m above ground):{_INSTANT}|:APCP:surface:")
-    return rf":(?:gh|t|q|u|v):(?:{levels}):pl:|:(?:gh|u|v):500:pl:|:(?:msl|sp|2t|2d|10u|10v|10fg|mucape|tp):sfc:"
+                rf"|(?:TMP|SPFH):2 m above ground|(?:UGRD|VGRD):10 m above ground"
+                rf"|LCDC:low cloud layer|MCDC:middle cloud layer|HCDC:high cloud layer):{_INSTANT}|:APCP:surface:")
+    return rf":(?:gh|t|q|u|v):(?:{levels}):pl:|:(?:gh|u|v):500:pl:|:(?:msl|sp|2t|2d|10u|10v|10fg|mucape|tcc|tp):sfc:"
 
 
 def _source(model: str, cycle: datetime, lead: int, config: Config):
@@ -213,13 +231,16 @@ def fetch_time(model: str, cycle: datetime, lead: int, config: Config) -> TimeFi
     Raises:
         DataFetchError: If a required field is missing.
     """
+    global _filter_rests_until
     data = None
     now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if model == "GFS" and now - cycle < timedelta(days=9):
+    if model == "GFS" and now - cycle < timedelta(days=9) and time.monotonic() >= _filter_rests_until:
         try:
             data = _filtered(cycle, lead)
         except DataFetchError as error:
             logger.info(f"Using the global file for {lead} h: {error}")
+            if isinstance(error, ServerSlow):
+                _filter_rests_until = time.monotonic() + REST_S
     if data is None:
         data = _ranges(_source(model, cycle, lead, config), _search(model))
     records = list(decode(data))
@@ -249,7 +270,8 @@ def collect(records: List[Record], model: str, cycle: datetime, lead: int) -> Ti
     """Sort decoded records into fields, checking that the required ones are there."""
     first = records[0]
     found = {}
-    for r in records:
+    # GFS gives cloud both at this time and averaged over hours; this time comes first.
+    for r in sorted(records, key=lambda r: r.steps[0] != r.steps[1]):
         if r.values.shape != first.values.shape:
             raise DataFetchError(f"{model} {r.name} at {r.level} is on a different grid")
         found.setdefault((r.name, r.level), r.values)
@@ -273,6 +295,12 @@ def collect(records: List[Record], model: str, cycle: datetime, lead: int) -> Ti
         for short in shorts:
             if short in by_name:
                 out.near[name] = by_name[short]
+    if "low cloud" in out.near:
+        # Layers overlap at random. High cloud counts half: much of it is thin enough to see through.
+        low, middle, high = (out.near.pop(f"{k} cloud", np.zeros(first.values.shape)) / 100 for k in ("low", "middle", "high"))
+        out.near["cloud"] = 100 * (1 - (1 - low) * (1 - middle) * (1 - 0.5 * high))
+    if "cloud" in out.near and np.nanmax(out.near["cloud"]) <= 1:  # a fraction, not percent
+        out.near["cloud"] = out.near["cloud"] * 100
     if "2d" in by_name:  # ECMWF gives the dew point rather than the humidity
         vapor = saturation_vapor_pressure(by_name["2d"])
         out.near["q"] = 0.622 * vapor / (out.near["pressure"] / 100 - 0.378 * vapor)

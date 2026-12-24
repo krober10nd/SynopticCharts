@@ -61,9 +61,10 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    the analysis. Scored on past forecasts with `evaluation/trends.py`: extending a
    trend makes the forecast worse, but jumpiness hints at error. Later: scores for the European model.
 7. **Impacts.** Where and when a forecast reaches levels that affect people, for each hazard above,
-   how many ensemble members agree, and which feature is behind it. Now: wind, temperature and
-   precipitation at the ground in Trend. Missing: precipitation type and ice amounts, snowfall,
-   wind chill and heat index, and wind shear with instability for severe thunderstorms.
+   how many ensemble members agree, and which feature is behind it. Now: each day
+   at a place, with an icon, a blurb and the chart behind it; and wind, temperature and
+   precipitation at the ground in Trend. Missing: ensemble agreement for each day, scores against
+   observations, maps of precipitation type, and wind shear with instability for severe thunderstorms.
 8. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
 9. **The app.** One window for all of this, opened with `synoptic-charts`. In place:

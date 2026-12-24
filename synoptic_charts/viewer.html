@@ -286,6 +286,8 @@ window.Viewer = {
   },
   has: time => kept.has(address(time, tab)),
   get tab() { return tab; },
+  // Choose a map without showing it; the app then calls show().
+  choose(key) { if (key !== tab && TABS.some(t => t[0] === key)) { tab = key; view = chosen = 0; tabs(); } },
 };
 tabs(); drawProfile();
 if (page) {

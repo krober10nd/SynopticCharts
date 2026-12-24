@@ -139,6 +139,17 @@ def test_ask_page(config):
     assert data["members"] >= 25
 
 
+@pytest.mark.parametrize("model", ["GFS", "ECMWF"])
+def test_cloud(config, model):
+    """Without it the days fall back on an estimate from humidity."""
+    from synoptic_charts.data.fields import fetch_time
+
+    cloud = fetch_time(model, CYCLE, 24, config).near.get("cloud")
+    print("CLOUD", model, "none" if cloud is None else np.round(np.percentile(cloud, [0, 25, 50, 75, 100])))
+    if model == "GFS" or cloud is not None:
+        assert cloud.min() >= -0.1 and 50 < cloud.max() <= 100.1
+
+
 def _draw_trend(address, picture):
     """Open a page of successive runs in a browser, and read what it says."""
     import html
@@ -204,6 +215,22 @@ def test_app_from_the_command_line(tmp_path):
                 assert found["fields"]
             assert get(f"/profile/{reply['key']}?lat=40.89&lon=-73.65")["levels"] > 4
         assert len(get("/lines/50m")) > 100
+        # Every day at places with different weather, once one run is whole.
+        cycle = get("/api/options")["cycles"]["GFS"][1]
+        ready = 0
+        while ready < 41 and time.time() - begun < 600:
+            time.sleep(5)
+            ready = get(f"/days/gfs-{cycle}?lat=40.89&lon=-73.65")["ready"]
+        assert ready == 41, get("/api/progress")["messages"]
+        for name, lat, lon in (("Glen Cove", 40.89, -73.65), ("Buffalo", 42.89, -78.88), ("Duluth", 46.79, -92.1), ("Denver", 39.74, -104.99),
+                               ("Seattle", 47.61, -122.33), ("Houston", 29.76, -95.37), ("Miami", 25.76, -80.19), ("Caribou", 46.86, -68.01)):
+            asked = time.time()
+            days = get(f"/days/gfs-{cycle}?lat={lat}&lon={lon}")["days"]
+            print("DAYS", name, round(time.time() - asked, 1), "s")
+            for d in days:
+                print("DAYS  ", d["date"], d.get("icon"), d.get("also"), d.get("high"), d.get("low"), d.get("wet"), d.get("gust"), d.get("panel"), d.get("lead"), "|", d.get("text"))
+            assert len(days) >= 5 and all(d["icon"] and "nan" not in d["text"] for d in days)
+            assert all(-60 < int(d["low"][:-1].replace("−", "-")) <= int(d["high"][:-1].replace("−", "-")) < 120 for d in days)
         # Successive runs, at the front of the queue, while the rest goes on.
         asked = time.time()
         reply = post("/api/build", {"kind": "trend", "cycle": get("/api/options")["cycles"]["GFS"][0], "lead": 48})
@@ -215,7 +242,7 @@ def test_app_from_the_command_line(tmp_path):
         _draw_trend(base + reply["url"] + "#40.89,-73.65,600", "trend_in_app.png")
         # The runs asked for above are finished first, then the latest. Servers differ in speed.
         latest = 0
-        while latest <= 20 and time.time() - begun < 400:
+        while latest <= 20 and time.time() - begun < 900:
             time.sleep(10)
             progress = get("/api/progress")
             latest = progress["stages"][0]["done"]

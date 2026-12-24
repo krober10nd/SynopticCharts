@@ -61,10 +61,84 @@ def test_units_agree_between_models(model):
     assert out.aloft[("height", 500)][0, 0] == 5000
 
 
+def test_cloud_from_either_model():
+    def cloud(name, value, steps=(48, 48)):
+        return Record(name, 0, steps, np.full((LAT.size, LON.size), float(value)), LAT, LON)
+
+    # The average over past hours comes first in the file, and must not be used.
+    layers = [cloud("lcc", 99, (42, 48)), cloud("lcc", 50), cloud("mcc", 0), cloud("hcc", 100)]
+    assert collect(records("GFS") + layers, "GFS", CYCLE, 48).near["cloud"][0, 0] == pytest.approx(75)
+    assert collect(records("ECMWF") + [cloud("tcc", 0.4)], "ECMWF", CYCLE, 48).near["cloud"][0, 0] == pytest.approx(40)
+    assert "cloud" not in collect(records("ECMWF"), "ECMWF", CYCLE, 48).near
+
+
 def test_a_missing_field_is_named():
     short = [r for r in records("GFS") if (r.name, r.level) != ("gh", 500)]
     with pytest.raises(DataFetchError, match="height at 500 mb.*not be published"):
         collect(short, "GFS", CYCLE, 48)
+
+
+def test_a_trickle_is_cut_off():
+    """A server that keeps sending a little never trips an ordinary timeout."""
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Server(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):  # noqa: N802
+            self.send_response(200)
+            self.send_header("Content-Length", str(3 << 20))
+            self.end_headers()
+            try:
+                for _ in range(48):
+                    self.wfile.write(bytes(1 << 16))
+                    time.sleep(0.1 if self.path == "/slow" else 0)
+            except OSError:
+                pass
+
+    web = ThreadingHTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{web.server_address[1]}"
+    try:
+        assert len(fields._get(base + "/", limit=2)) == 3 << 20
+        begun = time.monotonic()
+        with pytest.raises(fields.ServerSlow):
+            fields._get(base + "/slow", tries=1, patience=5, limit=1)
+        assert time.monotonic() - begun < 3
+    finally:
+        web.shutdown()
+        web.server_close()
+
+
+def test_a_hanging_server_is_left_alone_for_a_while(monkeypatch):
+    asked, clock = [], [1000.0]
+
+    def hangs(cycle, lead):
+        asked.append(lead)
+        raise fields.ServerSlow("Download failed: ReadTimeout")
+
+    def absent(cycle, lead):
+        asked.append(lead)
+        raise DataFetchError("Not available (404)")
+
+    monkeypatch.setattr(fields, "_filter_rests_until", 0.0)
+    monkeypatch.setattr(fields.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(fields, "_source", lambda *a: None)
+    monkeypatch.setattr(fields, "_ranges", lambda source, search: "global")
+    monkeypatch.setattr(fields, "decode", lambda data: records("GFS"))
+    recent = datetime.now().replace(minute=0, second=0, microsecond=0)
+    monkeypatch.setattr(fields, "_filtered", absent)
+    for lead in (0, 3):  # a file that is not there yet says nothing about the server
+        assert fields.fetch_time("GFS", recent, lead, None).near["mslp"][0, 0] == 1013
+    monkeypatch.setattr(fields, "_filtered", hangs)
+    for lead in (6, 9):
+        assert fields.fetch_time("GFS", recent, lead, None).near["mslp"][0, 0] == 1013
+    clock[0] += fields.REST_S + 1
+    fields.fetch_time("GFS", recent, 12, None)
+    assert asked == [0, 3, 6, 12]
 
 
 @pytest.mark.parametrize("before, expected, hours", [(12.0, 8.0, 3), (20.5, 0.0, 3), (None, None, 0)])

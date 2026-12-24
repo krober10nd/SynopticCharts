@@ -29,8 +29,16 @@ button { cursor:pointer; } button[aria-pressed=true] { background:var(--ink); co
 #cells i.working { background:#b7d3f6; animation:pulse 1.2s ease-in-out infinite alternate; }
 @keyframes pulse { to { background:#dddcd6; } } @media (prefers-reduced-motion:reduce) { #cells i.working { animation:none; } }
 #hand { position:absolute; top:2px; width:14px; height:30px; margin-left:-7px; border-radius:7px; background:var(--ink); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.35); pointer-events:none; }
-#days { position:absolute; inset:0; pointer-events:none; } #days span { position:absolute; top:31px; font-size:.8rem; color:var(--soft); padding-left:4px; border-left:1px solid #8c8b86; white-space:nowrap; line-height:1.2; }
+#days { position:absolute; inset:0; pointer-events:none; overflow:hidden; } #days span { position:absolute; top:31px; font-size:.8rem; color:var(--soft); padding-left:4px; border-left:1px solid #8c8b86; white-space:nowrap; line-height:1.2; }
 #peek { position:absolute; bottom:100%; transform:translateX(-50%); background:#fff; border:1px solid var(--line); border-radius:4px; padding:2px 8px; font-size:.85rem; white-space:nowrap; pointer-events:none; }
+.days { padding:8px 16px 0; } .strip { display:flex; gap:8px; overflow-x:auto; padding:3px; margin:-3px; }
+.strip button { flex:1 0 142px; white-space:nowrap; max-width:190px; display:grid; grid-template-columns:44px 1fr; gap:0 8px; align-items:center; text-align:left; padding:6px 10px; line-height:1.25; }
+.strip b { grid-column:1 / -1; font-size:.85rem; } .strip span { font-size:.85rem; font-variant-numeric:tabular-nums; } .strip small { display:block; font-size:.8rem; color:var(--soft); }
+.strip button.here { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); } .strip button[aria-pressed=true] small { color:#d5d4cf; } .strip button:disabled { cursor:default; color:var(--soft); border-style:dashed; }
+.strip svg { width:44px; height:44px; } .strip .two svg { width:30px; height:30px; } .strip .two { display:flex; margin-right:-18px; }
+#blurb { border-left:3px solid var(--ink); padding:2px 0 2px 12px; margin:8px 0 2px; max-width:1160px; } #blurb p { margin:0 0 6px; } #blurb h2 { font-size:1rem; margin:0; }
+@media (min-width:900px) { #blurb { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 24px; } #blurb .group { grid-area:1 / 2 / 3 / 3; flex-direction:column; gap:4px; } }
+#blurb button, #units { min-height:36px; padding:4px 10px; font-size:.9rem; } #units { flex:0 0 auto; align-self:center; display:block; max-width:none; }
 .ahead { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; padding:2px 16px 8px; border-bottom:1px solid var(--line); font-size:.85rem; color:var(--soft); }
 .ahead progress { flex:1 1 160px; height:8px; accent-color:var(--blue); } .ahead button { min-height:32px; padding:2px 10px; font-size:.85rem; }
 #content { flex:1; position:relative; min-height:0; padding-top:12px; }
@@ -56,6 +64,7 @@ iframe { border:0; width:100%; height:100%; display:block; }
 <div id="valid"></div>
 <div id="bar" role="slider" tabindex="0" aria-label="Forecast time" aria-valuemin="0"><div id="cells"></div><div id="days"></div><div id="hand"></div><div id="peek" hidden></div></div>
 </div>
+<div class="days" id="days-of" hidden><div class="strip" id="strip" role="group" aria-label="Days"></div><div id="blurb" aria-live="polite" hidden></div></div>
 <div class="ahead" id="ahead"><span id="stage">Starting</span><progress id="progress" max="1"></progress><button id="pause" type="button">Pause</button></div>
 <div id="content">
 <div id="message" role="status" hidden><p id="headline"></p><p id="detail" class="soft"></p><progress id="busy"></progress><button id="retry" type="button">Try again</button></div>
@@ -104,7 +113,7 @@ function drawHand() {
 function go(i) {
   i = Math.max(0, Math.min(times().length - 1, i));
   if (i === at) return;
-  at = i; remember(); drawHand(); show();
+  at = i; remember(); drawHand(); show(); if (view === "maps" && place) drawDays();
 }
 const under = e => { const b = $("bar").getBoundingClientRect(); return Math.max(0, Math.min(times().length - 1, Math.floor((e.clientX - b.left) / b.width * times().length))); };
 let dragging = false;
@@ -172,6 +181,86 @@ function want() {
   post("/api/build", {kind: "maps", model: $("model").value, cycle: $("cycle").value, lead: times()[at]}).then(refresh).catch(() => {});
 }
 
+// ---- Days at a place
+const MARKS = {
+  sun: '<circle cx="24" cy="24" r="9" fill="#eda100"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M10.6 37.4l4.2-4.2M33.2 14.8l4.2-4.2" stroke="#eda100"/>',
+  cloud: '<path d="M14 34a8 8 0 0 1 0-16 11 11 0 0 1 21-1 8.5 8.5 0 0 1 0 17z" fill="#b9b8b2" stroke="none"/>',
+  high: '<path d="M14 28a8 8 0 0 1 0-16 11 11 0 0 1 21-1 8.5 8.5 0 0 1 0 17z" fill="#8c8b86" stroke="none"/>',
+  flake: (x, y) => '<path d="M' + (x - 4) + ' ' + y + 'h8M' + (x - 2) + ' ' + (y - 3.5) + 'l4 7M' + (x + 2) + ' ' + (y - 3.5) + 'l-4 7" stroke="#2a78d6" stroke-width="1.8"/>',
+  meter: (color, level) => '<path d="M20 8a4 4 0 0 1 8 0v19a8 8 0 1 1-8 0z" fill="#fff" stroke="#52514e" stroke-width="2"/><path d="M24 34V' + level + '" stroke="' + color + '" stroke-width="4"/><circle cx="24" cy="34" r="5" fill="' + color + '"/>',
+};
+const ICONS = {
+  sun: MARKS.sun, cloud: MARKS.cloud,
+  part: '<g transform="translate(-6 -5) scale(.8)">' + MARKS.sun + '</g><g transform="translate(6 7) scale(.85)">' + MARKS.cloud + '</g>',
+  rain: MARKS.high + '<path d="M17 33l-2 6M25 33l-2 6M33 33l-2 6" stroke="#2a78d6"/>',
+  downpour: MARKS.high + '<path d="M14 31l-4 12M21 31l-4 12M28 31l-4 12M35 31l-4 12" stroke="#1c5cab" stroke-width="3.5"/>',
+  snow: MARKS.high + MARKS.flake(15, 35) + MARKS.flake(25, 40) + MARKS.flake(34, 35),
+  ice: MARKS.high + '<path d="M16 32v5M32 32v5" stroke="#2a78d6"/><path d="M8 42h32" stroke="#7b4fc9" stroke-width="3"/><path d="M12 43l1.5 4 1.5-4M22 43l1.5 4 1.5-4M32 43l1.5 4 1.5-4" fill="#7b4fc9" stroke="none"/>',
+  storm: MARKS.high + '<path d="M26 27l-8 10h6l-3 9 10-12h-6l4-7z" fill="#eda100" stroke="none"/>',
+  wind: '<path d="M6 18h22a5 5 0 1 0-5-5M6 26h31a5 5 0 1 1-5 5M6 34h15a4 4 0 1 1-4 4" stroke="currentColor" stroke-width="3"/>',
+  cold: MARKS.meter("#2a78d6", 27), hot: MARKS.meter("#c22a2a", 11),
+};
+const picture = name => '<svg viewBox="0 0 48 48" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + "</svg>";
+let week = null, dated = null, asking = "", metric = !!store("metric");
+// Fetched again as more of the run's times are ready.
+async function showDays() {
+  const wanted = view === "maps" && !!place;
+  $("days-of").hidden = !wanted;
+  if (!wanted) return;
+  const count = Object.values(status.times[run()] || {}).filter(s => s === "ready").length;
+  const of = [run(), place.lat, place.lon].join(), same = of + metric, mark = same + "," + count;
+  if (mark === asking) { drawDays(); return; }
+  if (!week || week.same !== same) { if (!week || week.of !== of) dated = null; week = null; drawDays(); }
+  asking = mark;
+  try {
+    const found = await (await fetch("/days/" + run() + "?lat=" + place.lat + "&lon=" + place.lon + (metric ? "&units=metric" : ""))).json();
+    if (asking !== mark) return;
+    week = {of, same, days: found.days};
+  } catch (error) { if (asking === mark) asking = ""; return; }
+  drawDays();
+}
+const narrow = () => window.innerWidth < 900;
+const dateOf = t => { const d = new Date(t - 60000); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+function drawDays() {
+  const list = week ? week.days : [], held = document.activeElement && document.activeElement.dataset.date, now = dateOf(when(at));
+  const text = (tag, words) => { const n = document.createElement(tag); n.textContent = words; return n; };
+  $("strip").replaceChildren(...list.map(d => {
+    const b = document.createElement("button"), noon = new Date(d.date + "T12:00"), name = DAY[noon.getDay()] + " " + noon.getDate();
+    b.type = "button"; b.dataset.date = d.date; b.append(text("b", name)); b.classList.toggle("here", d.date === now);
+    if (!d.icon) { b.disabled = true; b.append(text("span", "···"), text("small", d.ready + " of " + d.total + " times ready")); return b; }
+    const mark = document.createElement("div"); mark.className = d.also ? "two" : ""; mark.innerHTML = picture(d.icon) + (d.also ? picture(d.also) : "");
+    const facts = text("span", d.high + " / " + d.low);
+    if (d.wet) facts.append(text("small", d.wet)); if (d.gust) facts.append(text("small", d.gust + " kt gusts")); if (d.partial) facts.append(text("small", "part of the day"));
+    b.append(mark, facts); b.setAttribute("aria-pressed", d.date === dated); b.setAttribute("aria-label", name + ". " + d.label + ". High " + d.high + ", low " + d.low + (d.wet ? ", " + d.wet : "") + (d.gust ? ", gusts " + d.gust + " knots" : ""));
+    b.title = d.label; b.onclick = () => choose(d);
+    return b;
+  }));
+  if (list.length) {
+    const u = text("button", metric ? "°C, mm" : "°F, in"); u.id = "units"; u.type = "button"; u.setAttribute("aria-label", "Units: " + u.textContent + ". Change");
+    u.onclick = () => { metric = !metric; store("metric", metric); showDays().then(() => $("units") && $("units").focus()); }; $("strip").append(u);
+  }
+  const back = held && [...$("strip").children].find(b => b.dataset.date === held); if (back) back.focus();
+  const d = list.find(d => d.date === dated && d.icon), box = $("blurb");
+  box.hidden = !d;
+  if (!d) { box.dataset.of = ""; return; }
+  const of = d.date + d.text; if (box.dataset.of === of) return;
+  box.dataset.of = of;
+  const row = document.createElement("div"); row.className = "group"; row.style.flexWrap = narrow() ? "wrap" : "nowrap";
+  const link = (words, act) => { const b = text("button", words); b.type = "button"; b.onclick = act; row.append(b); };
+  const hours = Math.max(12, Math.min(120, Math.round(d.lead / 12) * 12));
+  link("Show on the chart", () => choose(d));
+  link("How it changed run to run", () => { go(times().indexOf(d.lead)); open("trend", d.trend); });
+  link("What drives the uncertainty", () => { go(times().indexOf(d.lead)); inquire("What drives the uncertainty in " + d.ask + " at " + Math.abs(place.lat).toFixed(1) + "N " + Math.abs(place.lon).toFixed(1) + "W at " + hours + " hours?"); });
+  box.replaceChildren(text("h2", new Date(d.date + "T12:00").toLocaleDateString([], {weekday: "long"}) + " near " + place.name + ": " + d.label), text("p", d.text), row);
+}
+// Go to the hour that matters most that day, on the map that explains it.
+function choose(d) {
+  dated = d.date; stop(); viewer().choose(d.panel);
+  const i = times().indexOf(d.lead);
+  if (i !== at) { at = i; remember(); drawHand(); }
+  show(); want(); drawDays();
+}
+
 // ---- Preparing ahead
 let ticking = 0;
 async function refresh() {
@@ -179,7 +268,7 @@ async function refresh() {
   try {
     const before = view === "maps" ? state(at) : "";
     status = await (await fetch("/api/progress")).json();
-    drawStates();
+    drawStates(); showDays();
     if (view === "maps" && viewer() && (state(at) !== before || state(at) === "failed")) show(); else if (view === "maps" && viewer() && state(at) === "ready") ahead();
     const current = status.stages.find(s => s.done + s.failed < s.total) || status.stages[status.stages.length - 1];
     if (current) {
@@ -200,7 +289,8 @@ const PAGES = {
   ask: ["Downloading the 31 ensemble members", "This takes a few minutes the first time for each run. After that it opens at once."],
   trend: ["Downloading the last nine runs of each model", "This takes a minute or two the first time for each forecast time. After that it opens at once."],
 };
-const area = () => place ? [place.lat, place.lon, $("radius").value].join() : $("region").value;
+let variable = "";  // for Trend to open with, when a day asks for one
+const area = () => (place ? [place.lat, place.lon, $("radius").value].join() : $("region").value) + (place && variable ? "," + variable : "");
 // The bar may pass many times on the way to the one wanted.
 let settling = 0;
 function soon() {
@@ -252,18 +342,20 @@ function controls() {
 }
 // Keep the valid time wherever the new choice has it.
 const nearest = (t = when.last) => times().reduce((best, _, i) => Math.abs(when(i) - t) < Math.abs(when(best) - t) ? i : best, 0);
-function open(next) {
+function open(next, field) {
+  variable = field || "";
   stop(); turn++; view = next; controls(); at = nearest();
   $("frame").hidden = view !== "maps"; $("askframe").hidden = $("trendframe").hidden = $("message").hidden = true;
   if (view === "ask") showPage(); else { drawBar(); show(); want(); }
+  showDays();
 }
 for (const v of ["maps", "trend", "ask"]) $(v).onclick = () => open(v);
 $("model").onchange = () => {
-  controls(); at = nearest(); remember(); drawBar(); show(); want();
+  controls(); at = nearest(); remember(); drawBar(); show(); want(); showDays();
 };
 $("cycle").onchange = () => {
   if (view === "ask") { showPage(); return; }
-  at = nearest(); remember(); drawBar(); show(); want();
+  at = nearest(); remember(); drawBar(); show(); want(); showDays();
 };
 const remember = () => { when.last = when(at); };
 $("region").onchange = () => { store("region", $("region").value); show(); };
@@ -272,7 +364,7 @@ $("radius").onchange = () => { store("radius", $("radius").value); show(); };
 // ---- Finding a place
 let list = [], active = 0, typing = 0;
 function setPlace(p) {
-  place = p; store("place", p); $("place").value = p ? p.name : ""; $("clear").hidden = !p; offer(null); controls(); show();
+  place = p; store("place", p); $("place").value = p ? p.name : ""; $("clear").hidden = !p; offer(null); controls(); show(); showDays();
 }
 function offer(found) {
   list = found || []; active = 0;
@@ -305,17 +397,20 @@ $("place").onblur = () => { offer(null); $("place").value = place ? place.name :
 $("place").onfocus = () => $("place").select();
 $("clear").onclick = e => { e.preventDefault(); setPlace(null); };
 
+function inquire(words) {
+  question = words;
+  // Keep the same run if the ensemble has it.
+  const cycle = $("cycle").value; view = "ask"; controls();
+  if (options.cycles.GEFS.includes(cycle)) $("cycle").value = cycle;
+  else question = question.replace(/at (\d+) hours/, (all, h) => "at " + Math.round((start(cycle) - start($("cycle").value)) / 3600e3 + +h) + " hours");
+  open("ask");
+}
 window.addEventListener("message", event => {
   if (event.origin !== window.location.origin) return;
   if (event.source === $("frame").contentWindow) {
     if (event.data.map) { fetched = ""; ahead(); }
     if (typeof event.data.ask === "string") {
-      question = event.data.ask;
-      // Keep the same run if the ensemble has it.
-      const cycle = $("cycle").value; view = "ask"; controls();
-      if (options.cycles.GEFS.includes(cycle)) $("cycle").value = cycle;
-      else question = question.replace(/at (\d+) hours/, (all, h) => "at " + Math.round((start(cycle) - start($("cycle").value)) / 3600e3 + +h) + " hours");
-      open("ask");
+      inquire(event.data.ask);
     }
   }
   if (event.source === $("askframe").contentWindow && event.data.ready) send();
