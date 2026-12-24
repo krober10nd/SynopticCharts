@@ -6,7 +6,7 @@ on:
     paths:
       - synoptic_charts/mixing.py
       - synoptic_charts/check.py
-      - evaluation/**
+      - evaluation/storms.py
       - .github/workflows/storms.yml
 permissions:
   contents: read

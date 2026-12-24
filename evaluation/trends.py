@@ -3,8 +3,9 @@
     python evaluation/trends.py run 0 6 results/     # part 0 of 6
     python evaluation/trends.py score results/
 
-Dates are fixed in advance, every 10 days over nearly four years, so no case was
-picked for its behavior. Each forecast is checked against the GFS analysis at
+Dates are fixed in advance, about every 10 days over nearly four years, so no
+case was picked for its behavior. The first sample, every 10 days at 12 UTC only,
+gave the same picture; this one moves through all four valid hours. Each forecast is checked against the GFS analysis at
 the valid time, over North America. Resampling is by date, since points and lead
 times on one date are not independent.
 """
@@ -16,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-DATES = [datetime(2023, 1, 5, 12) + timedelta(days=10 * k) for k in range(143)]  # to 24 Nov 2026
+DATES = [datetime(2023, 1, 8) + timedelta(days=10 * k, hours=6 * k) for k in range(141)]  # to 13 Dec 2026
 LEADS = [24, 48, 72, 96, 120]  # of the newest run
 BACK = 5  # runs used: the newest and the four before it
 FIELDS = {"z500": 1.0, "mslp": 1.0, "t850": 0.7}  # smallest change worth calling one
@@ -87,18 +88,18 @@ def run(part: int, parts: int, folder: str) -> None:
                 raw = files.read("GFS", date - timedelta(hours=age), age, SEARCH)
                 maps[age] = {"z500": raw["z"] / 10, "mslp": raw["mslp"] / 100, "t850": raw["t"] - 273.15}
         except Exception as error:
-            print(f"{date:%Y-%m-%d} left out: {error}")
+            print(f"{date:%Y-%m-%d-%H} left out: {error}")
             continue
         finally:
             files.close()
-        result = {}
+        result = {"day": date.timetuple().tm_yday, "hour": date.hour}
         for lead in LEADS:
             order = [lead + 6 * k for k in range(BACK)][::-1]
             stack = {f: np.stack([maps[a][f] for a in order]) for f in FIELDS}
             result[lead] = {f: statistics(stack[f], maps[0][f], weight, small) for f, small in FIELDS.items()}
             result[lead]["lows"] = lows(grid, stack, maps[0])
-        (out / f"{date:%Y-%m-%d}.json").write_text(json.dumps(result))
-        print(f"{date:%Y-%m-%d}", "z500 error", {k: round(v["z500"]["rmse"], 2) for k, v in result.items()}, flush=True)
+        (out / f"{date:%Y-%m-%d-%H}.json").write_text(json.dumps(result))
+        print(f"{date:%Y-%m-%d-%H}", "z500 error", {k: round(v["z500"]["rmse"], 2) for k, v in result.items() if k in LEADS}, flush=True)
         for old in (out / "cache").rglob("*.*"):  # runners have little disk
             if old.is_file():
                 old.unlink()
@@ -126,6 +127,29 @@ def gain(name):
     return value
 
 
+def link(cases: list) -> float:
+    """Correlation of jumpiness with error once the season is taken out of both.
+
+    Winter forecasts are both jumpier and less accurate, which alone would
+    make the two look related.
+    """
+    angle = 2 * np.pi * np.array([c["day"] for c in cases]) / 365.25
+    season = np.stack([np.ones(len(cases)), *(f(k * angle) for k in (1, 2) for f in (np.cos, np.sin))], axis=1)
+    left = []
+    for name in ("jump", "rmse"):
+        y = np.log([c[name] for c in cases])
+        left.append(y - season @ np.linalg.lstsq(season, y, rcond=None)[0])
+    return float(np.corrcoef(left)[0, 1])
+
+
+def relative(name):
+    """Typical error inside an area type, over the typical error everywhere."""
+    def value(cases):
+        a, b = (np.sum([c[k] for c in cases], axis=0) for k in (name, "last"))
+        return np.sqrt(a[3] / a[0]) / np.sqrt(b[3] / b[0])
+    return value
+
+
 def score(folder: str) -> None:
     data = [json.loads(p.read_text()) for p in sorted(Path(folder).rglob("20*.json"))]
     print(len(data), "dates of", len(DATES))
@@ -143,8 +167,16 @@ def score(folder: str) -> None:
                   f"  of 3 {interval(cases, gain('mean3'))}  of 5 {interval(cases, gain('mean5'))}")
         print(f"{field}: correlation of run-to-run change with error, date by date")
         for lead in LEADS:
+            cases = [{**d[str(lead)][field], "day": d["day"]} for d in data]
+            raw = interval(cases, lambda c: np.corrcoef([x["jump"] for x in c], [x["rmse"] for x in c])[0, 1])
+            print(f"  {lead:3d} h  {raw}  with the season removed {interval(cases, link)}")
+        print(f"{field}: error where the runs were steady, or swinging, over the error everywhere")
+        for lead in LEADS:
             cases = [d[str(lead)][field] for d in data]
-            print(f"  {lead:3d} h ", interval(cases, lambda c: np.corrcoef([x["jump"] for x in c], [x["rmse"] for x in c])[0, 1]))
+            print(f"  {lead:3d} h  steady {interval(cases, relative('steady'))}  swinging {interval(cases, relative('swinging'))}")
+        print(f"{field}: share that continues, by valid hour")
+        for lead in LEADS:
+            print(f"  {lead:3d} h ", "  ".join(f"{h:02d} UTC {slope('last')([d[str(lead)][field] for d in data if d['hour'] == h]):+.2f}" for h in (0, 6, 12, 18)))
     print("\nsurface lows: share of the last shift and of the last deepening that continues")
     for lead in LEADS:
         cases = [np.array(d[str(lead)]["lows"]).reshape(-1, 6) for d in data]

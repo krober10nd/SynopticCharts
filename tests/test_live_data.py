@@ -236,6 +236,29 @@ def test_trend_page(config):
     out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), "trend.html")
     write_trend_page(data, out)
     print("TREND MB", os.path.getsize(out) / 1e6)
+    import json
+    import subprocess
+    from pathlib import Path
+
+    import synoptic_charts
+
+    packed = config.output_dir / "trend.json"
+    packed.write_text(json.dumps(data))
+    script = f"""
+    const R = require('{Path(synoptic_charts.__path__[0])}/trend.js'), T = R.load(JSON.parse(require('fs').readFileSync('{packed}')));
+    const box = [-82, -66, 36, 47.5];
+    for (const field of Object.keys(T.quantities)) {{
+      const p = R.mostChanged(T, 'GFS', field, box);
+      console.log('TREND-PAGE', field, p.join(' '), Object.keys(T.systems).map(k => {{ const s = R.series(T, k, field, ...p); return k + ' ' + (s ? s.values.map(v => v.toFixed(1)).join(' ') + ' ' + s.kind + ' ' + s.steady.toFixed(2) : 'none'); }}).join(' | '),
+        '| models differ by', R.agreement(T, field, 'GFS', 'ECMWF', box).map(a => a[1].toFixed(1)).join(' '));
+    }}
+    for (const k of ['GFS', 'ECMWF']) for (const p of [[41, -72], R.mostChanged(T, k, 'z500', [-125, -66, 28, 52])]) {{
+      const t = R.trace(T.systems[k].origin, ...p);
+      console.log('TREND-PAGE trace', k, p.join(' '), 'to the start:', t.reachedStart, t.path.map(q => new Date(q.time).toISOString().slice(8, 13) + ' ' + q.lat + ' ' + q.lon + ' ' + q.value.toFixed(1)).join(' < '));
+    }}"""
+    done = subprocess.run(["node", "-e", script], capture_output=True, text=True)
+    print(done.stdout, done.stderr)
+    assert done.returncode == 0
     assert [r.system for r in found] == ["GFS", "ECMWF", "GEFS"]
     assert all(len(r.runs) >= 7 for r in found)
     # The mean and its spread are different files; swapping them would show here.

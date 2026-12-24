@@ -314,7 +314,8 @@ function describe(chain, runs) {
     if (Math.abs(s.left) >= 50) parts.push(Math.abs(s.left) + " km to the " + (s.left > 0 ? "left" : "right") + " of its path");
   } else if (s.km >= 50) parts.push(s.km + " km " + compass(s.east, s.north));
   if (Math.abs(s.strength) >= (low ? 1 : 0.5)) parts.push(low ? num(s.strength, 0) + " hPa " + (s.strength < 0 ? "deeper" : "shallower") : "vorticity " + num(s.strength, 1) + " × 10⁻⁵ s⁻¹ " + (s.strength > 0 ? "stronger" : "weaker"));
-  return "Since the " + stamp(runs[s.first]) + " run: " + (parts.length ? parts.join(", ") + "." : "within 50 km, and about as strong.");
+  return "Since the " + stamp(runs[s.first]) + " run: " + (parts.length ? parts.join(", ") + "." : "within 50 km, and about as strong.")
+    + (s.first ? " Earlier runs had nothing matching within 350 km." : "");
 }
 const inside = ([lat, lon]) => { const [a, b, c, d] = view.extent; return lon > a - 2 && lon < b + 2 && lat > c - 2 && lat < d + 2; };
 function chains() {

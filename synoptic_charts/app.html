@@ -78,7 +78,7 @@ async function show() {
   if (view === "maps") Object.assign(body, {model: $("model").value, region: $("region").value});
   const [what, expect] = {
     maps: ["Downloading and drawing the maps", "About half a minute the first time. After that it opens at once."],
-    trend: ["Downloading the last nine runs of each model", "This takes a few minutes the first time. After that it opens at once."],
+    trend: ["Downloading the last nine runs of each model", "This takes a minute or two the first time. After that it opens at once."],
     ask: ["Downloading the 31 ensemble members", "This takes a few minutes the first time. After that the page opens at once, and answers need no connection."],
   }[view];
   try {

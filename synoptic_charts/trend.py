@@ -34,7 +34,9 @@ SYSTEMS = {
     "ECMWF": "European Centre",
     "GEFS": "Global Ensemble mean",
 }
-LINK_KM = 600.0  # farthest a center may move between runs and still be the same one
+LINK_KM = 350.0  # farthest a center may move between runs and still be the same one
+TRAVEL_KM = 600.0  # farthest it may travel in 6 hours of one run
+WEAKEST_TROUGH = 3.0  # vorticity, 1e-5 per second; below this it is hard to follow
 MIN_SPEED = 4.0  # m/s; slower systems have no useful direction of travel
 
 # Names in the files, by the name used here.
@@ -131,7 +133,7 @@ def find_systems(grid: SphereGrid, z500: np.ndarray, mslp: np.ndarray) -> List[F
     # An open trough has no closed contour in height, but does in vorticity.
     u, v = grid.geostrophic_wind(grid.smooth(z500, 250) * 10)
     add("trough", grid.smooth(grid.vorticity(u, v), 100), 1.0e-5, -1, 1e5)
-    return found
+    return [f for f in found if f.kind == "low" or f.strength >= WEAKEST_TROUGH]
 
 
 def distance_km(lat1, lon1, lat2, lon2):
@@ -179,7 +181,7 @@ def follow(by_run: Sequence[Sequence[Feature]]) -> List[Chain]:
 def add_motion(chains: Sequence[Chain], before: Sequence[Feature], after: Sequence[Feature]) -> None:
     """Direction and speed of travel in the newest run, from 6 h either side."""
     now = [c.places[-1] for c in chains]
-    links = {-1: _pair(before, now, LINK_KM), 1: _pair(after, now, LINK_KM)}
+    links = {-1: _pair(before, now, TRAVEL_KM), 1: _pair(after, now, TRAVEL_KM)}
     for k, chain in enumerate(chains):
         a = before[links[-1][k]] if k in links[-1] else now[k]
         b = after[links[1][k]] if k in links[1] else now[k]
