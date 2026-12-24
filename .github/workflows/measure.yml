@@ -1,0 +1,13 @@
+name: measure
+on:
+  push:
+    branches: [agreement]
+    paths: [measure.py]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python measure.py
