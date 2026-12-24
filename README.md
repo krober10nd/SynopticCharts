@@ -44,6 +44,12 @@ be offered are deleted.
 map centers there, and only features within that distance are picked out. Scroll or pinch to
 zoom; more cities appear as you get closer.
 
+**Days.** With a place chosen, a row of days shows the weather there: high and low, precipitation,
+gusts, and an icon for whatever affects people most. Click a day and the map jumps to the hour
+that matters, on the chart that explains it, with a few sentences on what is happening and why.
+From there you can see how it changed from run to run, or ask what drives the uncertainty. The
+words are assembled from the same numbers the charts draw; no language model is involved.
+
 **Maps.**
 
 | Map | Shows |
@@ -140,6 +146,11 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
   the GFS worse at every range, by 10 to 28%. From three days out, a sixth to a third of the last
   change was undone by the outcome, even after a steady trend. Forecasts that jumped more did tend
   to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).
+- **Days.** Precipitation type comes from the wet-bulb profile (Bourgouin 2000), which has few levels
+  in the European model. Snow depth assumes 10 to 1. Cloud above about 650 mb is not counted. Levels
+  for wind, cold and heat are general ones, not the local National Weather Service criteria. None of
+  this has been scored against observations yet. "Thunderstorms possible" means instability while it
+  rains; it does not judge how severe they could be.
 - **Wind mixing.** In eight past Northeast windstorms the average error was 7.9 kt, against
   9.2 kt for the GFS gust. It did better with a strong jet and worse with less than 50 kt aloft.
   A fixed 56% of the strongest wind aloft did nearly as well. Scores are in

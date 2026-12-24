@@ -352,6 +352,24 @@ def profile_data(path: Path, lat: float, lon: float) -> dict:
     return pack_columns(stored.columns, {"extent": [lon - 0.1, lon + 0.1, lat - 0.1, lat + 0.1]}, stored.coarse_levels)
 
 
+def days(library: Library, model: str, cycle: str, lat: float, lon: float, metric: bool) -> dict:
+    """Each day of a run at a place, from the times that are ready."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from .daily import days_at, read_moment
+
+    if model not in MODELS:
+        raise InvalidParameterError("Unknown model")
+    leads = lead_times(model)
+    keys = [key_of(normalize({"kind": "maps", "model": model, "cycle": cycle, "lead": t})) for t in leads]
+    paths = [str(library.path(k)) if library.state(k) == "ready" else None for k in keys]
+    # Unpacking is most of the work, and runs side by side; the results are kept.
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda p: read_moment(p, round(lat, 3), round(lon, 3)), [p for p in paths if p]))
+    return {"ready": sum(p is not None for p in paths),
+            "days": days_at(paths, leads, datetime.strptime(cycle, "%Y%m%d%H"), lat, lon, metric)}
+
+
 _lines_lock = threading.Lock()
 
 
@@ -437,6 +455,9 @@ def make_handler(library: Library):
                 self._json(library.status(query.get("key", "")))
             elif path == "/region":
                 self._json(viewer.projection(viewer.LambertMap(read_region(query))))
+            elif re.fullmatch(r"/days/[a-z]+-\d{10}", path):
+                model, cycle = path[6:].split("-")
+                self._json(days(library, model.upper(), cycle, *read_point(query), query.get("units") == "metric"))
             elif path == "/cities":
                 self._json(viewer.load_cities())
             elif path == "/places":

@@ -98,16 +98,18 @@ function recall() {
   let kept = null;
   if (inApp) try { kept = JSON.parse(sessionStorage.getItem("trend")); } catch (e) { /* nothing kept */ }
   if (!kept) return;
-  if (T.quantities[kept.field]) state.field = kept.field;
+  // A variable in a new address was asked for just now.
+  if (T.quantities[kept.field] && (kept.area === location.hash || location.hash.split(",").length < 4)) state.field = kept.field;
   if (T.systems[kept.system]) state.system = kept.system;
   state.mode = kept.mode;  // checked when the buttons are made
   if (kept.area !== location.hash) return;
   if (kept.place) { state.place = kept.place; state.moved = true; }
   if (kept.zoom) [chart.k, chart.x, chart.y] = kept.zoom;
 }
-// The address ends in a region, or a latitude, longitude and radius in km.
+// The address ends in a region, or a latitude, longitude and radius in km, then perhaps a variable.
 function choose(text) {
-  const [lat, lon, km] = text.split(",").map(Number);
+  const parts = text.split(","), [lat, lon, km] = parts.map(Number);
+  if (T.quantities[parts[3]]) state.field = parts[3];
   state.chain = null; state.moved = false; limits = {};
   if (km > 0 && Math.abs(lat) < 80) {
     const tall = km / 111.2, wide = tall / Math.cos(lat * Math.PI / 180);

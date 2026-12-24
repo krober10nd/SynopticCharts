@@ -187,6 +187,14 @@ def test_maps_and_profile_for_a_region_and_a_place(server):
     assert min(abs(x - 40.9) for x in profile["lat"]) <= 0.5 and profile["levels"] > 3
 
 
+def test_days_at_a_place(server):
+    days = server("GET", "/days/gfs-2026122200?lat=40.9&lon=-73.6")[1]
+    assert days["ready"] == 0 and len(days["days"]) >= 5 and all("icon" not in d for d in days["days"])
+    assert server("GET", "/days/nam-2026122200?lat=40.9&lon=-73.6")[0] == 400
+    assert server("GET", "/days/gfs-2026122200?lat=64&lon=-150")[0] == 400
+    assert server("GET", "/days/gfs-2026139900?lat=40.9&lon=-73.6")[0] == 400
+
+
 def test_two_readers_do_not_share_marks(server):
     """Marking for one region must not change what another is given."""
     key = server("POST", "/api/build", MAPS)[1]["key"]
