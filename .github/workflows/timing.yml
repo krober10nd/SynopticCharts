@@ -1,0 +1,12 @@
+name: timing
+on:
+  push:
+    branches: [cloud-timing]
+permissions:
+  contents: read
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python timing.py
