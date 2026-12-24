@@ -150,6 +150,35 @@ def test_cloud(config, model):
         assert cloud.min() >= -0.1 and 50 < cloud.max() <= 100.1
 
 
+def test_official_warnings():
+    from synoptic_charts.official import places_to_ask, warnings_at
+
+    for name, lat, lon in (("Glen Cove", 40.891, -73.651), ("Montauk", 41.048, -71.946), ("Buffalo", 42.89, -78.88), ("Denver", 39.74, -104.99), ("Toronto", 43.7, -79.42)):
+        found = warnings_at(lat, lon)
+        print("OFFICIAL", name, found["state"], [(round(a, 3), round(o, 3)) for a, o in places_to_ask(lat, lon)],
+              [(a["event"], a["end"], a["water"]) for a in found["alerts"]])
+        assert found["state"] == ("outside" if name == "Toronto" else "ok")
+    # Its stored point is in Long Island Sound, so the nearest land must be asked about too.
+    assert len(places_to_ask(40.891, -73.651)) == 2
+
+
+def test_members(config, tmp_path):
+    """One time of the whole ensemble; and at a place, numbers that make sense."""
+    import time
+
+    from synoptic_charts.members import read, save_time
+
+    begun = time.time()
+    save_time(CYCLE, 24, tmp_path / "m.npz")
+    print("MEMBERS", round(time.time() - begun), "s,", round(os.path.getsize(tmp_path / "m.npz") / 1e6, 1), "MB kept")
+    for name, lat, lon in (("Glen Cove", 40.89, -73.65), ("Duluth", 46.79, -92.1), ("Seattle", 47.61, -122.33)):
+        got = read(str(tmp_path / "m.npz"), lat, lon)
+        print("MEMBERS", name, len(got), {k: [round(min(m[k] for m in got.values()), 1), round(max(m[k] for m in got.values()), 1)] for k in got["gec00"]})
+        assert len(got) >= 25
+        for m in got.values():
+            assert 0 <= m["gust"] < 150 and -70 < m["cold"] <= m["hot"] + 1 < 60 and 0 <= m["rain"] + m["snow"] + m["ice"] < 200
+
+
 def _draw_trend(address, picture):
     """Open a page of successive runs in a browser, and read what it says."""
     import html
@@ -227,7 +256,7 @@ def test_app_from_the_command_line(tmp_path):
             days = get(f"/days/gfs-{cycle}?lat={lat}&lon={lon}")["days"]
             print("DAYS", name, round(time.time() - asked, 1), "s")
             for d in days:
-                print("DAYS  ", d["date"], d.get("icon"), d.get("also"), d.get("high"), d.get("low"), d.get("wet"), d.get("gust"), d.get("panel"), d.get("lead"), "|", d.get("text"))
+                print("DAYS  ", d["date"], d["members"], d.get("icon"), d.get("also"), d.get("high"), d.get("low"), d.get("wet"), d.get("gust"), d.get("panel"), d.get("lead"), "|", d.get("text"))
             assert len(days) >= 5 and all(d["icon"] and "nan" not in d["text"] for d in days)
             assert all(-60 < int(d["low"][:-1].replace("−", "-")) <= int(d["high"][:-1].replace("−", "-")) < 120 for d in days)
         # Successive runs, at the front of the queue, while the rest goes on.
