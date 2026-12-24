@@ -58,6 +58,22 @@ def test_official_snowfall_decides_snow():
     assert "snow" not in days.observed_day(day_of(light), DAY, {})["icons"]
 
 
+def test_the_official_total_is_divided_between_kinds():
+    wet = {15: {"p01i": "0.30", "wx": "FZRA"}, 16: {"p01i": "0.10", "wx": "SN"}}
+    amounts = days.observed_day(day_of(wet), DAY, {"precip": 0.2})["amounts"]
+    assert amounts["freezing rain"] == pytest.approx(0.15 * 25.4) and amounts["snow"] == pytest.approx(0.05 * 25.4)
+    # A gauge that caught nothing still leaves the kinds that were reported.
+    amounts = days.observed_day(day_of({15: {"wx": "+SN BLSN"}}), DAY, {"precip": 1.0})["amounts"]
+    assert amounts["snow"] == pytest.approx(25.4) and sum(amounts.values()) == pytest.approx(25.4)
+    assert sum(days.observed_day(day_of(wet), DAY, {"precip": 0.0})["amounts"].values()) == 0
+
+
+def test_looking_every_3_hours_misses_a_peak():
+    # The report at 1951 UTC falls between the looks at 18 and 21 UTC; the one at 2051 is taken for 21 UTC.
+    seen = days.observed_day(day_of({19: {"tmpf": "45"}, 20: {"tmpf": "40"}}), DAY, {})
+    assert seen["high"] == 45 and seen["looks"] == [40, 30]
+
+
 def test_a_day_with_gaps_is_left_out():
     assert days.observed_day(day_of({h: {"tmpf": "M"} for h in range(8, 14)}), DAY, {}) is None
 
@@ -68,7 +84,7 @@ def test_scores(tmp_path, capsys):
                 "felt": [-10, 0], "storm": False, "icons": icons}
 
     def seen(icons, gust, snow, high, snowfall):
-        return {**one(icons, gust, snow, high), "snowfall": snowfall, "official": {"high": high, "low": 21, "precip": snow / 25.4, "snow": snowfall}}
+        return {**one(icons, gust, snow, high), "snowfall": snowfall, "measured": snow, "looks": [high, 20], "official": {"high": high, "low": 21, "precip": snow / 25.4, "snow": snowfall}}
 
     rows = [
         {"day": "2024-02-13", "ahead": 1, "station": "BOS", "forecast": one(["snow", ""], 30, 25.4, 33), "observed": seen(["snow", ""], 45, 12.7, 35, 6.0)},

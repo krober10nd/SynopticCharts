@@ -16,6 +16,11 @@ Everything here was settled before any result was seen:
   catch too little snow. A thunderstorm counts when the airport reported one.
 * Sky cover is not scored: airports do not see cloud above 12,000 feet.
 
+One rule about the observations changed after the first run. Hourly gauge readings
+were sometimes far off (11 inches in freezing rain where the official total was
+1.6), so the official daily total is used, and the hourly reports only divide it
+between rain, snow, sleet and freezing rain.
+
 If the day view is changed because of these scores, add fresh days to test it.
 """
 
@@ -159,16 +164,32 @@ def observed_day(reports: list, day: date, official: dict, zone=ZONE):
             kinds = _kinds(" ".join(r["codes"] for r in group), celsius)
             for kind in kinds:
                 amounts[kind] += liquid / len(kinds)
+    measured, liquid = sum(amounts.values()), official.get("precip")
+    if liquid is not None and measured > 0:
+        amounts = {k: v * liquid * INCH / measured for k, v in amounts.items()}
+    elif liquid:
+        celsius = [(r["tmpf"] - 32) / 1.8 for r in warm]
+        kinds = _kinds(" ".join(r["codes"] for r in mine), sum(celsius) / len(celsius))
+        amounts = {k: liquid * INCH / len(kinds) * (k in kinds) for k in KINDS}
     gusts = [v for r in reports for t, v in r["winds"] if here(t).date() == day]
     felt = [float(feels_like((r["tmpf"] - 32) / 1.8, r["sknt"], r["relh"])) for r in warm
             if r["sknt"] is not None and r["relh"] is not None]
     if not gusts or not felt:
         return None
     high, low = max(r["tmpf"] for r in warm), min(r["tmpf"] for r in warm)
+    # The same day seen only at the forecast's times, every 3 hours.
+    looks = []
+    for h in range(0, 48, 3):
+        t = datetime(day.year, day.month, day.day) + timedelta(hours=h)
+        if here(t - timedelta(minutes=1)).date() == day:
+            near = min(warm, key=lambda r: abs(r["time"] - t))
+            if abs(near["time"] - t) <= timedelta(minutes=40):
+                looks.append(near["tmpf"])
     snowfall = official.get("snow")
     judged = dict(amounts) if snowfall is None else {**amounts, "snow": snowfall * INCH / 10}
     seen = {"high": high, "low": low, "gust": max(gusts), "amounts": amounts, "felt": [min(felt), max(felt)],
-            "storm": any("TS" in r["codes"] for r in mine), "snowfall": snowfall, "official": official}
+            "storm": any("TS" in r["codes"] for r in mine), "snowfall": snowfall, "official": official,
+            "measured": measured, "looks": [max(looks), min(looks)] if len(looks) == 8 else None}
     seen["icons"] = impacts(judged, seen["storm"], seen["gust"], *seen["felt"])
     return seen
 
@@ -294,10 +315,15 @@ def score(folder: str) -> dict:
     data = [r for p in sorted(Path(folder).rglob("????-??-??.json")) for r in json.loads(p.read_text())]
     first = {(r["day"], r["station"]): r["observed"] for r in data}.values()
     print("Check of the observations: own reading of the reports minus the official daily report")
-    for name, own in (("high", lambda o: o["high"]), ("low", lambda o: o["low"]), ("precip", total)):
+    for name, own in (("high", lambda o: o["high"]), ("low", lambda o: o["low"]), ("precip", lambda o: o["measured"] / INCH)):
         d = np.array([own(o) - o["official"][name] for o in first if o["official"].get(name) is not None])
         if d.size:
             print(f"  {name}: n={d.size}, average {d.mean():+.2f}, typical {np.abs(d).mean():.2f}, largest {np.abs(d).max():.2f}")
+    print("Seen only every 3 hours, as the forecast is, minus the official daily report")
+    for i, name in enumerate(("high", "low")):
+        d = np.array([o["looks"][i] - o["official"][name] for o in first if o["looks"] and o["official"].get(name) is not None])
+        if d.size:
+            print(f"  {name}: n={d.size}, average {d.mean():+.2f}")
     result = {}
     for group, days in (("STORMS", set(STORMS)), ("ORDINARY", set(ORDINARY))):
         for ahead in AHEAD:
