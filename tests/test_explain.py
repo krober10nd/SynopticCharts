@@ -1,5 +1,6 @@
 """Examples must be where the concept really is, on a storm we built."""
 
+import base64
 import json
 import re
 from datetime import datetime
@@ -8,9 +9,9 @@ import numpy as np
 import pytest
 
 from synoptic_charts.dynamics import SphereGrid
-from synoptic_charts.explain import FIELDS, SPECS, SURFACE_FIELDS, explain_fields, find_examples
+from synoptic_charts.explain import FIELDS, SPECS, SURFACE_FIELDS, explain_fields, find_examples, mark, place_region
 from synoptic_charts.reminders import REMINDERS
-from synoptic_charts.viewer import LambertMap, write_page
+from synoptic_charts.viewer import LambertMap, describe_panel, write_page
 
 REGION = {
     "extent": [-90.0, -60.0, 32.0, 50.0],
@@ -104,14 +105,35 @@ def test_projection_round_trip():
     np.testing.assert_allclose(back[1], lon)
 
 
+def page_data(path):
+    text = path.read_text(encoding="utf-8")
+    return text, json.loads(re.search(r"const page = (.*);  // one time", text).group(1))
+
+
 def test_page_is_complete(tmp_path):
     path = tmp_path / "page.html"
     write_page(explanation(), path, lines=[])
-    text = path.read_text(encoding="utf-8")
-    data = json.loads(re.search(r"const panels = (.*);\n", text).group(1))
-    assert [p["title"] for p in data] == ["Surface"] + [s.title for s in SPECS]
-    assert all(p["views"][0]["image"] and p["reminder"]["Careful"] for p in data)
+    text, page = page_data(path)
+    assert [p["title"] for p in page["panels"].values()] == ["Surface"] + [s.title for s in SPECS]
+    for p in page["panels"].values():
+        assert p["reminder"]["Careful"] and len(p["colors"]) == len(p["levels"]) + 1
+        assert {v["field"] for v in p["views"]} | {line["field"] for line in p["lines"]} <= set(p["fields"])
     assert "http://" not in text.replace("http://www.w3.org/2000/svg", "") and "https://" not in text
+
+
+def test_packed_field_is_the_field():
+    """Undo what the page is given, and compare with the grid."""
+    result = explanation()
+    p = describe_panel(result, "temperature_advection", LambertMap(REGION))
+    g, f = p["grid"], p["fields"]["Total"]
+    raw = np.frombuffer(base64.b64decode(f["data"]), "<i2").reshape(g["rows"], g["columns"])
+    lat, lon = g["south"] + g["step"][0] * np.arange(g["rows"]), g["west"] + g["step"][1] * np.arange(g["columns"])
+    truth = panel(result, "temperature_advection")
+    i, j = np.searchsorted(result.grid.lat, lat - 0.01), np.searchsorted(result.grid.lon, lon - 0.01)
+    expected = truth.result.total[np.ix_(i, j)] * truth.spec.scale
+    np.testing.assert_allclose(raw * f["scale"] + f["offset"], expected, atol=1e-3)
+    # The map's corners must be covered.
+    assert lat[0] < 32 and lat[-1] > 50 and lon[0] < -90 and lon[-1] > -60
 
 
 def test_surface_low_is_marked_where_it_is():
@@ -149,11 +171,28 @@ def test_mixing_map_marks_the_wind_and_its_error():
 def test_page_with_mixing(tmp_path):
     path = tmp_path / "page.html"
     write_page(with_mixing(), path, lines=[])
-    text = path.read_text(encoding="utf-8")
-    assert '"title": "Wind mixing"' in text and "$profile" not in text
+    text, page = page_data(path)
+    assert page["panels"]["mixing"]["title"] == "Wind mixing" and page["profiles"] and "$profile" not in text
 
 
 def test_jet_trapped_above_an_inversion_is_not_marked():
     result = with_mixing(inversion=0.012)
     assert result.mixed.jet.max() * 1.94 > 70
     assert result.mixing_examples == []
+
+
+def test_a_place_keeps_examples_within_its_radius():
+    result = with_mixing()
+    whole = [(e.lat, e.lon) for p in result.panels for e in p.examples]
+    mark(result, place_region(41, -72, 400))
+    near = [(e.lat, e.lon) for p in result.panels for e in p.examples] + [(e.lat, e.lon) for e in result.mixing_examples]
+    assert near and near != whole
+    for lat, lon in near:
+        assert np.hypot((lat - 41) * 111.2, (lon + 72) * 111.2 * np.cos(np.radians(41))) < 410
+
+
+def test_a_place_is_the_middle_of_its_map():
+    view = LambertMap(place_region(40.9, -73.6, 400))
+    x, y = view.forward(40.9, -73.6)
+    assert abs(x - 0.5) < 0.01 and abs(y - 0.5) < 0.02
+    assert abs(view.width * 6371 / 800 - 1) < 0.1

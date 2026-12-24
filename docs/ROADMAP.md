@@ -32,26 +32,29 @@ Next to the card, the viewer marks the clearest example of the concept on the
 chart being read, with an outline and its measured values. If nothing on the
 chart is strong enough, it says so.
 
-## Pull requests
+## Steps
 
-1. **Foundation.** Packaging, pressure centers, accumulated precipitation,
+What each past pull request did is in the [changelog](../CHANGELOG.md).
+
+1. **Foundation** (done). Packaging, pressure centers, accumulated precipitation,
    removal of MetPy, tests.
-2. **Dynamics core.** Spherical derivatives, vorticity and its
+2. **Dynamics core** (done). Spherical derivatives, vorticity and its
    advection, Q-vectors, frontogenesis, each with its
    reminder card.
 3. **Features.** Jets, troughs, fronts and moisture plumes, with outlines,
    strength and tracks.
-4. **Ask what drives the uncertainty.** A question box on the map. Name a
+4. **Ask what drives the uncertainty** (done). A question box on the map. Name a
    variable, place and time; the page finds the earlier features that go with the
    ensemble spread, outlines them, and says how much they explain when tested on
    members left out. The box only reads the question. Every statement about the
    weather is computed. Later: the European ensemble.
-5. **Wind mixing.** How much of a low-level jet could reach the surface. Tap a place for
+5. **Wind mixing** (done). How much of a low-level jet could reach the surface. Tap a place for
    its profile. Scored on past storms with `evaluation/storms.py`: ahead of the GFS gust
    with a strong jet, behind it with a modest one, and barely ahead of a fixed 56% of the
    jet. Later: a method that clearly beats both, scored on fresh storms.
 6. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
 7. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
-   maps, marked examples, reminders and questions. To come: the discussion reader and
+   maps, marked examples, reminders, questions, a time bar over runs prepared ahead, zoom,
+   and maps centered on a place. To come: the discussion reader and
    feature tracks inside it.

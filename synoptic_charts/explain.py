@@ -109,7 +109,7 @@ class Explanation:
     model: str
     cycle: datetime
     lead_time: int
-    region: dict
+    region: dict  # where examples are looked for, and what a map shows
     grid: SphereGrid
     panels: List[Panel]
     surface: Optional[Surface] = None
@@ -165,11 +165,11 @@ def find_examples(
     return found
 
 
-def _distance_km(lat1, lon1, lat2, lon2) -> float:
+def _distance_km(lat1, lon1, lat2, lon2):
     p1, p2 = np.radians(lat1), np.radians(lat2)
     h = (np.sin((p2 - p1) / 2) ** 2
          + np.cos(p1) * np.cos(p2) * np.sin(np.radians(lon2 - lon1) / 2) ** 2)
-    return float(2 * EARTH_RADIUS_M / 1e3 * np.arcsin(np.sqrt(h)))
+    return 2 * EARTH_RADIUS_M / 1e3 * np.arcsin(np.sqrt(h))
 
 
 def format_place(lat: float, lon: float) -> str:
@@ -231,10 +231,6 @@ def explain_fields(
         region: Entry from ``REGIONS``.
     """
     grid = SphereGrid(lat, lon)
-    weights = np.broadcast_to(grid.cos, (grid.lat.size, grid.lon.size))
-    west, east, south, north = region["extent"]
-    LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
-    inside = (LON > west) & (LON < east) & (LAT > south) & (LAT < north)
     surface_hpa = np.asarray(fields[("pressure", None)]) / 100.0
 
     panels = []
@@ -252,19 +248,54 @@ def explain_fields(
         ground = lowest < spec.level
         for array in (result.total, *result.terms.values()):
             array[ground] = np.nan
-        panels.append(Panel(spec, result, smooth["height"], smooth.get("temperature"),
-                            find_examples(grid, result.total * spec.scale, inside, spec.floor)))
+        panels.append(Panel(spec, result, smooth["height"], smooth.get("temperature")))
 
+    surface = _surface(grid, fields, precipitation_hours) if ("mslp", None) in fields else None
+    explanation = Explanation(model, cycle, lead_time, region, grid, panels, surface)
+    mark(explanation, region)
+    return explanation
+
+
+def inside_region(grid: SphereGrid, region: dict) -> np.ndarray:
+    """Grid points in a region: its extent, or its circle if it has one."""
+    LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
+    if "circle" in region:
+        lat, lon, km = region["circle"]
+        return _distance_km(LAT, LON, lat, lon) <= km
+    west, east, south, north = region["extent"]
+    return (LON > west) & (LON < east) & (LAT > south) & (LAT < north)
+
+
+def mark(explanation: Explanation, region: dict, only: Optional[str] = None) -> None:
+    """Find and describe the clearest examples inside a region, on every map or only one."""
+    grid, panels = explanation.grid, explanation.panels
+    explanation.region = region
+    inside = inside_region(grid, region)
+    weights = np.broadcast_to(grid.cos, inside.shape)
     for panel in panels:
+        if only not in (None, panel.spec.key):
+            continue
+        panel.examples = find_examples(grid, panel.result.total * panel.spec.scale, inside, panel.spec.floor)
         for example in panel.examples:
             _describe(example, panel, panels, weights)
-    surface = _surface(grid, fields, inside, precipitation_hours) if ("mslp", None) in fields else None
-    return Explanation(model, cycle, lead_time, region, grid, panels, surface)
+    if explanation.surface is not None and only in (None, "surface"):
+        explanation.surface.centers = _centers(grid, explanation.surface.mslp, inside)
+    if explanation.mixed is not None and only in (None, "mixing"):
+        explanation.mixing_examples = _mixing_examples(explanation, inside)
 
 
-def _surface(grid: SphereGrid, fields, inside: np.ndarray, hours: int) -> Surface:
-    mslp = grid.smooth(fields[("mslp", None)], 50)
-    centers = []
+def place_region(lat: float, lon: float, km: float) -> dict:
+    """A region centered on a place, reaching ``km`` from it."""
+    tall = km / 111.2
+    wide = tall / np.cos(np.radians(lat))
+    return {
+        "name": "Around a place", "extent": [lon - wide, lon + wide, lat - tall, lat + tall], "circle": (lat, lon, km),
+        "projection_params": {"central_longitude": lon, "standard_parallels": (lat - 0.6 * tall, lat + 0.6 * tall)},
+    }
+
+
+def _centers(grid: SphereGrid, mslp: np.ndarray, inside: np.ndarray) -> List[Tuple[str, float, float, float]]:
+    centers: List[Tuple[str, float, float, float]] = []
     for letter, sign in (("L", 1), ("H", -1)):
         found = [(float(mslp[i, j]), i, j)
                  for i, j in find_closed_minima(sign * mslp, grid.lat, grid.lon, 2.0) if inside[i, j]]
@@ -275,25 +306,30 @@ def _surface(grid: SphereGrid, fields, inside: np.ndarray, hours: int) -> Surfac
             if all(_distance_km(lat, lon, k[1], k[2]) > 400 for k in kept):
                 kept.append((letter, lat, lon, value))
         centers += kept[:3]
+    return centers
+
+
+def _surface(grid: SphereGrid, fields, hours: int) -> Surface:
+    mslp = grid.smooth(fields[("mslp", None)], 50)
     thickness = grid.smooth(fields[("height", 500)] - fields[("height", 1000)], 50) / 10
-    return Surface(mslp, thickness, fields.get(("precipitation", None)), hours, centers)
+    return Surface(mslp, thickness, fields.get(("precipitation", None)), hours, [])
 
 
 def add_mixing(explanation: Explanation, columns: Columns, coarse_levels: bool = False) -> None:
     """Add the wind mixing map and the profiles behind it."""
-    grid = explanation.grid
-    mixed = mix(columns)
-    west, east, south, north = explanation.region["extent"]
-    LAT, LON = np.meshgrid(grid.lat, grid.lon, indexing="ij")
-    inside = (LON > west) & (LON < east) & (LAT > south) & (LAT < north)
+    explanation.columns, explanation.mixed, explanation.coarse_levels = columns, mix(columns), coarse_levels
+    explanation.mixing_examples = _mixing_examples(explanation, inside_region(explanation.grid, explanation.region))
+
+
+def _mixing_examples(explanation: Explanation, inside: np.ndarray) -> List[Example]:
+    grid, mixed, columns = explanation.grid, explanation.mixed, explanation.columns
     examples = find_examples(grid, mixed.wind * KNOTS, inside, 35, fraction=MIXING_FRACTION)
     for e in examples:
         i, j = np.argmin(np.abs(grid.lat - e.lat)), np.argmin(np.abs(grid.lon - e.lon))
         e.sentence = describe_mixing(*(float(getattr(mixed, n)[i, j]) for n in ("wind", "jet")))
         if columns.gust is not None and np.isfinite(columns.gust[i, j]):
             e.sentence += f" The model’s own gust is {columns.gust[i, j] * KNOTS:.0f} kt."
-    explanation.columns, explanation.mixed = columns, mixed
-    explanation.mixing_examples, explanation.coarse_levels = examples, coarse_levels
+    return examples
 
 
 def describe_mixing(wind, jet) -> str:
@@ -323,6 +359,26 @@ def fetch_columns(downloader, model: str, crop: Callable) -> Optional[Columns]:
     return make_columns(lat, lon, levels, *(crop(profile[n])[0] for n in ("height", "temperature", "q", "u", "v")), surface)
 
 
+def explain_time(time, region: dict, model: str, cycle: datetime, lead_time: int) -> Explanation:
+    """Explain one downloaded time (``data.fields.TimeFields``)."""
+    fields = {key: time.aloft[key] for key in FIELDS + [("height", 1000)] if key[1] is not None}
+    fields[("pressure", None)] = time.near["pressure"]
+    fields[("mslp", None)] = time.near["mslp"]
+    if time.precipitation is not None:
+        fields[("precipitation", None)] = time.precipitation
+    explanation = explain_fields(fields, time.lat, time.lon, region, model, cycle, lead_time, time.hours)
+
+    levels, names = LEVELS[model], ("height", "temperature", "q", "u", "v")
+    missing = [f"{n} {p}" for n in names for p in levels if (n, p) not in time.aloft]
+    missing += [n for n in ("temperature", "q", "u", "v") if n not in time.near]
+    if missing:
+        logger.warning(f"No wind mixing map; {model} lacks {', '.join(missing)}")
+        return explanation
+    profile = (np.stack([time.aloft[(n, p)] for p in levels]) for n in names)
+    add_mixing(explanation, make_columns(time.lat, time.lon, levels, *profile, time.near), model == "ECMWF")
+    return explanation
+
+
 def create_explanation(
     model: str,
     forecast_cycle: datetime,
@@ -338,52 +394,14 @@ def create_explanation(
     """
     from .config import Config
     from .constants import REGIONS
-    from .data import ModelDownloader
-    from .exceptions import DataFetchError, InvalidParameterError
+    from .data.fields import fetch_time
+    from .exceptions import InvalidParameterError
     from .viewer import write_page
 
     if region not in REGIONS:
         raise InvalidParameterError(f"Unknown region '{region}'. Available: {', '.join(REGIONS)}")
-    downloader = ModelDownloader(model, forecast_cycle, config or Config(), lead_time)
-
-    # Ten degrees of margin keeps edge differences and smoothing off the map.
-    west, east, south, north = REGIONS[region]["extent"]
-    margin = 10.0
-    downloads = {key: downloader.fetch_field(*key) for key in FIELDS + [("height", 1000)]}
-    mslp = downloader.fetch_mslp()
-    downloads[("mslp", None)] = mslp[list(mslp.data_vars)[0]] if mslp is not None else None
-    for (name, level), data in downloads.items():
-        if data is None:
-            raise DataFetchError(
-                f"{model} {forecast_cycle:%d %b %H} UTC has no {name} at {level or 'the surface'} for "
-                f"{lead_time} hours. The run may not be published yet."
-            )
-    hours = 0
-    if lead_time > 0:
-        step = downloader.fetch_precipitation_accumulation_increment()
-        if step is not None:
-            downloads[("precipitation", None)] = step["precip_step"]
-            hours = lead_time - max(t for t in downloader.available_lead_times if t < lead_time)
-
-    def crop(data):
-        data = data.sortby("lat").sel(
-            lat=slice(south - margin, north + margin), lon=slice(west - margin, east + margin)
-        )
-        return np.asarray(data.values, dtype=float), data["lat"].values, data["lon"].values
-
-    fields, axes = {}, None
-    for (name, level), data in downloads.items():
-        fields[(name, level)], *found = crop(data)
-        if axes is None:
-            axes = found
-        elif fields[(name, level)].shape != (axes[0].size, axes[1].size):
-            raise DataFetchError(f"{model} {name} at {level} is on a different grid")
-    explanation = explain_fields(
-        fields, *axes, REGIONS[region], model, forecast_cycle, lead_time, hours
-    )
-    columns = fetch_columns(downloader, model, crop)
-    if columns is not None:
-        add_mixing(explanation, columns, coarse_levels=model == "ECMWF")
+    time = fetch_time(model, forecast_cycle, lead_time, config or Config())
+    explanation = explain_time(time, REGIONS[region], model, forecast_cycle, lead_time)
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_page(explanation, path)

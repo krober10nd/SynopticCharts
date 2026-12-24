@@ -1,8 +1,16 @@
-<img src="docs/images/logo.svg" alt="SynopticCharts" width="420" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+  <img src="docs/images/logo.svg" alt="SynopticCharts" width="460">
+</picture>
 
 SynopticCharts explains a forecast instead of only plotting it. It marks the features
 that matter on each map, shows what drives the uncertainty, and reminds you of the
 dynamics when you ask. It is written for experienced meteorologists.
+
+![The app showing Q-vector forcing over the Northeast. The strongest area of forced ascent is outlined, and its values and a reminder card are beside the map.](docs/images/maps.png)
+
+*The Christmas Eve 2026 storm in the 00 UTC GFS run of 22 December, 60 hours ahead. All
+pictures here are from that run.*
 
 ## Start
 
@@ -16,11 +24,27 @@ synoptic-charts
 ```
 
 The app opens in your browser and runs only on your computer. Stop it with Control-C.
-The first look at a forecast downloads data; after that it opens from the cache.
+
+It prepares the latest run of each model first, then the three runs before, and shows how
+far it has got. You can use any time as soon as its part of the time bar turns blue. What
+you are looking at always goes first.
+
+**It downloads a lot:** about 1.6 GB for the latest runs, 3.2 GB for the three before, and
+1.6 GB more each time new runs come out while it is open. *Pause* stops it from preparing
+more. Finished times are kept on disk, about 1.5 GB for all eight runs, and runs too old to
+be offered are deleted.
 
 ## What the app does
 
-**Maps.** Choose a model, run, region and time.
+![Moving through the storm with the time bar](docs/images/time.gif)
+
+**Time.** Drag along the bar, press play, or use the arrow keys.
+
+**Place.** Pick a region, or type a town and choose a radius (400 km unless you change it). The
+map centers there, and only features within that distance are picked out. Scroll or pinch to
+zoom; more cities appear as you get closer.
+
+**Maps.**
 
 | Map | Shows |
 | --- | --- |
@@ -36,10 +60,15 @@ The first look at a forecast downloads data; after that it opens from the cache.
 - "Remind me" opens a short card: what it shows, the equation, what to look for, and when it fails.
 - Tap anywhere for the low-level wind and stability profile.
 
+![Wind mixing centered on Montauk, with the low-level temperature and wind profile there](docs/images/place.png)
+
 **Ask.** Type "What's driving the uncertainty in 925 mb wind near Montauk at 48 hours?" The
 map outlines the earlier features that go with the ensemble spread, and says how much of it
 they explain. Follow up with "what about rain?" or tap another place. Answers are computed
-from the ensemble members; no language model is involved.
+from the ensemble members; no language model is involved. When nothing stands out from chance,
+it says so.
+
+![A question about 925 mb wind near Montauk. Sea-level pressure off New Jersey 12 hours earlier is outlined, and accounts for 33% of the spread.](docs/images/ask.png)
 
 ## Data
 
@@ -103,7 +132,7 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
 ## If something fails
 
 - **Data not found:** the newest run may not be published yet. Try the one before.
-- **Odd or broken data:** delete the cache, `~/.synoptic_charts/cache`.
+- **Odd or broken data, or too little disk space:** delete the cache, `~/.synoptic_charts/cache`.
 
 ## Development
 
@@ -113,6 +142,10 @@ pytest              # offline
 pytest -m network   # also downloads real forecasts
 ```
 
-Plans are in the [roadmap](docs/ROADMAP.md). Data access is by
-[Herbie](https://github.com/blaylockbk/Herbie), and airport reports come from the
-[Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/). MIT License.
+Plans are in the [roadmap](docs/ROADMAP.md), and past work, branch by branch, in the
+[changelog](CHANGELOG.md). `docs/make_images.py` remakes the pictures.
+
+Data access is by [Herbie](https://github.com/blaylockbk/Herbie) and NOAA's grib filter.
+Airport reports come from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/),
+and places from [Natural Earth](https://www.naturalearthdata.com/) and the U.S. Census Bureau.
+MIT License.

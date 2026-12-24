@@ -1,9 +1,9 @@
-"""The app's server, with page building replaced by a stand-in."""
+"""The app's queue and server, with downloading replaced by a stand-in."""
 
 import json
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import datetime
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
@@ -11,28 +11,137 @@ from pathlib import Path
 
 import pytest
 
-from synoptic_charts.app import Library, make_handler, normalize, options, recent_cycles
+from synoptic_charts import app as application
+from synoptic_charts.app import MAX_LEAD, Library, lead_times, make_handler, normalize, options, recent_cycles
 from synoptic_charts.exceptions import InvalidParameterError
+from synoptic_charts.frames import save
+from test_explain import with_mixing
 
-MAPS = {"kind": "maps", "model": "GFS", "cycle": "2026122200", "lead": 24, "region": "NORTHEAST"}
+NOW = datetime(2026, 12, 22, 15)
+MAPS = {"kind": "maps", "model": "GFS", "cycle": "2026122200", "lead": 24}
+ASK = {"kind": "ask", "cycle": "2026122200"}
+
+
+class ByHand:
+    """An executor whose jobs finish when the test says so."""
+
+    def __init__(self):
+        self.jobs = []
+
+    def submit(self, builder, request, output, cache_dir):
+        job = Future()
+        self.jobs.append((request, output, job))
+        return job
+
+    def finish(self, error=None):
+        request, output, job = self.jobs.pop(0)
+        if error:
+            job.set_exception(RuntimeError(error))
+        else:
+            Path(output).write_text("done")
+            job.set_result(output)
+        return request
 
 
 @pytest.fixture
-def app(tmp_path):
+def library(tmp_path):
+    return Library(tmp_path / "library", tmp_path, ByHand(), workers=2)
+
+
+def names(requests):
+    return [(r.get("model", "ask"), r["cycle"], r["lead"]) for r in requests]
+
+
+def test_latest_runs_first_then_the_three_before(library):
+    library.plan(NOW)
+    made = [library.executor.finish() for _ in range(8 * 41 + 1)]
+    assert not library.executor.jobs and not library.planned
+    runs = list(dict.fromkeys((n[0], n[1]) for n in names(made)))
+    assert runs == [
+        ("GFS", "2026122206"), ("ECMWF", "2026122206"), ("ask", "2026122206"),
+        ("GFS", "2026122200"), ("ECMWF", "2026122200"), ("GFS", "2026122118"), ("ECMWF", "2026122118"),
+        ("GFS", "2026122112"), ("ECMWF", "2026122112"),
+    ]
+    assert [n[2] for n in names(made)[:3]] == [0, 3, 6]
+    progress = library.progress()
+    assert [(s["done"], s["total"]) for s in progress["stages"]] == [(83, 83), (246, 246)]
+    assert not progress["busy"] and progress["times"]["gfs-2026122206"]["120"] == "ready"
+
+
+def test_what_is_looked_at_goes_first_then_the_rest_of_its_run(library):
+    library.plan(NOW)
+    library.request({**MAPS, "lead": 60})
+    for _ in range(2):  # already under way
+        library.executor.finish()
+    nexts = names([library.executor.finish() for _ in range(5)])
+    assert nexts[0] == ("GFS", "2026122200", 60)
+    assert {n[1] for n in nexts} == {"2026122200"} and {n[2] for n in nexts[1:]} == {57, 63, 54, 66}
+
+
+def test_never_more_at_once_than_there_are_processes(library):
+    library.plan(NOW)
+    assert len(library.executor.jobs) == 2
+    library.executor.finish()
+    assert len(library.executor.jobs) == 2
+
+
+def test_pausing_stops_preparing_but_not_requests(library):
+    library.plan(NOW)
+    library.pause(True)
+    library.executor.finish(), library.executor.finish()
+    assert not library.executor.jobs
+    library.request(MAPS)
+    assert names(r for r, _, _ in library.executor.jobs) == [("GFS", "2026122200", 24)]
+    library.executor.finish()
+    assert not library.executor.jobs
+    library.pause(False)
+    assert len(library.executor.jobs) == 2
+
+
+def test_times_not_published_are_tried_again_later(library, monkeypatch):
+    library.plan(NOW)
+    library.executor.finish("The run may not be published yet.")
+    key = "gfs-2026122206-0"
+    assert "not be published" in library.status(key)["message"]
+    library.plan(NOW)
+    assert library.state(key) == "failed"  # too soon
+    later = time.time() + 400
+    monkeypatch.setattr(application.time, "time", lambda: later)
+    library.plan(NOW)
+    assert library.state(key) == "waiting"
+
+
+def test_old_runs_are_removed_and_kept_ones_are_found_again(library, tmp_path):
+    library.request({**MAPS, "cycle": "2026121000"})
+    library.executor.finish()
+    library.request(MAPS)
+    while library.executor.jobs[0][0]["cycle"] == "2026121000":
+        library.executor.finish()
+    again = Library(tmp_path / "library", tmp_path, ByHand())
+    assert "gfs-2026121000-24" in again.done
+    again.plan(NOW)
+    assert not any("2026121000" in k for k in again.done) and not list((tmp_path / "library").glob("*2026121000*"))
+
+
+@pytest.fixture
+def server(tmp_path):
     calls = []
 
     def builder(request, output, cache_dir):
         calls.append(request)
-        time.sleep(0.1)
-        if request["lead"] == 120:
+        if request["kind"] == "ask":
+            Path(output).write_text("<p>page</p>")
+        elif request["lead"] == 120:
             raise RuntimeError("The run may not be published yet.")
-        Path(output).write_text("<p>page</p>")
+        else:
+            save(with_mixing(), output, {"extent": [-100.0, -50.0, 25.0, 57.0]})
 
     with ThreadPoolExecutor(1) as executor:
-        library = Library(tmp_path / "pages", tmp_path, executor, builder)
-        server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(library))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        port = server.server_address[1]
+        library = Library(tmp_path / "library", tmp_path, executor, 1, builder)
+        library.pause(True)
+        web = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(library))
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        port = web.server_address[1]
 
         def call(method, path, body=None, **headers):
             connection = HTTPConnection("127.0.0.1", port)
@@ -43,12 +152,12 @@ def app(tmp_path):
 
         call.calls = calls
         yield call
-        server.shutdown()
-        server.server_close()
+        web.shutdown()
+        web.server_close()
 
 
 def wait(call, key):
-    for _ in range(100):
+    for _ in range(200):
         status = call("GET", f"/api/status?key={key}")[1]
         if status["state"] in ("ready", "failed"):
             return status
@@ -56,55 +165,87 @@ def wait(call, key):
     raise AssertionError("still working")
 
 
-def test_builds_once_and_serves_the_page(app):
-    first = app("POST", "/api/build", MAPS)[1]
-    app("POST", "/api/build", MAPS)
-    status = wait(app, first["key"])
-    assert app("GET", status["url"]) == (200, b"<p>page</p>")
-    assert app("POST", "/api/build", MAPS)[1]["state"] == "ready"
-    assert len(app.calls) == 1
+def test_ask_page_is_built_once_and_served(server):
+    key = server("POST", "/api/build", ASK)[1]["key"]
+    server("POST", "/api/build", ASK)
+    assert server("GET", wait(server, key)["url"]) == (200, b"<p>page</p>")
+    assert server("POST", "/api/build", ASK)[1]["state"] == "ready"
+    assert len(server.calls) == 1
 
 
-def test_failure_is_reported_and_can_be_retried(app):
-    key = app("POST", "/api/build", {**MAPS, "lead": 120})[1]["key"]
-    assert "not be published" in wait(app, key)["message"]
-    app("POST", "/api/build", {**MAPS, "lead": 120})
-    wait(app, key)
-    assert len(app.calls) == 2
+def test_maps_and_profile_for_a_region_and_a_place(server):
+    key = server("POST", "/api/build", MAPS)[1]["key"]
+    assert wait(server, key)["state"] == "ready"
+    for query in ("region=NORTHEAST", "lat=40.9&lon=-73.6&km=400"):
+        status, panel = server("GET", f"/data/{key}/temperature_advection?{query}")
+        assert status == 200 and panel["title"] == "Temperature advection" and panel["fields"]["Total"]["data"]
+        assert server("GET", f"/region?{query}")[1]["width"] > 0
+    profile = server("GET", f"/profile/{key}?lat=40.9&lon=-73.6")[1]
+    assert min(abs(x - 40.9) for x in profile["lat"]) <= 0.5 and profile["levels"] > 3
 
 
-def test_opening_page_and_choices(app):
-    status, page = app("GET", "/")
+def test_two_readers_do_not_share_marks(server):
+    """Marking for one region must not change what another is given."""
+    key = server("POST", "/api/build", MAPS)[1]["key"]
+    wait(server, key)
+    queries = ["region=NORTHEAST", "lat=41&lon=-72&km=150", "region=SOUTHEAST"]
+    alone = [server("GET", f"/data/{key}/q_vector?{q}")[1]["examples"] for q in queries]
+    with ThreadPoolExecutor(6) as pool:
+        together = list(pool.map(lambda q: server("GET", f"/data/{key}/q_vector?{q}")[1]["examples"], queries * 6))
+    assert together == alone * 6
+
+
+@pytest.mark.parametrize("query", ["region=NOWHERE", "lat=x&lon=2&km=400", "lat=40&lon=-73&km=7", "lat=nan&lon=-73&km=400",
+                                   "lat=64&lon=-150&km=400", ""])
+def test_bad_places_are_refused(server, query):
+    assert server("GET", f"/region?{query}")[0] == 400
+
+
+def test_failure_is_reported_and_can_be_retried(server):
+    late = {**MAPS, "lead": 120}
+    key = server("POST", "/api/build", late)[1]["key"]
+    assert "not be published" in wait(server, key)["message"]
+    server("POST", "/api/build", late)
+    wait(server, key)
+    assert sum(c["lead"] == 120 for c in server.calls) == 2
+
+
+def test_opening_page_and_choices(server):
+    status, page = server("GET", "/")
     assert status == 200 and b"SynopticCharts" in page
-    assert set(app("GET", "/api/options")[1]["cycles"]) == {"GFS", "ECMWF", "GEFS"}
+    status, page = server("GET", "/view")
+    assert status == 200 and b"const page = null;" in page and b"ChartMap" in page
+    choices = server("GET", "/api/options")[1]
+    assert set(choices["cycles"]) == {"GFS", "ECMWF", "GEFS"} and choices["radius"] in choices["radii"]
+    assert server("GET", "/places?q=glen%20cove")[1][0]["name"] == "Glen Cove, NY"
+    assert len(server("GET", "/cities")[1]) > 500
 
 
-@pytest.mark.parametrize("path", ["/page/../../etc/passwd", "/page/none", "/etc/passwd", "/page/a.b"])
-def test_serves_nothing_else(app, path):
-    assert app("GET", path)[0] == 404
+@pytest.mark.parametrize("path", ["/page/../../etc/passwd", "/page/none", "/etc/passwd", "/data/gfs-2026122200-24/surface",
+                                  "/lines/../x", "/page/gfs-2026122200-24"])
+def test_serves_nothing_else(server, path):
+    assert server("GET", path)[0] == 404
 
 
-def test_refuses_other_sites(app):
-    assert app("GET", "/", Host="evil.example")[0] == 403
-    assert app("POST", "/api/build", MAPS, Origin="https://evil.example")[0] == 403
-    assert app.calls == []
+def test_refuses_other_sites(server):
+    assert server("GET", "/", Host="evil.example")[0] == 403
+    assert server("POST", "/api/build", MAPS, Origin="https://evil.example")[0] == 403
+    assert server.calls == []
 
 
 @pytest.mark.parametrize("change", [
-    {"kind": "other"}, {"model": "NAM"}, {"region": "../x"}, {"cycle": "2026139900"}, {"cycle": "x"},
-    {"lead": 25}, {"lead": "24"}, {"lead": 500},
+    {"kind": "other"}, {"model": "NAM"}, {"cycle": "2026139900"}, {"cycle": "x"},
+    {"lead": 25}, {"lead": "24"}, {"lead": 500}, {"lead": True},
 ])
-def test_rejects_bad_requests(app, change):
-    assert app("POST", "/api/build", {**MAPS, **change})[0] == 400
+def test_rejects_bad_requests(server, change):
+    assert server("POST", "/api/build", {**MAPS, **change})[0] == 400
     with pytest.raises(InvalidParameterError):
         normalize({**MAPS, **change})
 
 
-def test_ask_pages_are_shared_between_times():
-    def ask(lead):
-        return normalize({"kind": "ask", "cycle": "2026122200", "lead": lead})["lead"]
-
-    assert [ask(0), ask(48), ask(51), ask(84), ask(120)] == [48, 48, 60, 84, 120]
+def test_one_ask_page_covers_every_time():
+    assert normalize({**ASK, "lead": 48}) == normalize(ASK)
+    assert normalize(ASK)["lead"] == MAX_LEAD == lead_times("ECMWF")[-1]
 
 
 def test_latest_run_is_one_that_is_out():
