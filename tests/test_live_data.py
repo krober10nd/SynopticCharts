@@ -147,8 +147,9 @@ MIDMONTH = [datetime(2025, 11, 15), datetime(2025, 12, 15), datetime(2026, 1, 15
 def test_forcing_goes_with_the_models_own_rising_air(config):
     """Vertical motion solved from the forcing should resemble the model's.
 
-    Over these six forecasts 500 mb vorticity advection alone resembles it about as well (0.63 against 0.61), so
-    the test does not ask the forcing to do better. It prints both, and the two sides of 100W apart.
+    Over these six forecasts 500 mb vorticity advection alone resembles it about as well (correlation 0.63 against
+    0.61), so the test does not ask the forcing to do better. The forcing leads east of 100W (0.70 against 0.57)
+    and trails over the mountains to the west (0.39 against 0.49).
     """
     from scipy.stats import pearsonr
     from test_dynamics import solve_ascent

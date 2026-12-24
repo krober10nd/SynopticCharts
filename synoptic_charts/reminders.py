@@ -32,7 +32,8 @@ REMINDERS = {
         "and use the parts to see why.",
         "It is forcing, not vertical velocity. The same forcing lifts air more where stability is low, "
         "and much more in cloud. It leaves out latent heating, friction, terrain, and anything "
-        "smaller than a few hundred km, such as snow bands and thunderstorms.",
+        "smaller than a few hundred km, such as snow bands and thunderstorms. Trust it less west of "
+        "about 100°W: over the mountains it matched the GFS’s own vertical motion poorly.",
         "Green is air being made to rise, brown to sink: rising ahead of a trough, sinking behind it. "
         "Then switch the parts below the map to see whether vorticity and temperature advection agree.",
     ),
@@ -42,8 +43,8 @@ REMINDERS = {
         "Heights fall, and the trough moves, toward cyclonic advection. The relative part carries short "
         "waves downstream; the planetary part pushes the other way and wins in very long waves, "
         "which can then stall.",
-        "This is not the forcing for rising air: that depends on how the advection changes with "
-        "height, so see Rising and sinking.",
+        "This is only a rough guide to rising air, which depends on how the advection changes with "
+        "height and on temperature advection, so see Rising and sinking.",
         "Shortwaves: small centers of dashed vorticity lines. Purple on a trough’s downstream side moves it that way.",
     ),
     "temperature_advection": Reminder(
