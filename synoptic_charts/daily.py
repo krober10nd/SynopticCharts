@@ -10,7 +10,7 @@ falling flake, and to freeze the drop again below, from the wet-bulb profile.
 
 import json
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -237,28 +237,39 @@ def clock(t: datetime) -> str:
     return {0: "midnight", 12: "noon"}.get(t.hour, f"{t.hour % 12 or 12} {'AM' if t.hour < 12 else 'PM'}")
 
 
-def _hits(day: "Day") -> List[str]:
-    """Icons that apply, most important first. Those before "" affect people."""
-    a, m = day.amounts, day.moments
-    frozen = a["freezing rain"] + a["sleet"]
-    total = sum(a.values())
+def impacts(amounts: Dict[str, float], storm: bool, gust: float, coldest: float, hottest: float) -> List[str]:
+    """Icons that apply, most important first. Those before "" affect people.
+
+    Forecast and observed days are judged by this same rule when the days are scored.
+
+    Args:
+        amounts: Liquid for each of ``KINDS``, mm.
+        gust: The day's strongest, kt.
+        coldest, hottest: As felt, degrees Celsius.
+    """
     checks = [
-        ("ice", frozen >= ICE_MM),
-        ("storm", any(x.cape >= STORM_CAPE and x.precipitation >= 1 and x.kind == "rain" for x in m)),
-        ("snow", a["snow"] >= SNOW_MM),
-        ("wind", day.gust.gust >= STRONG_GUST_KT),
-        ("downpour", a["rain"] >= HEAVY_RAIN_MM),
-        ("cold", min(x.feels for x in m) <= COLD_C),
-        ("hot", max(x.feels for x in m) >= HOT_C),
-        ("wind", day.gust.gust >= GUST_KT),
+        ("ice", amounts["freezing rain"] + amounts["sleet"] >= ICE_MM),
+        ("storm", storm),
+        ("snow", amounts["snow"] >= SNOW_MM),
+        ("wind", gust >= STRONG_GUST_KT),
+        ("downpour", amounts["rain"] >= HEAVY_RAIN_MM),
+        ("cold", coldest <= COLD_C),
+        ("hot", hottest >= HOT_C),
+        ("wind", gust >= GUST_KT),
         ("", True),
-        ("snow", a["snow"] >= WET_MM and a["snow"] >= a["rain"]),
-        ("rain", total >= WET_MM),
+        ("snow", amounts["snow"] >= WET_MM and amounts["snow"] >= amounts["rain"]),
+        ("rain", sum(amounts.values()) >= WET_MM),
     ]
+    return list(dict.fromkeys(name for name, applies in checks if applies))
+
+
+def _hits(day: "Day") -> List[str]:
+    m = day.moments
     light = [x.cloud for x in m if 8 <= x.valid.hour <= 18] or [x.cloud for x in m]
     sky = float(np.mean(light))
-    out = [name for name, applies in checks if applies]
-    return list(dict.fromkeys(out)) + ["sun" if sky < 0.3 else "part" if sky < 0.7 else "cloud"]
+    storm = any(x.cape >= STORM_CAPE and x.precipitation >= 1 and x.kind == "rain" for x in m)
+    return impacts(day.amounts, storm, day.gust.gust, min(x.feels for x in m), max(x.feels for x in m)) + [
+        "sun" if sky < 0.3 else "part" if sky < 0.7 else "cloud"]
 
 
 @dataclass
@@ -407,9 +418,9 @@ def describe(day: Day, units: Units) -> dict:
             "trend": TREND.get(icon, "precip" if icon in WET else "t2m")}
 
 
-def days_at(paths: Sequence[Optional[str]], leads: Sequence[int], cycle: datetime, lat: float, lon: float,
-            metric: bool = False, zone: Optional[tzinfo] = None, read=read_moment) -> List[dict]:
-    """Each day of a run at a place.
+def group_days(paths: Sequence[Optional[str]], leads: Sequence[int], cycle: datetime, lat: float, lon: float,
+               zone: Optional[tzinfo] = None, read=read_moment) -> Dict[date, dict]:
+    """The times of a run at a place, by day: "total" and "ready" counts, and a "day" once all are ready.
 
     Args:
         paths: The stored time for each lead, or None where it is not ready.
@@ -418,27 +429,43 @@ def days_at(paths: Sequence[Optional[str]], leads: Sequence[int], cycle: datetim
     def here(t):
         return t.replace(tzinfo=timezone.utc).astimezone(zone).replace(tzinfo=None)
 
-    units, groups, moments = Units(metric), {}, []
+    groups, moments = {}, []
     for lead, path in zip(leads, paths):
         valid = here(cycle + timedelta(hours=lead))
         # A time at midnight closes the day before: its precipitation fell there.
-        date = (valid - timedelta(minutes=1)).date() if lead else valid.date()
-        group = groups.setdefault(date, {"total": 0, "moments": []})
+        when = (valid - timedelta(minutes=1)).date() if lead else valid.date()
+        group = groups.setdefault(when, {"total": 0, "moments": []})
         group["total"] += 1
         moment = read(path, round(lat, 3), round(lon, 3)) if path else None
         if moment is not None:
             moment = replace(moment, lead=lead, valid=valid)
             group["moments"].append(moment)
             moments.append(moment)
-    out = []
-    for date, group in groups.items():
-        entry = {"date": date.isoformat(), "ready": len(group["moments"]), "total": group["total"]}
+    for group in groups.values():
+        found = group.pop("moments")
+        group["ready"], group["day"] = len(found), None
+        if found and len(found) == group["total"]:
+            first = found[0]
+            group["day"] = Day(found, [m for m in moments if timedelta(0) < first.valid - m.valid <= timedelta(hours=24)])
+    return groups
+
+
+def days_at(paths: Sequence[Optional[str]], leads: Sequence[int], cycle: datetime, lat: float, lon: float,
+            metric: bool = False, zone: Optional[tzinfo] = None, read=read_moment) -> List[dict]:
+    """Each day of a run at a place.
+
+    Args:
+        paths: The stored time for each lead, or None where it is not ready.
+        zone: Whose midnight divides the days; this computer's unless given.
+    """
+    units, out = Units(metric), []
+    for when, group in group_days(paths, leads, cycle, lat, lon, zone, read).items():
+        entry = {"date": when.isoformat(), "ready": group["ready"], "total": group["total"]}
         # A few hours at either end of the run are not a day.
         if group["total"] < 3:
             continue
-        if group["moments"] and len(group["moments"]) == group["total"]:
-            first = group["moments"][0]
-            day = Day(group["moments"], [m for m in moments if timedelta(0) < first.valid - m.valid <= timedelta(hours=24)])
+        day = group["day"]
+        if day:
             total = sum(day.amounts.values())
             entry.update(
                 icon=day.icon, also=day.also, label=LABELS[day.icon] + (f"; {LABELS[day.also][0].lower()}{LABELS[day.also][1:]}" if day.also else ""),
