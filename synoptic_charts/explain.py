@@ -88,7 +88,7 @@ SPECS = [
          "rising", "sinking", _VERTICAL, "forcing for rising air", "sea-level pressure", _over_high_ground(ascent_forcing), both=True),
     Spec("q_vector", "Q-vectors", 700, _LAYER, 150, "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 1e18, 25, 4,
          "rising", "sinking", _VERTICAL, "forcing for rising air", "sea-level pressure", _over_high_ground(layer_q_vectors), both=True),
-    Spec("waves", "Waves at 500 mb", 500, (("height", 500),), 100, "× 10⁻⁹ s⁻²", 1e9, 10, 1.5,
+    Spec("waves", "Waves at 500 mb", 500, (("height", 500),), 100, "× 10⁻⁹ s⁻²", 1e9, 20, 1.5,
          "cyclonic", "anticyclonic", ("cyclonic vorticity advection at 500 mb", "anticyclonic vorticity advection at 500 mb"),
          "cyclonic advection", "500 mb height",
          lambda g, f, lowest: vorticity_advection(g, *g.geostrophic_wind(f["height", 500]))),

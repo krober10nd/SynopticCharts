@@ -8,6 +8,7 @@ import pytest
 
 from synoptic_charts.explain import create_explanation
 from synoptic_charts import Config, ModelDownloader, create_chart
+from synoptic_charts.constants import REGIONS
 from synoptic_charts.data.accumulation import window_search_string
 
 pytestmark = pytest.mark.network
