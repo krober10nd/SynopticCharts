@@ -140,9 +140,8 @@ def test_ask_page(config):
 
 
 def test_app_from_the_command_line(tmp_path):
-    """Start the installed command, request real maps, and read the finished page."""
+    """Start the installed command, let it prepare real times, and read the maps."""
     import json
-    import re
     import subprocess
     import time
     from urllib.request import Request, urlopen
@@ -152,28 +151,37 @@ def test_app_from_the_command_line(tmp_path):
     process = subprocess.Popen(
         ["synoptic-charts", "app", "--no-browser", "--port", "8799", "--config", str(settings), "--quiet"]
     )
+    base = "http://127.0.0.1:8799"
+    get = lambda path: json.load(urlopen(base + path, timeout=120))  # noqa: E731
+    post = lambda path, body: json.load(  # noqa: E731
+        urlopen(Request(base + path, json.dumps(body).encode(), {"Content-Type": "application/json"})))
     try:
-        base = "http://127.0.0.1:8799"
         for _ in range(60):
             try:
                 urlopen(base + "/", timeout=2)
                 break
             except OSError:
                 time.sleep(1)
+        begun = time.time()
         for model in ("GFS", "ECMWF"):
-            body = {"kind": "maps", "model": model, "cycle": f"{CYCLE:%Y%m%d%H}", "lead": 48, "region": "NORTHEAST"}
-            begun = time.time()
-            reply = json.load(urlopen(Request(base + "/api/build", json.dumps(body).encode(), {"Content-Type": "application/json"})))
-            key = reply["key"]
-            while reply["state"] in ("waiting", "working") and time.time() - begun < 240:
-                time.sleep(1)
-                reply = json.load(urlopen(f"{base}/api/status?key={key}"))
-            print("APP", model, reply, round(time.time() - begun), "s")
+            cycle = get("/api/options")["cycles"][model][1]
+            body = {"kind": "maps", "model": model, "cycle": cycle, "lead": 48}
+            asked, reply = time.time(), post("/api/build", body)
+            while reply["state"] in ("waiting", "working") and time.time() - asked < 240:
+                time.sleep(0.5)
+                reply = {**reply, **get(f"/api/status?key={reply['key']}")}
+            print("APP", model, reply, round(time.time() - asked, 1), "s")
             assert reply["state"] == "ready", reply
-            page = urlopen(base + reply["url"]).read().decode()
-            assert '"title": "Surface"' in page
-            for low in re.findall(r'"name": "((?:Low|High), [^"]*)"', page):
-                print("APP", model, low)
+            for panel in ("surface", "mixing", "vorticity_advection", "temperature_advection", "q_vector", "frontogenesis"):
+                found = get(f"/data/{reply['key']}/{panel}?lat=40.89&lon=-73.65&km=400")
+                print("APP", model, panel, [(e["name"], e["sentence"]) for e in found["examples"]])
+                assert found["fields"]
+            assert get(f"/profile/{reply['key']}?lat=40.89&lon=-73.65")["levels"] > 4
+        assert len(get("/lines/50m")) > 100
+        while time.time() - begun < 90:
+            time.sleep(10)
+            print("APP", round(time.time() - begun), "s", sum(v == "ready" for t in get("/api/progress")["times"].values() for v in t.values()), "times ready")
+        assert get("/api/progress")["stages"][0]["done"] > 20
     finally:
         process.terminate()
         process.wait(20)

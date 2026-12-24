@@ -1,23 +1,27 @@
 """The SynopticCharts app: a small local web server that opens in the browser.
 
 It listens on this computer only, and uses nothing beyond the standard library.
-Maps and ensembles are built in separate processes, because neither Matplotlib
-nor the GRIB decoder is safe to share between threads. Finished pages are kept
-in the cache, so going back to a time is immediate.
+Times are downloaded and worked out ahead of need, in separate processes, and
+kept in the cache: first every time of the latest runs, then of the three before.
+Whatever is being looked at goes first. The browser draws the maps.
 """
 
 import json
 import logging
 import multiprocessing
+import os
 import re
 import threading
 import time
 import webbrowser
+from collections import deque
 from concurrent.futures import Executor, Future, ProcessPoolExecutor
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Callable, Dict, Optional
+from typing import Callable, Deque, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 from .config import Config
@@ -31,17 +35,27 @@ DEFAULT_PORT = 8765
 DELAY = {"GFS": 5, "ECMWF": 9, "GEFS": 7}
 ASK_INTERVAL = 12
 MAX_LEAD = 120
+EARLIER_RUNS = 3  # prepared after the latest one
+OFFERED_RUNS = 8
+RADII_KM = [150, 250, 400, 600, 1000]
+DEFAULT_RADIUS_KM = 400
+PLACE_LIMITS = (24.0, 50.0, -127.0, -65.0)  # south, north, west, east
+RETRY_S, TRIES = 300, 6  # for times not published yet
 
 
-def recent_cycles(model: str, now: datetime, count: int = 8) -> list:
+def recent_cycles(model: str, now: datetime, count: int = OFFERED_RUNS) -> list:
     """Latest runs that should be published, newest first."""
     ready = now - timedelta(hours=DELAY[model])
     latest = ready.replace(hour=ready.hour // 6 * 6, minute=0, second=0, microsecond=0)
     return [latest - timedelta(hours=6 * i) for i in range(count)]
 
 
+def lead_times(model: str) -> List[int]:
+    return [t for t in MODELS[model]["forecast_hours"] if t <= MAX_LEAD]
+
+
 def normalize(request: dict) -> dict:
-    """Check a request and reduce it to what decides the page's content.
+    """Check a request and reduce it to what decides the result.
 
     Raises:
         InvalidParameterError: If anything is not one of the offered choices.
@@ -54,94 +68,276 @@ def normalize(request: dict) -> dict:
         datetime.strptime(cycle, "%Y%m%d%H")
     except ValueError:
         raise InvalidParameterError("The run is not a valid date") from None
-    lead = request.get("lead")
-    if not isinstance(lead, int) or not 0 <= lead <= MAX_LEAD:
-        raise InvalidParameterError(f"The time must be from 0 to {MAX_LEAD} hours")
-
-    if kind == "maps":
-        model, region = request.get("model"), request.get("region")
-        if model not in MODELS or region not in REGIONS:
-            raise InvalidParameterError("Unknown model or region")
-        if lead not in MODELS[model]["forecast_hours"]:
-            raise InvalidParameterError(f"{model} has no {lead}-hour forecast")
-        return {"kind": kind, "model": model, "cycle": cycle, "lead": lead, "region": region}
     if kind == "ask":
-        # One ensemble page covers every time up to its last.
-        last = max(48, -(-lead // ASK_INTERVAL) * ASK_INTERVAL)
-        return {"kind": kind, "cycle": cycle, "lead": last}
-    raise InvalidParameterError("Unknown kind of page")
+        return {"kind": kind, "cycle": cycle, "lead": MAX_LEAD}  # one page covers every time
+    if kind != "maps":
+        raise InvalidParameterError("Unknown kind of request")
+    model, lead = request.get("model"), request.get("lead")
+    if model not in MODELS:
+        raise InvalidParameterError("Unknown model")
+    if type(lead) is not int or lead not in lead_times(model):
+        raise InvalidParameterError(f"{model} has no {lead}-hour forecast here")
+    return {"kind": kind, "model": model, "cycle": cycle, "lead": lead}
+
+
+def key_of(wanted: dict) -> str:
+    return "-".join(str(wanted[k]) for k in (("model",) if wanted["kind"] == "maps" else ("kind",)) + ("cycle", "lead")).lower()
 
 
 def build(request: dict, output: str, cache_dir: str) -> str:
-    """Write one page. Runs in a worker process."""
-    config = Config(cache_dir=Path(cache_dir), output_dir=Path(output).parent)
+    """Work out one time, or one ensemble page. Runs in a worker process."""
+    import tempfile
+
     cycle = datetime.strptime(request["cycle"], "%Y%m%d%H")
-    # A page appears only once complete, even if the process is stopped.
+    # A result appears only once complete, even if the process is stopped.
     partial = Path(output).with_suffix(".partial")
-    if request["kind"] == "maps":
-        from .explain import create_explanation
+    # Downloads are large and not needed again.
+    with tempfile.TemporaryDirectory(dir=cache_dir, prefix="download-") as folder:
+        config = Config(cache_dir=Path(folder), output_dir=Path(output).parent)
+        if request["kind"] == "maps":
+            from .data.fields import fetch_time
+            from .explain import explain_time
+            from .frames import DISPLAY, save
 
-        create_explanation(request["model"], cycle, request["lead"], partial,
-                           region=request["region"], config=config)
-    else:
-        from .uncertainty import create_ask_page
+            fetched = fetch_time(request["model"], cycle, request["lead"], config)
+            save(explain_time(fetched, DISPLAY, request["model"], cycle, request["lead"]), partial)
+        else:
+            from .uncertainty import create_ask_page
 
-        create_ask_page(cycle, partial, request["lead"], ASK_INTERVAL, config)
+            create_ask_page(cycle, partial, request["lead"], ASK_INTERVAL, config)
     partial.replace(output)
     return output
 
 
 class Library:
-    """Finished pages on disk, and the jobs that are making more."""
+    """Finished results on disk, and the queue of those still to make."""
 
-    def __init__(self, folder: Path, cache_dir: Path, executor: Executor, builder: Callable = build):
+    def __init__(self, folder: Path, cache_dir: Path, executor: Executor, workers: int = 1, builder: Callable = build):
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
-        self.cache_dir = cache_dir
-        self.executor = executor
-        self.builder = builder
-        self.jobs: Dict[str, Future] = {}
+        self.cache_dir, self.executor, self.workers, self.builder = cache_dir, executor, workers, builder
+        self.requests: Dict[str, dict] = {}
+        self.wanted: Deque[str] = deque()  # asked for by the reader
+        self.planned: Deque[str] = deque()  # prepared ahead
+        self.running: Dict[str, Future] = {}
+        self.failed: Dict[str, Tuple[str, float, int]] = {}  # message, when, how often
         self.started: Dict[str, float] = {}
-        self.lock = threading.Lock()
+        self.stages: List[Tuple[str, List[str]]] = []
+        self.paused = False
+        self.lock = threading.RLock()
+        self.done = {p.stem for p in self.folder.iterdir() if p.suffix in (".npz", ".html")}
 
     def path(self, key: str) -> Path:
-        return self.folder / f"{key}.html"
+        return self.folder / f"{key}{'.html' if key.startswith('ask-') else '.npz'}"
 
     def request(self, raw: dict) -> str:
-        """Start building a page unless it exists or is under way; returns its key."""
+        """Put a result at the front of the queue, unless it exists; returns its key.
+
+        The other times of the same run follow, ahead of anything else planned.
+        """
         wanted = normalize(raw)
-        key = "-".join(str(v) for v in wanted.values()).lower()
+        key = key_of(wanted)
         with self.lock:
-            job = self.jobs.get(key)
-            failed = job is not None and job.done() and job.exception() is not None
-            if not self.path(key).exists() and (job is None or failed or job.done()):
-                self.started[key] = time.time()
-                self.jobs[key] = self.executor.submit(
-                    self.builder, wanted, str(self.path(key)), str(self.cache_dir)
-                )
+            self.failed.pop(key, None)
+            self._add(key, wanted, self.wanted)
+            if wanted["kind"] == "maps":
+                near = sorted(lead_times(wanted["model"]), key=lambda t: abs(t - wanted["lead"]))
+                for lead in reversed(near):
+                    other = {**wanted, "lead": lead}
+                    self._add(key_of(other), other, self.planned, front=True)
+            self._fill()
         return key
 
-    def status(self, key: str) -> dict:
-        if self.path(key).exists():
-            return {"state": "ready", "url": f"/page/{key}"}
-        job = self.jobs.get(key)
-        if job is None:
-            return {"state": "failed", "message": "That page was not requested."}
-        if job.done():
+    def plan(self, now: datetime) -> None:
+        """Queue the latest runs, then the ones before, and drop runs no longer offered."""
+        def whole(model, cycle):
+            return [{"kind": "maps", "model": model, "cycle": f"{cycle:%Y%m%d%H}", "lead": t} for t in lead_times(model)]
+
+        runs = {m: recent_cycles(m, now) for m in DELAY}
+        latest = [r for m in MODELS for r in whole(m, runs[m][0])]
+        latest.append({"kind": "ask", "cycle": f"{runs['GEFS'][0]:%Y%m%d%H}", "lead": MAX_LEAD})
+        earlier = [r for i in range(1, 1 + EARLIER_RUNS) for m in MODELS for r in whole(m, runs[m][i])]
+        oldest = min(f"{min(r):%Y%m%d%H}" for r in runs.values())
+        with self.lock:
+            self.stages = [("Latest runs", [key_of(r) for r in latest]), ("Earlier runs", [key_of(r) for r in earlier])]
+            for key, (_, when, tries) in list(self.failed.items()):
+                if time.time() - when > RETRY_S and tries < TRIES:
+                    self.failed[key] = ("", 0.0, tries)  # keeps the count, allows another try
+            for wanted in latest + earlier:
+                self._add(key_of(wanted), wanted, self.planned)
+            for key in [k for k in self.done if k.split("-")[1] < oldest]:
+                self.path(key).unlink(missing_ok=True)
+                self.done.discard(key)
+            self._fill()
+
+    def _add(self, key: str, wanted: dict, queue: Deque[str], front: bool = False) -> None:
+        if key in self.done or key in self.running or key in self.wanted or self.failed.get(key, ("",))[0]:
+            return
+        self.requests[key] = wanted
+        if key in self.planned:
+            if queue is self.planned and not front:
+                return
+            self.planned.remove(key)
+        queue.appendleft(key) if front else queue.append(key)
+
+    def _fill(self) -> None:
+        """Give free processes the next work."""
+        while len(self.running) < self.workers:
+            if self.wanted:
+                key = self.wanted.popleft()
+            elif self.planned and not self.paused:
+                key = self.planned.popleft()
+            else:
+                return
+            self.started[key] = time.time()
+            try:
+                job = self.executor.submit(self.builder, self.requests[key], str(self.path(key)), str(self.cache_dir))
+            except RuntimeError:  # the app is closing
+                return
+            self.running[key] = job
+            job.add_done_callback(lambda job, key=key: self._finished(key, job))
+
+    def _finished(self, key: str, job: Future) -> None:
+        with self.lock:
+            self.running.pop(key, None)
+            if job.cancelled():
+                return
             error = job.exception()
-            return {"state": "failed", "message": str(error) if error else "The page could not be written."}
-        return {"state": "working" if job.running() else "waiting",
-                "seconds": round(time.time() - self.started[key])}
+            if error is None and self.path(key).exists():
+                self.done.add(key)
+                self.failed.pop(key, None)
+            else:
+                tries = self.failed.get(key, ("", 0, 0))[2] + 1
+                self.failed[key] = (str(error) if error else "The result could not be written.", time.time(), tries)
+                logger.info(f"{key}: {error}")
+            self._fill()
+
+    def pause(self, paused: bool) -> None:
+        with self.lock:
+            self.paused = paused
+            self._fill()
+
+    def state(self, key: str) -> str:
+        if key in self.done:
+            return "ready"
+        if key in self.running:
+            return "working"
+        return "failed" if self.failed.get(key, ("",))[0] else "waiting" if key in self.requests else "none"
+
+    def status(self, key: str) -> dict:
+        with self.lock:
+            state = self.state(key)
+            if state == "ready":
+                return {"state": state, "url": f"/page/{key}"}
+            if state == "failed":
+                return {"state": state, "message": self.failed[key][0]}
+            if state == "none":
+                return {"state": "failed", "message": "That was not requested."}
+            return {"state": state, "seconds": round(time.time() - self.started.get(key, time.time()))}
+
+    def progress(self) -> dict:
+        """What is ready, for the progress bar and the time bar."""
+        with self.lock:
+            stages = [{"name": name, "done": sum(k in self.done for k in keys), "total": len(keys),
+                       "failed": sum(self.state(k) == "failed" for k in keys)} for name, keys in self.stages]
+            times: Dict[str, Dict[str, str]] = {}
+            for key in {*self.done, *self.running, *self.failed, *self.wanted, *self.planned}:
+                run, _, lead = key.rpartition("-")
+                times.setdefault(run, {})[lead] = self.state(key)
+            return {"paused": self.paused, "busy": bool(self.running), "working": sorted(self.running), "stages": stages,
+                    "times": times, "messages": {k: f[0] for k, f in self.failed.items() if f[0]}}
 
 
 def options(now: Optional[datetime] = None) -> dict:
     """Choices offered by the controls."""
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
     return {
-        "models": {m: [t for t in MODELS[m]["forecast_hours"] if t <= MAX_LEAD] for m in MODELS},
+        "models": {m: lead_times(m) for m in MODELS},
         "regions": {key: region["name"] for key, region in REGIONS.items()},
         "cycles": {m: [c.strftime("%Y%m%d%H") for c in recent_cycles(m, now)] for m in DELAY},
+        "radii": RADII_KM, "radius": DEFAULT_RADIUS_KM,
     }
+
+
+def read_region(query: Dict[str, str]) -> dict:
+    """The region or place a map is for.
+
+    Raises:
+        InvalidParameterError: If it is unknown, or outside the data.
+    """
+    from .explain import place_region
+
+    if "region" in query:
+        if query["region"] not in REGIONS:
+            raise InvalidParameterError("Unknown region")
+        return REGIONS[query["region"]]
+    lat, lon = read_point(query)
+    try:
+        km = int(query.get("km", ""))
+    except ValueError:
+        km = 0
+    if km not in RADII_KM:
+        raise InvalidParameterError("Unknown radius")
+    return place_region(lat, lon, km)
+
+
+def read_point(query: Dict[str, str]) -> Tuple[float, float]:
+    try:
+        lat, lon = float(query["lat"]), float(query["lon"])
+    except (KeyError, ValueError):
+        raise InvalidParameterError("A place needs a latitude and longitude") from None
+    south, north, west, east = PLACE_LIMITS
+    if not (south <= lat <= north and west <= lon <= east):
+        raise InvalidParameterError("That place is outside the lower 48 states and nearby Canada and Mexico")
+    return lat, lon
+
+
+@lru_cache(maxsize=16)
+def _load(path: str):
+    from .frames import load
+
+    return load(Path(path))
+
+
+def map_data(path: Path, panel: str, region: dict) -> dict:
+    """One map of a stored time, for a region or place."""
+    from .explain import mark
+    from .viewer import LambertMap, describe_panel, panel_keys
+
+    stored = _load(str(path))
+    if panel not in panel_keys(stored):
+        raise InvalidParameterError("This map is not available for this time")
+    # Marking writes to the explanation, and other requests share the stored one.
+    mine = replace(stored, panels=[replace(p) for p in stored.panels], surface=stored.surface and replace(stored.surface))
+    mark(mine, region, only=panel)
+    return describe_panel(mine, panel, LambertMap(region))
+
+
+def profile_data(path: Path, lat: float, lon: float) -> dict:
+    from .mixing import pack_columns
+
+    stored = _load(str(path))
+    if stored.columns is None:
+        raise InvalidParameterError("No profiles for this time")
+    return pack_columns(stored.columns, {"extent": [lon - 0.1, lon + 0.1, lat - 0.1, lat + 0.1]}, stored.coarse_levels)
+
+
+_lines_lock = threading.Lock()
+
+
+def map_lines(resolution: str, cache_dir: Path) -> bytes:
+    """Coastlines and borders for everywhere that can be shown, kept after the first time."""
+    from .frames import DISPLAY
+    from .viewer import natural_earth_lines, pack_lines
+
+    kept = Path(cache_dir) / f"lines-{resolution}.json"
+    with _lines_lock:
+        if not kept.exists():
+            lines = natural_earth_lines(DISPLAY, resolution)
+            partial = kept.with_suffix(".partial")
+            partial.write_text(json.dumps(pack_lines(lines, 2 if resolution == "50m" else 3)))
+            partial.replace(kept)
+    return kept.read_bytes()
 
 
 def make_handler(library: Library):
@@ -162,7 +358,7 @@ def make_handler(library: Library):
             self.end_headers()
             self.wfile.write(body)
 
-        def _json(self, value: dict, status: int = 200) -> None:
+        def _json(self, value, status: int = 200) -> None:
             self._send(json.dumps(value).encode(), "application/json", status)
 
         def _local(self) -> bool:
@@ -181,17 +377,54 @@ def make_handler(library: Library):
             if not self._local():
                 return
             url = urlparse(self.path)
-            if url.path == "/":
-                page = (Path(__file__).parent / "app.html").read_bytes()
-                self._send(page, "text/html; charset=utf-8")
-            elif url.path == "/favicon.ico":
+            query = {k: v[0] for k, v in parse_qs(url.query).items()}
+            try:
+                self._answer(url.path, query)
+            except InvalidParameterError as error:
+                self._json({"message": str(error)}, 400)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the reader moved on
+            except Exception as error:
+                logger.exception("Request failed")
+                self._json({"message": f"This could not be shown: {error}"}, 500)
+
+        def _answer(self, path: str, query: Dict[str, str]) -> None:
+            from . import places, viewer
+
+            here = Path(__file__).parent
+            stored = re.fullmatch(r"/(data|profile|page)/([a-z]+-\d{10}-\d{1,3})(?:/([a-z_]+))?", path)
+            if path == "/":
+                self._send((here / "app.html").read_bytes(), "text/html; charset=utf-8")
+            elif path == "/view":
+                self._send(viewer.render_viewer().encode(), "text/html; charset=utf-8")
+            elif path == "/favicon.ico":
                 self._send(b"", "image/x-icon")
-            elif url.path == "/api/options":
+            elif path == "/api/options":
                 self._json(options())
-            elif url.path == "/api/status":
-                self._json(library.status(parse_qs(url.query).get("key", [""])[0]))
-            elif re.fullmatch(r"/page/[a-z0-9_-]+", url.path) and library.path(url.path[6:]).exists():
-                self._send(library.path(url.path[6:]).read_bytes(), "text/html; charset=utf-8")
+            elif path == "/api/progress":
+                self._json(library.progress())
+            elif path == "/api/status":
+                self._json(library.status(query.get("key", "")))
+            elif path == "/region":
+                self._json(viewer.projection(viewer.LambertMap(read_region(query))))
+            elif path == "/cities":
+                self._json(viewer.load_cities())
+            elif path == "/places":
+                south, north, west, east = PLACE_LIMITS
+                self._json([{"name": f"{n}, {a}", "lat": y, "lon": x} for n, a, y, x in places.find(query.get("q", ""), 40)
+                            if south <= y <= north and west <= x <= east][:8])
+            elif path in ("/lines/50m", "/lines/10m"):
+                self._send(map_lines(path[7:], library.cache_dir), "application/json")
+            elif stored and library.state(stored[2]) == "ready":
+                kind, key, panel = stored.groups()
+                if kind == "page" and key.startswith("ask-"):
+                    self._send(library.path(key).read_bytes(), "text/html; charset=utf-8")
+                elif kind == "data" and not key.startswith("ask-"):
+                    self._json(map_data(library.path(key), panel or "", read_region(query)))
+                elif kind == "profile" and not key.startswith("ask-"):
+                    self._json(profile_data(library.path(key), *read_point(query)))
+                else:
+                    self._json({"message": "Not found"}, 404)
             else:
                 self._json({"message": "Not found"}, 404)
 
@@ -199,13 +432,17 @@ def make_handler(library: Library):
             if not self._local():
                 return
             length = int(self.headers.get("Content-Length") or 0)
-            if self.path != "/api/build" or length > 10_000:
+            if self.path not in ("/api/build", "/api/pause") or length > 10_000:
                 self._json({"message": "Not found"}, 404)
                 return
             try:
                 request = json.loads(self.rfile.read(length))
                 if not isinstance(request, dict):
                     raise ValueError("Expected an object")
+                if self.path == "/api/pause":
+                    library.pause(bool(request.get("paused")))
+                    self._json(library.progress())
+                    return
                 key = library.request(request)
             except (ValueError, InvalidParameterError) as error:
                 self._json({"message": str(error)}, 400)
@@ -225,11 +462,21 @@ def run(port: int = DEFAULT_PORT, open_browser: bool = True, config: Optional[Co
         # The usual port is taken, perhaps by another copy; use any free one.
         server = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
     context = multiprocessing.get_context("spawn")
-    with ProcessPoolExecutor(max_workers=2, mp_context=context) as executor:
+    workers = max(2, min(4, (os.cpu_count() or 2) - 1))
+    stop = threading.Event()
+    with ProcessPoolExecutor(max_workers=workers, mp_context=context) as executor:
         from . import __version__
 
-        library = Library(config.cache_dir / "pages" / __version__, config.cache_dir, executor)
+        library = Library(config.cache_dir / "app" / __version__, config.cache_dir, executor, workers)
         server.RequestHandlerClass = make_handler(library)
+
+        def keep_ready():
+            while True:
+                library.plan(datetime.now(timezone.utc).replace(tzinfo=None))
+                if stop.wait(60):
+                    return
+
+        threading.Thread(target=keep_ready, daemon=True).start()
         address = f"http://127.0.0.1:{server.server_address[1]}/"
         print(f"SynopticCharts is running at {address}\nPress Control-C to stop.", flush=True)
         if open_browser:
@@ -239,5 +486,6 @@ def run(port: int = DEFAULT_PORT, open_browser: bool = True, config: Optional[Co
         except KeyboardInterrupt:
             print("\nStopping.")
         finally:
+            stop.set()
             server.server_close()
             executor.shutdown(wait=False, cancel_futures=True)

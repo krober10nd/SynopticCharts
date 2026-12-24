@@ -31,6 +31,8 @@ dependencies = [
     "scipy>=1.10.0",
     "cfgrib>=0.9.10",
     "pyyaml>=6.0",
+    "eccodes>=1.5",
+    "requests>=2.28",
 ]
 
 [project.optional-dependencies]
@@ -58,7 +60,7 @@ Documentation = "https://github.com/krober10nd/SynopticCharts#readme"
 include = ["synoptic_charts*"]
 
 [tool.setuptools.package-data]
-synoptic_charts = ["*.html", "*.js"]
+synoptic_charts = ["*.html", "*.js", "places/*.json", "places/*.gz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
