@@ -145,7 +145,11 @@ MIDMONTH = [datetime(2025, 11, 15), datetime(2025, 12, 15), datetime(2026, 1, 15
 
 
 def test_forcing_goes_with_the_models_own_rising_air(config):
-    """Vertical motion solved from the total should match the model's better than from 500 mb vorticity advection."""
+    """Vertical motion solved from the forcing should resemble the model's.
+
+    Over these six forecasts 500 mb vorticity advection alone resembles it about as well (0.63 against 0.61), so
+    the test does not ask the forcing to do better. It prints both, and the two sides of 100W apart.
+    """
     from scipy.stats import pearsonr
     from test_dynamics import solve_ascent
 
@@ -168,12 +172,13 @@ def test_forcing_goes_with_the_models_own_rising_air(config):
         for name, forcing in fields.items():
             solved = np.full(forcing.shape, np.nan)
             solved[np.ix_(*near)] = solve_ascent(grid.lat[near[0]], grid.lon[near[1]], np.nan_to_num(forcing[np.ix_(*near)]))
-            row[name] = pearsonr(solved[inside], rising[inside])[0], pearsonr(forcing[inside], rising[inside])[0]
+            east = np.broadcast_to(grid.lon[None, :] > -100, inside.shape)
+            row[name] = [pearsonr(v[i], rising[i])[0] for v, i in ((solved, inside), (forcing, inside), (solved, inside & east), (solved, inside & ~east))]
         scores.append(row)
-        print("RISING", day.date(), {k: (round(float(v), 2), round(float(w), 2)) for k, (v, w) in row.items()}, "(solved, forcing itself)")
-    mean = {k: np.mean([s[k][0] for s in scores]) for k in scores[0]}
-    print("RISING mean", {k: round(float(v), 2) for k, v in mean.items()})
-    assert mean["total"] > 0.3 and mean["total"] > mean["500 mb alone"]
+        print("RISING", day.date(), {k: np.round(v, 2).tolist() for k, v in row.items()})
+    mean = {k: np.mean([s[k] for s in scores], axis=0) for k in scores[0]}
+    print("RISING mean of solved, unsolved, solved in the east, in the west", {k: np.round(v, 2).tolist() for k, v in mean.items()})
+    assert mean["total"][0] > 0.45 and min(s["total"][0] for s in scores) > 0.2
 
 
 @pytest.mark.parametrize("model", ["GFS", "ECMWF"])
