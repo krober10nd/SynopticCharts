@@ -108,8 +108,8 @@ def read_reports(text: str) -> dict:
     return {k: sorted(v, key=lambda r: r["time"]) for k, v in out.items()}
 
 
-def fetch_reports(start: datetime, end: datetime, stations=tuple(STATIONS)) -> dict:
-    query = [("station", s) for s in stations]
+def fetch_reports(start: datetime, end: datetime) -> dict:
+    query = [("station", s) for s in STATIONS]
     query += [("data", d) for d in ("tmpf", "relh", "sknt", "gust", "peak_wind_gust", "peak_wind_time", "p01i", "wxcodes")]
     for number, t in ((1, start), (2, end)):
         query += [(f"{n}{number}", getattr(t, n)) for n in ("year", "month", "day", "hour", "minute")]

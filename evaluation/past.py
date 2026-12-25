@@ -1,7 +1,8 @@
 """Every day since March 2021 in the Northeast: what the GFS said, and what airports then saw.
 
     python evaluation/past.py observe 2021 results/      # airport reports, one year
-    python evaluation/past.py forecast 0 16 results/     # forecasts, the first of 16 shares of the days
+    python evaluation/past.py forecast 0 12 results/     # forecasts, the first of 12 shares of the days
+    python evaluation/past.py table results/ archive.npz # both together, in the small file the app reads
 
 ``days.py`` scores a few days, partly picked by hand. This takes them all, so that
 false alarms and misses are both counted fairly and similar forecasts can be found.
@@ -28,7 +29,8 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from days import STATIONS, ZONE, _get, _number, OFFICIAL, fetch_reports, observed_day  # noqa: E402
+import days  # noqa: E402
+from days import OFFICIAL, STATIONS, ZONE, _get, _number, observed_day  # noqa: E402
 
 START, END = date(2021, 3, 28), date(2026, 12, 22)
 DAYS = [START + timedelta(days=k) for k in range((END - START).days + 1)]
@@ -39,12 +41,21 @@ NUMBERS = ["temperature", "feels", "wind", "gust", "jet", "cape", "precipitation
 # ---------------------------------------------------------------- what was observed
 
 
+def reports_of(station: str, year: int) -> list:
+    """A year of one airport's reports, a few hours over."""
+    every, days.STATIONS = days.STATIONS, {station: STATIONS[station]}
+    try:
+        return days.fetch_reports(datetime(year, 1, 1), datetime(year + 1, 1, 2)).get(station, [])
+    finally:
+        days.STATIONS = every
+
+
 def observe(year: int, folder: str) -> None:
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     for station in STATIONS:
-        reports = fetch_reports(datetime(year, 1, 1), datetime(year + 1, 1, 2), [station]).get(station, [])
+        reports = reports_of(station, year)
         times = [r["time"] for r in reports]
         found = json.loads(_get(f"{OFFICIAL}?station=K{station}&year={year}"))["results"]
         official = {r["valid"]: {k: _number(r.get(k)) for k in ("high", "low", "precip", "snow")} for r in found}
@@ -193,10 +204,10 @@ def one(task) -> list:
                               for n, s in enumerate(STATIONS)}]
 
 
-def forecast(share: int, shares: int, folder: str, only=None) -> None:
+def forecast(share: int, shares: int, folder: str) -> None:
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
-    tasks = [(d.isoformat(), a) for d in (only or DAYS[share::shares]) for a in AHEAD]
+    tasks = [(d.isoformat(), a) for d in DAYS[share::shares] for a in AHEAD]
     begun, rows = time.time(), []
     with ProcessPoolExecutor(5) as pool:
         for n, row in enumerate(pool.map(one, tasks), 1):
@@ -209,12 +220,75 @@ def forecast(share: int, shares: int, folder: str, only=None) -> None:
     print("DONE", len(rows), "with problems:", sum(bool(r[2]) for r in rows), f"{time.time() - begun:.0f} s")
 
 
+# ---------------------------------------------------------------- the file the app reads
+
+# Kept as whole steps of this size. Degrees Celsius, kt, mm and J/kg.
+SAID = {"high": 0.1, "low": 0.1, "gust": 0.1, "jet": 0.1, "rain": 0.1, "snow": 0.1, "sleet": 0.05, "freezing rain": 0.05,
+        "felt low": 0.1, "felt high": 0.1, "cape": 1, "wet cape": 1, "burst": 0.1}
+SEEN = {"high": 0.1, "low": 0.1, "gust": 1, "rain": 0.1, "snow": 0.1, "sleet": 0.05, "freezing rain": 0.05,
+        "felt low": 0.1, "felt high": 0.1, "thunder": 1, "snowfall": 2.54}  # snowfall in mm, reported to 0.1 in
+KINDS = ("rain", "snow", "sleet", "freezing rain")
+
+
+def summary(times: list) -> dict:
+    """A forecast day in the numbers that days are matched on."""
+    wet = [t for t in times if t["precipitation"] >= 1 and t["kind"] == "rain"]
+    return {
+        "high": max(t["temperature"] for t in times), "low": min(t["temperature"] for t in times),
+        "gust": max(t["gust"] for t in times), "jet": max(t["jet"] for t in times),
+        **{k: sum(t["precipitation"] for t in times if t["kind"] == k) for k in KINDS},
+        "felt low": min(t["feels"] for t in times), "felt high": max(t["feels"] for t in times),
+        "cape": max(t["cape"] for t in times), "wet cape": max((t["cape"] for t in wet), default=0),
+        "burst": max(t["precipitation"] for t in times)}
+
+
+def table(folder: str, output: str) -> None:
+    names, first = list(STATIONS), DAYS[0]
+    said = {k: np.full((len(AHEAD), len(DAYS), len(names)), np.nan) for k in SAID}
+    seen = {k: np.full((len(DAYS), len(names)), np.nan) for k in SEEN}
+    problems, dropped = [], 0
+    for path in sorted(Path(folder).rglob("forecast-*.json")):
+        for name, ahead, problem, stations in json.loads(path.read_text()):
+            if problem:
+                problems.append((name, ahead, problem))
+                continue
+            d, a = (date.fromisoformat(name) - first).days, AHEAD.index(ahead)
+            for s, times in stations.items():
+                for k, v in summary(times).items():
+                    said[k][a, d, names.index(s)] = v
+    for path in sorted(Path(folder).rglob("observed-*.json")):
+        for r in json.loads(path.read_text()):
+            d, n, official = (date.fromisoformat(r["day"]) - first).days, names.index(r["station"]), r["official"]
+            dropped += bool(r["dropped"])
+            row = {k: (official[k] if official.get(k) is not None else r[k]) - 32 for k in ("high", "low")}
+            row = {k: v / 1.8 for k, v in row.items()}
+            row.update(r["amounts"], gust=r["gust"], thunder=r["storm"])
+            row["felt low"], row["felt high"] = r["felt"]
+            row["snowfall"] = np.nan if r["snowfall"] is None else r["snowfall"] * days.INCH
+            for k, v in row.items():
+                seen[k][d, n] = v
+    print("Forecasts missing:", len(problems), problems[:20])
+    print("Airport-days with forecasts, by days ahead:", np.isfinite(said["gust"]).sum(axis=(1, 2)).tolist(),
+          "with observations:", int(np.isfinite(seen["gust"]).sum()), "of", seen["gust"].size, "; days with a peak gust dropped:", dropped)
+    about = {"model": "GFS", "version": 16, "first": first.isoformat(), "hour": 12, "ahead": AHEAD, "zone": str(ZONE),
+             "stations": {s: list(at) for s, at in STATIONS.items()},
+             "steps": {**{f"said/{k}": v for k, v in SAID.items()}, **{f"seen/{k}": v for k, v in SEEN.items()}}}
+    whole = {}
+    for group, arrays in (("said", said), ("seen", seen)):
+        for k, v in arrays.items():
+            w = np.rint(v / about["steps"][f"{group}/{k}"])
+            whole[f"{group}/{k}"] = np.where(np.isfinite(w), np.clip(w, -32000, 32000), -32768).astype("<i2")
+    with open(output, "wb") as file:
+        np.savez_compressed(file, about=json.dumps(about), **whole)
+    print("Wrote", Path(output).stat().st_size, "bytes")
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 4 and sys.argv[1] == "observe":
         observe(int(sys.argv[2]), sys.argv[3])
     elif len(sys.argv) == 5 and sys.argv[1] == "forecast":
         forecast(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])
-    elif len(sys.argv) == 4 and sys.argv[1] == "try":  # the days that days.py has already scored, to compare
-        forecast(99, 100, sys.argv[3], [date.fromisoformat(d) for d in sys.argv[2].split(",")])
+    elif len(sys.argv) == 4 and sys.argv[1] == "table":
+        table(*sys.argv[2:])
     else:
         sys.exit(__doc__)
