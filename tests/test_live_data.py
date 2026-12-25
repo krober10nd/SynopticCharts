@@ -296,10 +296,16 @@ def test_app_from_the_command_line(tmp_path):
         for name, lat, lon in (("Glen Cove", 40.89, -73.65), ("Buffalo", 42.89, -78.88), ("Duluth", 46.79, -92.1), ("Denver", 39.74, -104.99),
                                ("Seattle", 47.61, -122.33), ("Houston", 29.76, -95.37), ("Miami", 25.76, -80.19), ("Caribou", 46.86, -68.01)):
             asked = time.time()
-            days = get(f"/days/gfs-{cycle}?lat={lat}&lon={lon}")["days"]
+            reply = get(f"/days/gfs-{cycle}?lat={lat}&lon={lon}")
+            days = reply["days"]
             print("DAYS", name, round(time.time() - asked, 1), "s")
             for d in days:
                 print("DAYS  ", d["date"], d["members"], d.get("icon"), d.get("also"), d.get("high"), d.get("low"), d.get("wet"), d.get("gust"), d.get("panel"), d.get("lead"), "|", d.get("text"))
+                for claim in d.get("past", []):
+                    print("PAST    ", claim["hazard"], claim["said"], claim["storms"], "|", claim["text"], claim["basis"])
+                    assert "since March 2021" in claim["text"] and "nan" not in claim["text"] + claim["basis"]
+            # Only the Northeast has a record; elsewhere it says why there is none.
+            assert any("past" in d for d in days) != bool(reply["unscored"])
             assert len(days) >= 5 and all(d["icon"] and "nan" not in d["text"] for d in days)
             assert all(-60 < int(d["low"][:-1].replace("−", "-")) <= int(d["high"][:-1].replace("−", "-")) < 120 for d in days)
         # Successive runs, at the front of the queue, while the rest goes on.
