@@ -1,4 +1,5 @@
 # Collects every day since March 2021: forecasts (about 2 TB read, one table kept) and airport reports.
+# nearby.yml then adds what happened and was forecast around each airport.
 name: every-past-day
 on:
   workflow_dispatch:

@@ -1,0 +1,109 @@
+ROW dates {'fit': 96, 'test': 96}
+ROW fit 20 dBZ overlap          no motion      1 h 0.318  2 h 0.222  3 h 0.171  4 h 0.140  5 h 0.120  6 h 0.104  8 h 0.083  12 h 0.061 
+ROW fit 20 dBZ overlap          extrapolation  1 h 0.425  2 h 0.298  3 h 0.225  4 h 0.178  5 h 0.146  6 h 0.124  8 h 0.093  12 h 0.065 
+ROW fit 20 dBZ overlap          wind only      1 h 0.363  2 h 0.248  3 h 0.185  4 h 0.147  5 h 0.120  6 h 0.101  8 h 0.080  12 h 0.056 
+ROW fit 20 dBZ overlap          carried        1 h 0.428  2 h 0.304  3 h 0.232  4 h 0.188  5 h 0.155  6 h 0.132  8 h 0.101  12 h 0.073 
+ROW fit 20 dBZ overlap          HRRR           1 h 0.230  2 h 0.218  3 h 0.206  4 h 0.201  5 h 0.201  6 h 0.201  8 h 0.196  12 h 0.189 
+ROW fit 20 dBZ overlap          blend          1 h 0.437  2 h 0.326  3 h 0.264  4 h 0.234  5 h 0.218  6 h 0.211  8 h 0.196  12 h 0.189 
+ROW fit 20 dBZ fractions, 40 km no motion      1 h 0.749  2 h 0.579  3 h 0.468  4 h 0.395  5 h 0.344  6 h 0.303  8 h 0.244  12 h 0.184 
+ROW fit 20 dBZ fractions, 40 km extrapolation  1 h 0.867  2 h 0.716  3 h 0.589  4 h 0.492  5 h 0.417  6 h 0.361  8 h 0.281  12 h 0.205 
+ROW fit 20 dBZ fractions, 40 km wind only      1 h 0.804  2 h 0.632  3 h 0.506  4 h 0.417  5 h 0.352  6 h 0.302  8 h 0.245  12 h 0.179 
+ROW fit 20 dBZ fractions, 40 km carried        1 h 0.869  2 h 0.723  3 h 0.600  4 h 0.506  5 h 0.433  6 h 0.376  8 h 0.297  12 h 0.227 
+ROW fit 20 dBZ fractions, 40 km HRRR           1 h 0.587  2 h 0.561  3 h 0.538  4 h 0.528  5 h 0.526  6 h 0.525  8 h 0.511  12 h 0.496 
+ROW fit 20 dBZ fractions, 40 km blend          1 h 0.866  2 h 0.735  3 h 0.639  4 h 0.583  5 h 0.552  6 h 0.539  8 h 0.511  12 h 0.495 
+ROW fit 20 dBZ carried less extrapolation: 1 h +0.002 to +0.003  2 h +0.005 to +0.008  3 h +0.006 to +0.009  4 h +0.007 to +0.012  5 h +0.006 to +0.012  6 h +0.004 to +0.011  8 h +0.004 to +0.012  12 h +0.004 to +0.012 
+ROW fit 20 dBZ carried less HRRR: 1 h +0.191 to +0.203  2 h +0.080 to +0.093  3 h +0.018 to +0.033  4 h -0.022 to -0.006  5 h -0.054 to -0.038  6 h -0.078 to -0.062  8 h -0.105 to -0.086  12 h -0.129 to -0.103 
+ROW fit 20 dBZ blend less carried: 1 h +0.008 to +0.011  2 h +0.019 to +0.025  3 h +0.027 to +0.037  4 h +0.040 to +0.053  5 h +0.056 to +0.071  6 h +0.071 to +0.088  8 h +0.086 to +0.106  12 h +0.103 to +0.130 
+ROW fit 20 dBZ blend less HRRR: 1 h +0.201 to +0.212  2 h +0.103 to +0.114  3 h +0.053 to +0.063  4 h +0.029 to +0.035  5 h +0.015 to +0.020  6 h +0.008 to +0.012  8 h -0.000 to +0.002  12 h -0.000 to +0.001 
+ROW fit 35 dBZ overlap          no motion      1 h 0.131  2 h 0.071  3 h 0.049  4 h 0.035  5 h 0.028  6 h 0.024  8 h 0.017  12 h 0.012 
+ROW fit 35 dBZ overlap          extrapolation  1 h 0.221  2 h 0.122  3 h 0.079  4 h 0.055  5 h 0.039  6 h 0.029  8 h 0.020  12 h 0.013 
+ROW fit 35 dBZ overlap          wind only      1 h 0.175  2 h 0.096  3 h 0.060  4 h 0.040  5 h 0.027  6 h 0.019  8 h 0.013  12 h 0.010 
+ROW fit 35 dBZ overlap          carried        1 h 0.225  2 h 0.128  3 h 0.084  4 h 0.062  5 h 0.047  6 h 0.035  8 h 0.024  12 h 0.015 
+ROW fit 35 dBZ overlap          HRRR           1 h 0.090  2 h 0.079  3 h 0.073  4 h 0.070  5 h 0.070  6 h 0.070  8 h 0.068  12 h 0.064 
+ROW fit 35 dBZ overlap          blend          1 h 0.237  2 h 0.142  3 h 0.103  4 h 0.085  5 h 0.078  6 h 0.073  8 h 0.069  12 h 0.065 
+ROW fit 35 dBZ fractions, 40 km no motion      1 h 0.546  2 h 0.332  3 h 0.232  4 h 0.170  5 h 0.137  6 h 0.117  8 h 0.082  12 h 0.060 
+ROW fit 35 dBZ fractions, 40 km extrapolation  1 h 0.748  2 h 0.519  3 h 0.364  4 h 0.264  5 h 0.191  6 h 0.145  8 h 0.101  12 h 0.063 
+ROW fit 35 dBZ fractions, 40 km wind only      1 h 0.671  2 h 0.436  3 h 0.289  4 h 0.199  5 h 0.138  6 h 0.097  8 h 0.068  12 h 0.054 
+ROW fit 35 dBZ fractions, 40 km carried        1 h 0.756  2 h 0.533  3 h 0.379  4 h 0.285  5 h 0.215  6 h 0.166  8 h 0.113  12 h 0.073 
+ROW fit 35 dBZ fractions, 40 km HRRR           1 h 0.394  2 h 0.355  3 h 0.338  4 h 0.323  5 h 0.324  6 h 0.319  8 h 0.309  12 h 0.291 
+ROW fit 35 dBZ fractions, 40 km blend          1 h 0.748  2 h 0.523  3 h 0.399  4 h 0.346  5 h 0.328  6 h 0.316  8 h 0.308  12 h 0.289 
+ROW fit 35 dBZ carried less extrapolation: 1 h +0.004 to +0.006  2 h +0.004 to +0.008  3 h +0.003 to +0.008  4 h +0.004 to +0.010  5 h +0.005 to +0.011  6 h +0.003 to +0.009  8 h +0.001 to +0.006  12 h -0.000 to +0.005 
+ROW fit 35 dBZ carried less HRRR: 1 h +0.128 to +0.143  2 h +0.042 to +0.055  3 h +0.005 to +0.018  4 h -0.014 to -0.001  5 h -0.030 to -0.017  6 h -0.042 to -0.028  8 h -0.053 to -0.037  12 h -0.059 to -0.040 
+ROW fit 35 dBZ blend less carried: 1 h +0.009 to +0.013  2 h +0.010 to +0.019  3 h +0.013 to +0.024  4 h +0.017 to +0.028  5 h +0.025 to +0.038  6 h +0.030 to +0.045  8 h +0.038 to +0.054  12 h +0.041 to +0.060 
+ROW fit 35 dBZ blend less HRRR: 1 h +0.139 to +0.155  2 h +0.056 to +0.069  3 h +0.025 to +0.035  4 h +0.011 to +0.020  5 h +0.004 to +0.012  6 h -0.000 to +0.006  8 h +0.001 to +0.002  12 h +0.001 to +0.002 
+ROW test 20 dBZ overlap          no motion      1 h 0.335  2 h 0.233  3 h 0.177  4 h 0.143  5 h 0.120  6 h 0.104  8 h 0.081  12 h 0.056 
+ROW test 20 dBZ overlap          extrapolation  1 h 0.446  2 h 0.321  3 h 0.245  4 h 0.195  5 h 0.161  6 h 0.135  8 h 0.100  12 h 0.068 
+ROW test 20 dBZ overlap          wind only      1 h 0.380  2 h 0.264  3 h 0.200  4 h 0.159  5 h 0.132  6 h 0.112  8 h 0.086  12 h 0.060 
+ROW test 20 dBZ overlap          carried        1 h 0.449  2 h 0.327  3 h 0.253  4 h 0.206  5 h 0.172  6 h 0.145  8 h 0.108  12 h 0.073 
+ROW test 20 dBZ overlap          HRRR           1 h 0.247  2 h 0.233  3 h 0.224  4 h 0.215  5 h 0.211  6 h 0.207  8 h 0.200  12 h 0.194 
+ROW test 20 dBZ overlap          blend          1 h 0.457  2 h 0.348  3 h 0.286  4 h 0.251  5 h 0.232  6 h 0.217  8 h 0.201  12 h 0.195 
+ROW test 20 dBZ fractions, 40 km no motion      1 h 0.756  2 h 0.584  3 h 0.470  4 h 0.391  5 h 0.336  6 h 0.295  8 h 0.234  12 h 0.167 
+ROW test 20 dBZ fractions, 40 km extrapolation  1 h 0.876  2 h 0.736  3 h 0.613  4 h 0.515  5 h 0.441  6 h 0.381  8 h 0.293  12 h 0.209 
+ROW test 20 dBZ fractions, 40 km wind only      1 h 0.809  2 h 0.644  3 h 0.523  4 h 0.436  5 h 0.373  6 h 0.323  8 h 0.257  12 h 0.185 
+ROW test 20 dBZ fractions, 40 km carried        1 h 0.878  2 h 0.742  3 h 0.625  4 h 0.532  5 h 0.460  6 h 0.400  8 h 0.311  12 h 0.222 
+ROW test 20 dBZ fractions, 40 km HRRR           1 h 0.601  2 h 0.574  3 h 0.559  4 h 0.544  5 h 0.535  6 h 0.528  8 h 0.515  12 h 0.503 
+ROW test 20 dBZ fractions, 40 km blend          1 h 0.873  2 h 0.750  3 h 0.661  4 h 0.604  5 h 0.568  6 h 0.543  8 h 0.514  12 h 0.502 
+ROW test 20 dBZ carried less extrapolation: 1 h +0.002 to +0.003  2 h +0.004 to +0.007  3 h +0.007 to +0.011  4 h +0.008 to +0.014  5 h +0.007 to +0.014  6 h +0.006 to +0.013  8 h +0.005 to +0.011  12 h +0.001 to +0.009 
+ROW test 20 dBZ carried less HRRR: 1 h +0.194 to +0.210  2 h +0.087 to +0.102  3 h +0.022 to +0.037  4 h -0.017 to -0.002  5 h -0.047 to -0.031  6 h -0.070 to -0.053  8 h -0.102 to -0.083  12 h -0.132 to -0.110 
+ROW test 20 dBZ blend less carried: 1 h +0.007 to +0.009  2 h +0.018 to +0.024  3 h +0.027 to +0.037  4 h +0.040 to +0.051  5 h +0.053 to +0.067  6 h +0.064 to +0.080  8 h +0.084 to +0.103  12 h +0.110 to +0.133 
+ROW test 20 dBZ blend less HRRR: 1 h +0.203 to +0.217  2 h +0.110 to +0.122  3 h +0.057 to +0.067  4 h +0.032 to +0.040  5 h +0.018 to +0.024  6 h +0.009 to +0.013  8 h +0.000 to +0.002  12 h -0.000 to +0.002 
+ROW test 35 dBZ overlap          no motion      1 h 0.131  2 h 0.073  3 h 0.049  4 h 0.035  5 h 0.029  6 h 0.023  8 h 0.016  12 h 0.011 
+ROW test 35 dBZ overlap          extrapolation  1 h 0.229  2 h 0.132  3 h 0.087  4 h 0.060  5 h 0.043  6 h 0.033  8 h 0.020  12 h 0.013 
+ROW test 35 dBZ overlap          wind only      1 h 0.180  2 h 0.104  3 h 0.068  4 h 0.047  5 h 0.032  6 h 0.024  8 h 0.016  12 h 0.012 
+ROW test 35 dBZ overlap          carried        1 h 0.232  2 h 0.136  3 h 0.093  4 h 0.068  5 h 0.049  6 h 0.038  8 h 0.024  12 h 0.015 
+ROW test 35 dBZ overlap          HRRR           1 h 0.097  2 h 0.087  3 h 0.080  4 h 0.074  5 h 0.077  6 h 0.076  8 h 0.076  12 h 0.070 
+ROW test 35 dBZ overlap          blend          1 h 0.244  2 h 0.153  3 h 0.113  4 h 0.094  5 h 0.085  6 h 0.080  8 h 0.077  12 h 0.071 
+ROW test 35 dBZ fractions, 40 km no motion      1 h 0.537  2 h 0.324  3 h 0.225  4 h 0.165  5 h 0.136  6 h 0.109  8 h 0.075  12 h 0.052 
+ROW test 35 dBZ fractions, 40 km extrapolation  1 h 0.756  2 h 0.539  3 h 0.386  4 h 0.278  5 h 0.201  6 h 0.158  8 h 0.099  12 h 0.064 
+ROW test 35 dBZ fractions, 40 km wind only      1 h 0.669  2 h 0.449  3 h 0.310  4 h 0.222  5 h 0.157  6 h 0.118  8 h 0.080  12 h 0.059 
+ROW test 35 dBZ fractions, 40 km carried        1 h 0.760  2 h 0.548  3 h 0.400  4 h 0.301  5 h 0.225  6 h 0.175  8 h 0.110  12 h 0.072 
+ROW test 35 dBZ fractions, 40 km HRRR           1 h 0.405  2 h 0.371  3 h 0.349  4 h 0.332  5 h 0.336  6 h 0.336  8 h 0.326  12 h 0.306 
+ROW test 35 dBZ fractions, 40 km blend          1 h 0.750  2 h 0.540  3 h 0.418  4 h 0.364  5 h 0.346  6 h 0.339  8 h 0.324  12 h 0.303 
+ROW test 35 dBZ carried less extrapolation: 1 h +0.003 to +0.004  2 h +0.002 to +0.006  3 h +0.003 to +0.008  4 h +0.005 to +0.010  5 h +0.005 to +0.009  6 h +0.003 to +0.007  8 h +0.001 to +0.005  12 h -0.000 to +0.004 
+ROW test 35 dBZ carried less HRRR: 1 h +0.127 to +0.143  2 h +0.043 to +0.057  3 h +0.006 to +0.020  4 h -0.014 to +0.001  5 h -0.035 to -0.019  6 h -0.047 to -0.030  8 h -0.061 to -0.043  12 h -0.066 to -0.045 
+ROW test 35 dBZ blend less carried: 1 h +0.010 to +0.014  2 h +0.012 to +0.021  3 h +0.014 to +0.026  4 h +0.020 to +0.033  5 h +0.027 to +0.044  6 h +0.034 to +0.051  8 h +0.044 to +0.063  12 h +0.045 to +0.067 
+ROW test 35 dBZ blend less HRRR: 1 h +0.139 to +0.155  2 h +0.060 to +0.072  3 h +0.029 to +0.038  4 h +0.016 to +0.023  5 h +0.005 to +0.011  6 h +0.002 to +0.006  8 h +0.000 to +0.002  12 h +0.000 to +0.002 
+ROW fitted 20 dBZ 1 h: weights [0.875, 0.107], carried alone 0.928, HRRR alone 0.879
+ROW fitted 20 dBZ 2 h: weights [0.698, 0.25], carried alone 0.839, HRRR alone 0.794
+ROW fitted 20 dBZ 3 h: weights [0.568, 0.353], carried alone 0.784, HRRR alone 0.749
+ROW fitted 20 dBZ 4 h: weights [0.476, 0.434], carried alone 0.760, HRRR alone 0.725
+ROW fitted 20 dBZ 5 h: weights [0.38, 0.553], carried alone 0.762, HRRR alone 0.779
+ROW fitted 20 dBZ 6 h: weights [0.284, 0.611], carried alone 0.679, HRRR alone 0.767
+ROW fitted 20 dBZ 8 h: weights [0.183, 0.653], carried alone 0.557, HRRR alone 0.741
+ROW fitted 20 dBZ 12 h: weights [0.119, 0.687], carried alone 0.437, HRRR alone 0.734
+ROW test 20 dBZ 1 h: skill 0.512, carried alone 0.515, HRRR alone 0.249; percent said/happened 0/0 9/8 19/18 29/28 39/39 49/50 59/60 69/70 80/79 92/93
+ROW test 20 dBZ 2 h: skill 0.378, carried alone 0.373, HRRR alone 0.224; percent said/happened 0/0 9/9 19/18 29/28 39/40 49/50 59/60 69/70 79/80 90/90
+ROW test 20 dBZ 3 h: skill 0.298, carried alone 0.277, HRRR alone 0.209; percent said/happened 0/1 8/9 19/19 29/28 39/37 49/49 59/61 69/69 79/77 89/87
+ROW test 20 dBZ 4 h: skill 0.253, carried alone 0.214, HRRR alone 0.198; percent said/happened 0/1 8/9 19/19 29/28 39/38 49/46 59/58 69/68 79/77 88/89
+ROW test 20 dBZ 5 h: skill 0.220, carried alone 0.169, HRRR alone 0.195; percent said/happened 0/1 8/8 19/19 29/29 39/38 49/45 59/53 69/62 79/75 87/88
+ROW test 20 dBZ 6 h: skill 0.203, carried alone 0.131, HRRR alone 0.192; percent said/happened 0/1 8/9 19/19 29/30 39/38 49/44 59/49 69/59 79/72 87/89
+ROW test 20 dBZ 8 h: skill 0.182, carried alone 0.073, HRRR alone 0.184; percent said/happened 0/1 8/10 19/19 29/28 39/36 49/44 59/51 69/54 78/63 85/97
+ROW test 20 dBZ 12 h: skill 0.171, carried alone 0.023, HRRR alone 0.178; percent said/happened 0/1 8/9 19/19 29/27 39/35 49/43 59/53 69/55 76/42
+ROW fitted 35 dBZ 1 h: weights [0.819, 0.098], carried alone 0.856, HRRR alone 0.678
+ROW fitted 35 dBZ 2 h: weights [0.596, 0.213], carried alone 0.691, HRRR alone 0.566
+ROW fitted 35 dBZ 3 h: weights [0.447, 0.312], carried alone 0.597, HRRR alone 0.533
+ROW fitted 35 dBZ 4 h: weights [0.363, 0.362], carried alone 0.550, HRRR alone 0.507
+ROW fitted 35 dBZ 5 h: weights [0.266, 0.492], carried alone 0.535, HRRR alone 0.599
+ROW fitted 35 dBZ 6 h: weights [0.197, 0.511], carried alone 0.443, HRRR alone 0.579
+ROW fitted 35 dBZ 8 h: weights [0.127, 0.544], carried alone 0.324, HRRR alone 0.578
+ROW fitted 35 dBZ 12 h: weights [0.067, 0.552], carried alone 0.201, HRRR alone 0.564
+ROW test 35 dBZ 1 h: skill 0.273, carried alone 0.275, HRRR alone 0.090; percent said/happened 0/0 8/8 19/19 29/30 39/41 49/50 59/59 69/69 79/77 86/85
+ROW test 35 dBZ 2 h: skill 0.156, carried alone 0.151, HRRR alone 0.073; percent said/happened 0/0 8/8 19/20 29/31 39/41 49/49 59/50 68/52
+ROW test 35 dBZ 3 h: skill 0.106, carried alone 0.092, HRRR alone 0.065; percent said/happened 0/0 8/8 19/19 29/31 39/41 48/45 59/34
+ROW test 35 dBZ 4 h: skill 0.083, carried alone 0.060, HRRR alone 0.061; percent said/happened 0/0 8/8 18/19 28/29 39/42 48/31
+ROW test 35 dBZ 5 h: skill 0.073, carried alone 0.041, HRRR alone 0.066; percent said/happened 0/0 8/7 18/19 29/26 39/30 48/53
+ROW test 35 dBZ 6 h: skill 0.069, carried alone 0.026, HRRR alone 0.066; percent said/happened 0/0 8/7 18/18 29/23 38/32 48/58
+ROW test 35 dBZ 8 h: skill 0.063, carried alone 0.009, HRRR alone 0.065; percent said/happened 0/0 8/7 18/17 28/22 38/28 48/45
+ROW test 35 dBZ 12 h: skill 0.062, carried alone 0.000, HRRR alone 0.065; percent said/happened 0/0 8/7 19/16 29/27 39/34 47/40
+ROW growth 1 h fitted: [-0.426, 1.033, 0.128, 0.263]
+ROW growth 1 h test, 3330 areas: explained 0.24; correlation with growth: expected +0.49 ascent +0.19 q_vector +0.09 frontogenesis +0.07
+ROW growth 2 h fitted: [-0.954, 1.5, 0.229, 0.796]
+ROW growth 2 h test, 3330 areas: explained 0.26; correlation with growth: expected +0.51 ascent +0.25 q_vector +0.13 frontogenesis +0.06
+ROW growth 2 h, fifths of the first set at [0.37, 0.5, 0.63, 0.83]
+ROW growth 2 h test, fifth 1: 639 areas; grew 11%, lost over half 68%, median 0.28 of the size
+ROW growth 2 h test, fifth 2: 626 areas; grew 23%, lost over half 42%, median 0.61 of the size
+ROW growth 2 h test, fifth 3: 659 areas; grew 35%, lost over half 27%, median 0.81 of the size
+ROW growth 2 h test, fifth 4: 635 areas; grew 44%, lost over half 14%, median 0.93 of the size
+ROW growth 2 h test, fifth 5: 771 areas; grew 56%, lost over half 6%, median 1.06 of the size
+ROW growth 3 h fitted: [-1.318, 1.581, 0.246, 1.185]
+ROW growth 3 h test, 3330 areas: explained 0.24; correlation with growth: expected +0.50 ascent +0.30 q_vector +0.15 frontogenesis +0.08

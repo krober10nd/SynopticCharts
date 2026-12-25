@@ -2,6 +2,7 @@
 
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -482,3 +483,38 @@ def test_radar(config, when):
     out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"radar_{'past' if when else 'now'}.html")
     R.create_radar_page(out, REGIONS["CONUS"], config, now=when)
     assert os.path.getsize(out) > 1e6
+
+
+def test_the_weekly_update_repeats_the_shipped_record(tmp_path):
+    """Collecting the last two days again must give what ``evaluation/past.py`` first found."""
+    import subprocess
+    import sys
+    from datetime import date
+
+    import numpy as np
+
+    from synoptic_charts import past
+
+    folder = Path(__file__).parent.parent / "evaluation"
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import past; from datetime import date\n"
+            "if __name__ == '__main__': past.write(*past.collect([date(2026, 12, 21), date(2026, 12, 22)]), sys.argv[2])")
+    subprocess.run([sys.executable, "-c", code, str(folder), str(tmp_path / "again.npz")], check=True, timeout=1200)
+    about, again = past.read(tmp_path / "again.npz")
+    shipped = past.read(past.FILE)[1]
+    assert about["first"] == str(date(2026, 12, 21))
+    for name, values in again.items():
+        old = shipped[name][:, -2:] if name.startswith("said/") else shipped[name][-2:]
+        same = np.mean(values == old)
+        print("AGAIN", name, f"{same:.1%} the same")
+        # Reports are sometimes corrected later; forecasts are not.
+        assert same == 1 if name.startswith("said/") else same > 0.9, name
+
+
+def test_the_app_finds_the_days_added_since(tmp_path, monkeypatch):
+    from synoptic_charts import past
+
+    monkeypatch.setattr(past, "_current", None)
+    monkeypatch.setattr(past, "_look_after", 0.0)
+    past.refresh(tmp_path)
+    print("RECORD to", past.archive().last)
+    assert (tmp_path / "added.npz").exists() and past.archive().days > past.Archive().days
