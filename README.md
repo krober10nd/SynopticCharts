@@ -96,7 +96,7 @@ gradually to the High-Resolution Rapid Refresh (HRRR), NOAA's hourly 3 km model.
 
 ![The ice storm of 6 February 2025 at the ground: snow over New York, sleet and freezing rain over Pennsylvania, rain to the south, and stripes where echoes probably evaporate first.](docs/images/ground.jpg)
 
-It updates every 10 minutes while you look at it, and downloads nothing otherwise: about 75 MB at first, then
+It updates every 10 minutes while you look at it, and downloads nothing otherwise: about 85 MB at first, then
 a few MB each time, and about 35 MB each hour when new model runs are out.
 
 ![Radar over the Northeast on Christmas Eve 2026, with numbered echo areas, their paths over 3 hours, and the chances at Glen Cove, 3 hours ahead.](docs/images/radar.jpg)

@@ -340,7 +340,7 @@ function use(found, projection, where, same) {
   el("checked").hidden = !data.check;
   if (data.check) el("check").textContent = "Echoes carried from an hour ago, with only what was known then, have " + data.check.forecast + "% overlap with what radar shows here now. Leaving the echoes where they were has " + data.check.still + "%. The HRRR is not part of this check.";
   const run = data.cycle;
-  el("source").textContent = "Radar from " + clock(data.time) + " (" + utc(data.time) + "). Wind from the GFS run of " + run.slice(8) + " UTC. " + (data.hrrr ? "HRRR run of " + utc(data.hrrr) + ". " : "") + (data.ground ? "Air below the echoes from the RAP run of " + utc(data.ground.run) + "." : "What reaches the ground is not known: the RAP model could not be reached.");
+  el("source").textContent = "Radar from " + clock(data.time) + " (" + utc(data.time) + "). Wind from the GFS run of " + run.slice(8) + " UTC. " + (data.hrrr ? "HRRR run of " + utc(data.hrrr) + ". " : "") + (data.ground ? "Air below the echoes from the Rapid Refresh model run of " + utc(data.ground.run) + "." : "What reaches the ground is not known: the Rapid Refresh model could not be reached.");
   list(); draw();
 }
 

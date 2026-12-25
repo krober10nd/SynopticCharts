@@ -3,7 +3,7 @@
     python evaluation/ground.py run 0 16 results/     # part 0 of 16
     python evaluation/ground.py score results/
 
-RESULTS
+The latest results are in evaluation/scores/ground.txt.
 
 How it was done, settled before any result was seen except where noted:
 
@@ -12,6 +12,8 @@ How it was done, settled before any result was seen except where noted:
   precipitation of any kind. What the app uses was chosen and fitted on the first set; the scores come from the second.
 * Onsets: every second day from mid-November to March since 2021, at hours that move through the day. Precipitation that began
   within 6 hours in air from -1 to 12 C with a wet bulb up to 2.5 C, with the profile of the hour before from a run that was out.
+* Each call to land or not, at even odds, is also judged leniently: right if any airport within 40 km agrees within an hour.
+  This was added after the first run, and changes nothing the app uses.
 * Resampling is by date, since airports on one date are not independent.
 * Airports rarely report sleet unless an observer adds it, and miss some drizzle.
 """
@@ -39,6 +41,7 @@ STATIONS = "https://mesonet.agron.iastate.edu/geojson/network/AZOS.geojson"
 WINTER = [d + timedelta(hours=(3 * n) % 24) for n, d in enumerate(
     datetime(y, 11, 16) + timedelta(days=k) for y in range(2021, 2027) for k in range(0, 136, 2)) if d < datetime(2026, 12, 22)]
 LEADS = [0, 1, 2, 3, 6]  # hours
+NEAR_KM = 40.0  # for the lenient score
 RAIN, SNOW, SLEET, FREEZING, OTHER, INOPERATIVE = 1, 2, 4, 8, 16, 32
 
 
@@ -130,6 +133,10 @@ def under_echoes(t0, names, config):
     ids = sorted(seen)
     i, j = (np.array([int(np.argmin(abs(axis - names[k][n]))) for k in ids]) for n, axis in enumerate((R.CHANCE_LAT, R.CHANCE_LON)))
     out = []
+    # Reports as (minutes, whether anything fell) by airport, and the airports within 40 km of each.
+    fell = {k: np.column_stack([r[:, 0] - 10, (r[:, 4].astype(int) & 31) > 0]) for k, r in seen.items()}
+    lat, lon = (np.array([names[k][n] for k in ids]) for n in (0, 1))
+    close = {k: [ids[q] for q in np.flatnonzero(R._distance_km(y, x, lat, lon) <= NEAR_KM)] for k, y, x in zip(ids, lat, lon)}
     for h in LEADS:
         n = scene.minutes.index(60 * h) + 1 if h else 0
         column, echo, margin, fading = R.under(scene, n, R.fading_down(images[-1], lowest), below)
@@ -139,8 +146,14 @@ def under_echoes(t0, names, config):
             off = np.abs(r[:, 0] - 10 - 60 * h - 3)
             if off.min() <= 9 and np.isfinite(margin[a, b]) and echo[a, b] >= 10:
                 out.append([h, *(None if v != v else round(float(v), 1) for v in (echo[a, b], margin[a, b], fading[a, b])),
-                            int(said[a, b]), int(kind[a, b]), int(r[off.argmin(), 4]) & 31])
+                            int(said[a, b]), int(kind[a, b]), int(r[off.argmin(), 4]) & 31, *nearby([fell[q] for q in close[k]], 60 * h)])
     return out
+
+
+def nearby(reports, minute):
+    """Whether any of these airports had precipitation within an hour of a time, and whether any had none."""
+    wet = np.concatenate([r[abs(r[:, 0] - minute) <= 60, 1] for r in reports])
+    return [int((wet > 0).any()), int((wet == 0).any())]
 
 
 def onsets(t0, names):
@@ -248,6 +261,10 @@ def score(folder):
             for words, m in (("hatched", mine & (b[:, 5] < 50)), ("not hatched", mine & (b[:, 5] >= 50))):
                 if m.sum():
                     print(f"ROW {h} h, {low} to {high} dBZ, {words}: {m.sum()} cases on {len(set(b[m, 0]))} dates, {y[m].mean():.0%} landed")
+        for words, call in (("echo alone", said["echo"] >= 0.5), ("the app", said["the app"] >= 0.5)):
+            exact, lenient = np.where(call, y > 0, y == 0), np.where(call, b[:, 8] > 0, b[:, 9] > 0)
+            print(f"ROW {h} h, calls by {words}: right at the airport {exact.mean():.0%}, within 40 km and an hour {lenient.mean():.0%}; "
+                  f"of {call.sum()} to land {exact[call].mean():.0%} and {lenient[call].mean():.0%}, of {(~call).sum()} to evaporate {exact[~call].mean():.0%} and {lenient[~call].mean():.0%}")
         typed = b[(b[:, 7].astype(int) & 15) > 0]
         bits = typed[:, 7].astype(int)
         seen = np.where(bits & FREEZING, 1, np.where(bits & SLEET, 2, np.where(bits & SNOW, 3, 0)))
