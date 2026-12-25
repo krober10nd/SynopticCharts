@@ -317,6 +317,85 @@ class Library:
                     "times": times, "messages": {k: f[0] for k, f in self.failed.items() if f[0]}}
 
 
+def build_radar(folder: str, cache_dir: str) -> str:
+    """Work out the newest radar forecast. Runs in a worker process."""
+    from .radar import make_scene, save_scene
+
+    scene = make_scene(folder, Config(cache_dir=Path(cache_dir)))
+    path = Path(folder) / f"radar-{scene.time:%Y%m%d%H%M%S}.npz"
+    partial = path.with_suffix(".partial")
+    save_scene(scene, partial)
+    partial.replace(path)
+    return str(path)
+
+
+class RadarDesk:
+    """The newest radar forecast. Made only while somebody looks at it, every 10 minutes."""
+
+    KEPT = 2  # the page may still be reading the one before
+    REST_S = {True: 120, False: 60}  # before trying again, after success or failure
+
+    def __init__(self, folder: Path, cache_dir: Path, executor: Executor, builder: Callable = build_radar):
+        self.folder, self.cache_dir, self.executor, self.builder = Path(folder), cache_dir, executor, builder
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.job: Optional[Future] = None
+        self.started = self.finished = 0.0
+        self.message = ""
+        self.lock = threading.Lock()
+
+    def newest(self) -> Optional[Path]:
+        return max(self.folder.glob("radar-*.npz"), default=None)
+
+    def path(self, key: str) -> Path:
+        return self.folder / f"{key}.npz"
+
+    def look(self, now: Optional[datetime] = None) -> dict:
+        """What there is, and begin on newer radar if it is out."""
+        from .radar import newest_mark
+
+        now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+        with self.lock:
+            newest = self.newest()
+            made = datetime.strptime(newest.stem[6:], "%Y%m%d%H%M%S") if newest else None
+            due = made is None or newest_mark(now) - made > timedelta(minutes=5)
+            if due and self.job is None and time.time() - self.finished > (self.REST_S[not self.message] if self.finished else 0):
+                try:
+                    self.job, self.started = self.executor.submit(self.builder, str(self.folder), str(self.cache_dir)), time.time()
+                    self.job.add_done_callback(self._finished)
+                except RuntimeError:  # the app is closing
+                    pass
+            return {"key": newest.stem if newest else None, "age": round((now - made).total_seconds() / 60) if made else None,
+                    "working": self.job is not None, "seconds": round(time.time() - self.started) if self.job else 0, "message": self.message}
+
+    def _finished(self, job: Future) -> None:
+        if job.cancelled():
+            return
+        error = job.exception()
+        if error:
+            logger.info(f"radar: {error}")
+        # Outside look(), unless the job was over before the callback was added.
+        self.job, self.finished, self.message = None, time.time(), str(error) if error else ""
+        for old in sorted(self.folder.glob("radar-*.npz"))[: -self.KEPT]:
+            old.unlink(missing_ok=True)
+
+
+@lru_cache(maxsize=2)
+def _load_radar(path: str):
+    from .radar import load_scene
+
+    return load_scene(path)
+
+
+@lru_cache(maxsize=8)
+def radar_data(path: str, region: str) -> bytes:
+    """One region of a radar forecast, as gzipped JSON."""
+    import gzip
+
+    from .radar import view
+
+    return gzip.compress(json.dumps(view(_load_radar(path), read_region(json.loads(region)))).encode(), 5, mtime=0)
+
+
 def options(now: Optional[datetime] = None) -> dict:
     """Choices offered by the controls."""
     now = now or datetime.now(timezone.utc).replace(tzinfo=None)
@@ -440,8 +519,8 @@ def towns() -> bytes:
     return gzip.compress(json.dumps(found, ensure_ascii=False).encode("utf-8"), mtime=0)
 
 
-def make_handler(library: Library):
-    """Request handler bound to a library."""
+def make_handler(library: Library, radar: Optional[RadarDesk] = None):
+    """Request handler bound to a library, and to the radar."""
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "SynopticCharts"
@@ -514,6 +593,16 @@ def make_handler(library: Library):
                 place = read_point(query)
                 library.count_members(datetime.now(timezone.utc).replace(tzinfo=None))
                 self._json(days(library, model.upper(), cycle, *place, query.get("units") == "metric"))
+            elif path == "/radar" and radar:
+                from .radar import render_page
+
+                self._send(render_page().encode(), "text/html; charset=utf-8")
+            elif path == "/radar/status" and radar:
+                self._json(radar.look())
+            elif re.fullmatch(r"/radar/radar-\d{14}", path) and radar and radar.path(path[7:]).exists():
+                read_region(query)  # refuse a bad place before the work
+                wanted = {k: query[k] for k in ("region", "lat", "lon", "km") if k in query}
+                self._send(radar_data(str(radar.path(path[7:])), json.dumps(wanted, sort_keys=True)), "application/json", packed=True)
             elif path == "/official":
                 from .official import warnings_at
 
@@ -581,7 +670,8 @@ def run(port: int = DEFAULT_PORT, open_browser: bool = True, config: Optional[Co
         from . import __version__
 
         library = Library(config.cache_dir / "app" / __version__, config.cache_dir, executor, workers)
-        server.RequestHandlerClass = make_handler(library)
+        radar = RadarDesk(config.cache_dir / "radar", config.cache_dir, executor)
+        server.RequestHandlerClass = make_handler(library, radar)
 
         def keep_ready():
             while True:

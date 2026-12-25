@@ -31,9 +31,9 @@ from .uncertainty import create_ask_page
 from .batch import BatchChartGenerator
 from .video import VideoGenerator, create_video_from_batch
 from .config import Config
-from .constants import MODELS
+from .constants import MODELS, REGIONS
 from .logging_config import setup_logging
-from .exceptions import SynopticChartsError
+from .exceptions import InvalidParameterError, SynopticChartsError
 from .compare_video import align_cycle_to_model, create_side_by_side_video
 
 
@@ -259,6 +259,30 @@ def cmd_trend(args: argparse.Namespace) -> int:
         config = load_config(args.config) or Config()
         with _silence_third_party_output(args):
             path = create_trend_page(args.cycle, args.output, args.lead_time, args.runs, config)
+        print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
+        return 0
+    except (SynopticChartsError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_radar(args: argparse.Namespace) -> int:
+    """Handle 'radar' subcommand."""
+    from . import places
+    from .explain import place_region
+    from .radar import create_radar_page
+
+    try:
+        config = load_config(args.config) or Config()
+        region, name = REGIONS[args.region], None
+        if args.place:
+            found = places.find(args.place, 1)
+            if not found:
+                raise InvalidParameterError(f"No place by the name of {args.place}")
+            town, area, lat, lon = found[0]
+            region, name = place_region(lat, lon, args.radius), f"{town}, {area}"
+        with _silence_third_party_output(args):
+            path = create_radar_page(args.output, region, config, name, args.time)
         print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
         return 0
     except (SynopticChartsError, ValueError) as e:
@@ -875,6 +899,22 @@ def main() -> int:
     parser_trend.add_argument("--output", type=str, required=True, help="Output HTML path")
     parser_trend.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
     parser_trend.set_defaults(func=cmd_trend)
+
+    # ========================================================================
+    # radar subcommand
+    # ========================================================================
+    parser_radar = subparsers.add_parser(
+        "radar",
+        help="The last hour of radar, and where the echoes are going in the next three"
+    )
+    _add_common_globalish_args(parser_radar)
+    parser_radar.add_argument("--region", type=str, default="CONUS", choices=list(REGIONS), help="Region (default: CONUS)")
+    parser_radar.add_argument("--place", type=str, help='Center on a town instead, such as "Glen Cove, NY"')
+    parser_radar.add_argument("--radius", type=int, default=400, help="Distance around the town in km (default: 400)")
+    parser_radar.add_argument("--time", type=lambda t: datetime.strptime(t, "%Y%m%d%H%M"), help="A past time, YYYYMMDDHHMM in UTC (default: now)")
+    parser_radar.add_argument("--output", type=str, required=True, help="Output HTML path")
+    parser_radar.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
+    parser_radar.set_defaults(func=cmd_radar)
 
     # ========================================================================
     # check subcommand

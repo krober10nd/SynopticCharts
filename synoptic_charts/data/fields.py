@@ -17,7 +17,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Dict, Iterator, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -153,14 +153,15 @@ def _get(url: str, headers: Optional[dict] = None, tries: int = 3, patience: flo
     raise ServerSlow(f"Download failed: {problem}")
 
 
-def _filtered(cycle: datetime, lead: int) -> bytes:
-    """GFS records for the domain, cut out by NOAA's server."""
+def _filtered(cycle: datetime, lead: int, names: Optional[List[str]] = None, places: Optional[List[str]] = None) -> bytes:
+    """GFS records for the domain, cut out by NOAA's server: those the maps need, unless named."""
     global _last_request
     west, east, south, north = DOMAIN
-    names = ["HGT", "TMP", "SPFH", "UGRD", "VGRD", "PRMSL", "PRES", "GUST", "CAPE", "APCP", "LCDC", "MCDC", "HCDC"]
-    places = [f"{p}_mb" for p in levels_needed("GFS")]
-    places += ["mean_sea_level", "surface", "2_m_above_ground", "10_m_above_ground",
-               "low_cloud_layer", "middle_cloud_layer", "high_cloud_layer"]
+    if names is None or places is None:
+        names = ["HGT", "TMP", "SPFH", "UGRD", "VGRD", "PRMSL", "PRES", "GUST", "CAPE", "APCP", "LCDC", "MCDC", "HCDC"]
+        places = [f"{p}_mb" for p in levels_needed("GFS")]
+        places += ["mean_sea_level", "surface", "2_m_above_ground", "10_m_above_ground",
+                   "low_cloud_layer", "middle_cloud_layer", "high_cloud_layer"]
     url = (
         f"{_FILTER}?dir=%2Fgfs.{cycle:%Y%m%d}%2F{cycle:%H}%2Fatmos&file=gfs.t{cycle:%H}z.pgrb2.0p25.f{lead:03d}"
         + "".join(f"&var_{n}=on" for n in names) + "".join(f"&lev_{p}=on" for p in places)
@@ -215,6 +216,27 @@ def _source(model: str, cycle: datetime, lead: int, config: Config):
     from .downloader import ModelDownloader
 
     return ModelDownloader(model, cycle, config, lead)._herbie
+
+
+def fetch_records(cycle: datetime, lead: int, wanted: Dict[str, Sequence[int]], config: Config) -> List[Record]:
+    """A few GFS records, given as the levels in mb of each GRIB name: {"UGRD": [850, 700]}."""
+    global _filter_rests_until
+    data = None
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if now - cycle < timedelta(days=9) and time.monotonic() >= _filter_rests_until:
+        try:
+            data = _filtered(cycle, lead, list(wanted), [f"{p}_mb" for p in sorted({p for levels in wanted.values() for p in levels})])
+        except DataFetchError as error:
+            logger.info(f"Using the global file for {lead} h: {error}")
+            if isinstance(error, ServerSlow):
+                _filter_rests_until = time.monotonic() + REST_S
+    if data is None:
+        each = "|".join(f"{name}:(?:{'|'.join(map(str, levels))}) mb" for name, levels in wanted.items())
+        data = _ranges(_source("GFS", cycle, lead, config), f":(?:{each}):{_INSTANT}")
+    records = list(decode(data))
+    if not records:
+        raise DataFetchError(f"GFS {cycle:%d %b %H} UTC has no data at {lead} hours yet")
+    return records
 
 
 def _run_total(records: List[Record], model: str, lead: int) -> Optional[np.ndarray]:
