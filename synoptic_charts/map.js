@@ -14,8 +14,21 @@ function unpack(field) {
   return field;
 }
 
+// Mercator, for the tropics, where it is the natural choice. Longitudes may run past 180 degrees.
+function mercator(p) {
+  const up = lat => Math.log(Math.tan(Math.PI / 4 + lat * RAD / 2));
+  return {
+    aspect: p.width / p.height,
+    forward: (lat, lon) => [(lon - p.lon0) * RAD / p.width + 0.5, 1 - (up(lat) - p.y0) / p.height],
+    inverse: (x, y) => [2 * Math.atan(Math.exp((1 - y) * p.height + p.y0)) / RAD - 90, p.lon0 + (x - 0.5) * p.width / RAD],
+    turn: () => 0,
+    kilometers: p.width * 6371 * Math.cos(p.middle * RAD),  // in the middle of the map
+  };
+}
+
 // Lambert conformal conic, to 0..1 across and down the region's picture.
 function lambert(p) {
+  if (p.kind === "mercator") return mercator(p);
   return {
     aspect: p.width / p.height,
     forward(lat, lon) {
@@ -203,9 +216,11 @@ class ChartMap {
     }
     if (this.fill.width !== w || this.fill.height !== h) { this.fill.width = w; this.fill.height = h; }
     const pen = this.fill.getContext("2d"), image = pen.createImageData(w, h), out = new Uint32Array(image.data.buffer), colors = field.colors;
+    // Outside the grid: gray for no data, unless the first color is known to hold there.
+    const beyond = d.calm ? colors[0] : 0xffd4d8d9;
     for (let p = 0; p < out.length; p++) {
       const q = at[p];
-      let color = 0xffd4d8d9;  // gray: no data
+      let color = q < 0 ? beyond : 0xffd4d8d9;  // gray: no data
       if (q >= 0) {
         const a = raw[q], b = raw[q + 1], c = raw[q + n], e = raw[q + n + 1];
         if (a !== GAP && b !== GAP && c !== GAP && e !== GAP) {
@@ -347,7 +362,7 @@ class ChartMap {
     const corners = [];
     for (let i = 0; i <= 8; i++) for (const [x, y] of [[W * i / 8, 0], [W * i / 8, H], [0, H * i / 8], [W, H * i / 8]]) corners.push(this.ground(x, y));
     const span = k => { const v = corners.map(c => c[k]); return [Math.floor(Math.min(...v) / step), Math.ceil(Math.max(...v) / step)]; };
-    const [south, north] = span(0), [west, east] = span(1), name = (v, a, b) => Math.abs(v).toFixed(step < 1 ? 1 : 0) + "°" + (v < 0 ? b : a), marks = [];
+    const [south, north] = span(0), [west, east] = span(1), name = (v, a, b) => { v = (v + 540) % 360 - 180; return Math.abs(v).toFixed(step < 1 ? 1 : 0) + "°" + (v < 0 ? b : a); }, marks = [];
     pen.strokeStyle = "rgba(40,40,40,.22)"; pen.lineWidth = 0.8; pen.setLineDash([]); pen.beginPath();
     for (const [first, last, from, to, meridian] of [[west, east, south, north, true], [south, north, west, east, false]]) for (let n = first; n <= last; n++) {
       let was = null, marked = false;

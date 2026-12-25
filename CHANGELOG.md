@@ -23,3 +23,4 @@ The branches of #1 to #9 hold nothing that is missing from `main`.
 | [#17](https://github.com/krober10nd/SynopticCharts/pull/17) | `day-scores` | The day view scored against airport reports, on 22 storms and 24 ordinary days |
 | [#21](https://github.com/krober10nd/SynopticCharts/pull/21) | `past-days` | Every day since March 2021 collected at 20 airports; what followed similar forecasts, with the number of storms behind it |
 | [#22](https://github.com/krober10nd/SynopticCharts/pull/22) | `growing-record` | The record of past forecasts grows every week, in the app too; forecasts judged within 40 km and 6 hours; charts in place of text on how far to trust it |
+| [#24](https://github.com/krober10nd/SynopticCharts/pull/24) | `tropical-cyclones` | Tropics view: every cyclone, winds from three vortex models and two numerical ones, and Emanuel's intensity model against the numerical forecasts |

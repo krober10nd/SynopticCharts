@@ -99,6 +99,21 @@ a few MB each time, and about 20 MB when a new HRRR run is out.
 
 ![Radar over the Northeast on Christmas Eve 2026, with numbered echo areas, their paths over 3 hours, and the chances at Glen Cove, 3 hours ahead.](docs/images/radar.jpg)
 
+**Tropics.** Every tropical cyclone in the world now, with its wind in space and time by several models, and an intensity
+model set against the numerical ones.
+
+- **Wind** from three vortex models: Holland (1980), the same fitted to the reported radii in each quadrant, and Chavas, Lin and
+  Emanuel (2015), whose outer wind is the more realistic. The last can also be set into the GFS. Beside them, the GFS and European
+  models as they are. See the wind at any time, the strongest of the forecast, or when 34 kt first comes. Tap a place for its wind over time.
+- **Strength** by Emanuel's two-equation model (2017): one for the wind, one for the moisture of the core. It follows the official track through the
+  potential intensity, shear, cold water and land it meets, and runs again on each ensemble track. The official forecast, the GFS, the
+  European model and the hurricane models are on the same chart.
+- **Why they differ:** what heats and what holds back the storm hour by hour, which input matters most, and sliders to change shear,
+  potential intensity, the ocean or the storm's present state.
+- Maps of potential intensity and shear.
+
+It looks again when a new run is out, while you have it open. With no storm anywhere it downloads next to nothing; with any, roughly 150 MB for each run.
+
 **Trend.** d(prog)/dt: the last nine runs of the American and European models and the American
 ensemble mean, all valid at one time. The maps show the change since the previous or first run,
 whether it was steady or back and forth, how it compares with the ensemble spread, and where the
@@ -125,6 +140,7 @@ it says so.
 | Global Ensemble Forecast System (GEFS), 31 members | Ask, Trend | 120 hours |
 | Multi-Radar Multi-Sensor mosaics (MRMS) | Radar | The last 2 hours |
 | High-Resolution Rapid Refresh (HRRR) | Radar | 12 hours |
+| Tropical cyclone forecast files, all basins | Tropics | 120 hours |
 
 Regions: `CONUS` (the lower 48), `NORTHEAST`, `SOUTHEAST`, `MIDWEST`, `SOUTH_CENTRAL`, `WEST`.
 
@@ -144,6 +160,10 @@ synoptic-charts trend --cycle 2026122200 --lead-time 60 --output trend.html
 
 # The last hour of radar and the next twelve hours; add --time 202307260003 for a past case
 synoptic-charts radar --place "Glen Cove, NY" --radius 400 --output radar.html
+
+# Every tropical cyclone there is now, or a past one
+synoptic-charts tropics --output tropics.html
+synoptic-charts tropics --storm AL142024 --time 2024100712 --output milton.html
 
 # Wind mixing against observed gusts, after a storm
 synoptic-charts check --cycle 2026122200 --stations KISP KJFK KBDR --start 2026122400 --end 2026122512 --output check.html
@@ -259,6 +279,9 @@ Each claim in the app gives its number of storms and the date its record runs to
   Their gusts are seen only every 6 hours.
 - **Trends.** Forecasts that jumped more from run to run did tend to have larger errors.
 - **Radar.** Composite reflectivity aloft does not always reach the ground.
+- **Tropics.** Not scored yet. The intensity model is as published, where its author found an average error of about 18 kt over the 2004 Atlantic season.
+  The ocean below the surface is a fixed guess (a mixed layer of 40 m), and drag over land is doubled so that storms weaken inland as observed.
+  The potential intensity matches the tcpyPI package. Vortex winds are for open water.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a straight-line
   estimate. The share explained is tested on members left out of the search.
 - **Dynamics.** Written here in NumPy and SciPy, and tested for second-order accuracy against exact solutions on the sphere.
@@ -287,6 +310,7 @@ Plans are in the [roadmap](docs/ROADMAP.md), and past work, branch by branch, in
 `docs/make_charts.py` the charts.
 
 Data access is by [Herbie](https://github.com/blaylockbk/Herbie) and NOAA's grib filter.
+Tropical cyclone forecasts come from NCAR's [Tropical Cyclone Guidance Project](https://hurricanes.ral.ucar.edu/) and the National Hurricane Center.
 Airport reports come from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/),
 and places from [Natural Earth](https://www.naturalearthdata.com/) and the U.S. Census Bureau.
 MIT License.
