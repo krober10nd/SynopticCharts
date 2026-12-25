@@ -234,3 +234,98 @@ def find(a: Archive, hazard: str, ahead: int, new: dict, season: float, choice: 
     main = choice.on[0]
     beyond = new[main] < used[main][0] if main == "felt low" else new[main] > used[main][1]
     return Match(hazard, int(each.size), int(np.unique(rows[:, 0]).size), len(rows), rate, *likely_range(rate, count), used, bool(beyond), rows)
+
+
+# ---------------------------------------------------------------- words for the page
+
+MATCHED = {"gust": "gust", "jet": "strongest wind below 1500 m", "felt low": "lowest wind chill", "felt high": "highest heat index",
+           "low": "low", "high": "high", "rain": "rain", "snow": "snow as liquid", "ice": "sleet and freezing rain", "wet": "total precipitation",
+           "burst": "heaviest 3 hours", "cape": "highest instability", "wet cape": "instability while it rains"}
+MENTION = 0.2  # a hazard the run does not call for is raised if it followed at least this often
+LIKELY = {"wind": ("gust", "peaks"), "snow": ("snowfall", "snowfall"), "downpour": ("rain", "rain")}
+
+
+def days_ahead(leads: Sequence[int]) -> int:
+    """Which archived run is most like this one: 1 to 4 days before. The archived runs are from 12 UTC."""
+    return int(np.clip(round((float(np.mean(leads)) - 5) / 24), 1, 4))
+
+
+def _amount(name: str, value: float, metric: bool) -> str:
+    if name in ("gust", "jet"):
+        return f"{value:.0f}"
+    if name in ("cape", "wet cape"):
+        return f"{value:.0f}"
+    if name in ("felt low", "felt high", "low", "high"):
+        return f"{value if metric else value * 1.8 + 32:.0f}".replace("-", "−")
+    if name == "snowfall":
+        return f"{value / 10:.0f}" if metric else f"{value / 25.4:.0f}"
+    return f"{value:.0f}" if metric else f"{value / 25.4:.2f}"
+
+
+def _unit(name: str, metric: bool) -> str:
+    return "kt" if name in ("gust", "jet") else "J/kg" if name in ("cape", "wet cape") else "°" if name in (
+        "felt low", "felt high", "low", "high") else (" cm" if metric else " in").strip() if name == "snowfall" else "mm" if metric else "in"
+
+
+def _range(name: str, low: float, high: float, metric: bool) -> str:
+    a, b, unit = _amount(name, low, metric), _amount(name, high, metric), _unit(name, metric)
+    space = "" if unit == "°" else " "
+    return f"{a}{space}{unit}" if a == b else f"{a} to {b}{space}{unit}"
+
+
+def closest(a: Archive, match: Match, most: int = 3) -> List[Tuple[date, int, int]]:
+    """For the storms with the most similar forecasts: the nearest date, airports where it happened, and airports matched."""
+    number, out = separate(match.rows[:, 0]), []
+    truth = a.happened[match.hazard][match.rows[:, 0], match.rows[:, 1]]
+    for storm in dict.fromkeys(number):  # nearest first
+        day = match.rows[number == storm][0, 0]
+        same = match.rows[:, 0] == day
+        out.append((a.date(day), int(truth[same].sum()), int(same.sum())))
+        if len(out) == most:
+            break
+    return out
+
+
+def _count(n: int, word: str) -> str:
+    return f"{n:,} {word}{'' if n == 1 else 's'}"
+
+
+def words(a: Archive, match: Match, ahead: int, metric: bool = False) -> str:
+    """What followed, always with how many cases it rests on."""
+    name, since = HAZARDS[match.hazard], f"since {a.first:%B %Y}"
+    when = f"{_count(ahead, 'day')} ahead"
+    if not match.storms:
+        return f"No forecast like this for {name}, {when}, {since}, so there is nothing to compare it with."
+    like = " and ".join(f"{MATCHED[k]} of {_range(k, *v, metric)}" for k, v in match.used.items())
+    near = "; ".join(f"{d.day} {d:%b %Y} ({hit} of {_count(of, 'airport')})" for d, hit, of in closest(a, match))
+    beyond = " This forecast is more extreme than all of them." if match.beyond else ""
+    if not match.enough:
+        rows = match.rows
+        hit = len(set(separate(rows[:, 0])[a.happened[match.hazard][rows[:, 0], rows[:, 1]] > 0]))
+        return (f"Only {_count(match.storms, 'separate storm')} {since} had a forecast like this {when}, too few for a rate. "
+                f"{name[0].upper()}{name[1:]} followed in {hit} of them.{beyond} Similar: {like}. Closest: {near}.")
+    text = (f"{name[0].upper()}{name[1:]} followed {match.rate:.0%} of similar forecasts (likely range {match.low:.0%} to {match.high:.0%}), "
+            f"from {_count(match.storms, 'separate storm')} and {_count(match.reports, 'airport report')} {since}.{beyond}")
+    if match.hazard in LIKELY:
+        quantity, noun = LIKELY[match.hazard]
+        low, high = match.spread(a, quantity)
+        if np.isfinite(low):
+            text += f" In 8 of 10, observed {noun} {'were' if noun == 'peaks' else 'was'} {_range(quantity, low, high, metric)}."
+    return f"{text} Similar: {when}, {like}. Closest: {near}."
+
+
+def compare(day: Day, ahead: int, metric: bool = False, a: Optional[Archive] = None) -> List[dict]:
+    """For each hazard a forecast day calls for, or that often follows such a forecast: what happened before."""
+    a = a or archive()
+    new, season = numbers(day), float(day.moments[0].valid.timetuple().tm_yday)
+    calls, out = said_so(new), []
+    for hazard in HAZARDS:
+        match = find(a, hazard, ahead, new, season)
+        if calls[hazard] or (match.enough and match.rate >= MENTION):
+            out.append({
+                "hazard": hazard, "said": bool(calls[hazard]), "storms": match.storms, "reports": match.reports, "enough": match.enough,
+                "percent": round(100 * match.rate) if match.enough else None, "text": words(a, match, ahead, metric)})
+    # A gust of 50 kt says enough about 40 kt; the day's own hazards come first.
+    if any(c["hazard"] == "gale" and c["said"] and c["enough"] for c in out):
+        out = [c for c in out if c["hazard"] != "wind"]
+    return sorted(out, key=lambda c: not c["said"])

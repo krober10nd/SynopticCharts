@@ -271,6 +271,12 @@ function agreed(d) {
   const other = Object.keys(HAZARDS).filter(k => m.counts[k] >= m.of / 3).sort((a, b) => m.counts[b] - m.counts[a])[0];
   return other ? {ice: "ice", storm: "storms", snow: "snow", wind: "wind", downpour: "heavy rain", cold: "cold", hot: "heat"}[other] + " in " + m.counts[other] + " of " + m.of : "";
 }
+// What followed similar past forecasts, always with the number of storms behind it.
+function record(d) {
+  const p = (d.past || [])[0];
+  if (!p || !p.said) return "";
+  return p.enough ? "came true " + p.percent + "%, " + p.storms + " past storms" : p.storms ? "only " + p.storms + (p.storms === 1 ? " past storm" : " past storms") : "no past case";
+}
 // Fetched again as more of the run's times are ready.
 async function showDays() {
   const wanted = view === "maps" && !!place;
@@ -286,7 +292,7 @@ async function showDays() {
   try {
     const found = await (await fetch("/days/" + run() + "?lat=" + place.lat + "&lon=" + place.lon + (metric ? "&units=metric" : ""))).json();
     if (asking !== mark) return;
-    week = {of, same, days: found.days};
+    week = {of, same, days: found.days, unscored: found.unscored};
   } catch (error) { if (asking === mark) asking = ""; return; }
   drawDays();
 }
@@ -306,7 +312,8 @@ function drawDays() {
     const facts = text("span", d.high + " / " + d.low);
     if (d.wet) facts.append(text("small", d.wet)); if (d.gust) facts.append(text("small", d.gust + " kt gusts")); if (d.partial) facts.append(text("small", "part of the day"));
     const agree = agreed(d); if (agree) facts.append(text("small", agree));
-    b.append(mark, facts); b.setAttribute("aria-pressed", d.date === dated); b.setAttribute("aria-label", name + ". " + d.label + ". High " + d.high + ", low " + d.low + (d.wet ? ", " + d.wet : "") + (d.gust ? ", gusts " + d.gust + " knots" : "") + (agree ? ". " + agree : "") + (alerts.length ? ". Official: " + alerts.map(a => a.event).join(", ") : ""));
+    const before = record(d); if (before) facts.append(text("small", before));
+    b.append(mark, facts); b.setAttribute("aria-pressed", d.date === dated); b.setAttribute("aria-label", name + ". " + d.label + ". High " + d.high + ", low " + d.low + (d.wet ? ", " + d.wet : "") + (d.gust ? ", gusts " + d.gust + " knots" : "") + (agree ? ". " + agree : "") + (before ? ". Similar forecasts: " + before : "") + (alerts.length ? ". Official: " + alerts.map(a => a.event).join(", ") : ""));
     b.title = d.label; b.onclick = () => choose(d);
     return b;
   }));
@@ -318,7 +325,8 @@ function drawDays() {
   const d = list.find(d => d.date === dated && d.icon), box = $("blurb");
   box.hidden = !d;
   if (!d) { box.dataset.of = ""; return; }
-  const count = members(d), of = d.date + d.text + count; if (box.dataset.of === of) return;
+  const count = members(d), past = d.partial ? [] : d.past || [], none = d.hazard && !d.partial && week.unscored || "";
+  const of = d.date + d.text + count + past.map(p => p.text).join() + none; if (box.dataset.of === of) return;
   box.dataset.of = of;
   const row = document.createElement("div"); row.className = "group"; row.style.flexWrap = narrow() ? "wrap" : "nowrap";
   const link = (words, act) => { const b = text("button", words); b.type = "button"; b.onclick = act; row.append(b); };
@@ -326,7 +334,9 @@ function drawDays() {
   link("Show on the chart", () => choose(d));
   link("How it changed run to run", () => { go(times().indexOf(d.lead)); open("trend", d.trend); });
   link("What drives the uncertainty", () => { go(times().indexOf(d.lead)); inquire("What drives the uncertainty in " + d.ask + " at " + Math.abs(place.lat).toFixed(1) + "N " + Math.abs(place.lon).toFixed(1) + "W at " + hours + " hours?"); });
-  box.replaceChildren(text("h2", new Date(d.date + "T12:00").toLocaleDateString([], {weekday: "long"}) + " near " + place.name + ": " + d.label), text("p", d.text), ...(count ? [Object.assign(text("p", count), {className: "soft"})] : []), row);
+  box.replaceChildren(text("h2", new Date(d.date + "T12:00").toLocaleDateString([], {weekday: "long"}) + " near " + place.name + ": " + d.label), text("p", d.text), ...(count ? [Object.assign(text("p", count), {className: "soft"})] : []),
+    ...(past.length ? [text("h3", "What followed similar forecasts")] : []), ...past.map(p => text("p", (p.said ? "" : "Not in this forecast: ") + p.text)),
+    ...(none ? [Object.assign(text("p", none), {className: "soft"})] : []), row);
 }
 // Go to the hour that matters most that day, on the map that explains it.
 function choose(d) {

@@ -466,12 +466,13 @@ def group_days(paths: Sequence[Optional[str]], leads: Sequence[int], cycle: date
 
 
 def days_at(paths: Sequence[Optional[str]], leads: Sequence[int], cycle: datetime, lat: float, lon: float,
-            metric: bool = False, zone: Optional[tzinfo] = None, read=read_moment) -> List[dict]:
+            metric: bool = False, zone: Optional[tzinfo] = None, read=read_moment, compare=None) -> List[dict]:
     """Each day of a run at a place.
 
     Args:
         paths: The stored time for each lead, or None where it is not ready.
         zone: Whose midnight divides the days; this computer's unless given.
+        compare: Given a whole day, says what followed similar forecasts (``past.compare``).
     """
     units, out = Units(metric), []
     for when, group in group_days(paths, leads, cycle, lat, lon, zone, read).items():
@@ -487,5 +488,7 @@ def days_at(paths: Sequence[Optional[str]], leads: Sequence[int], cycle: datetim
                 high=units.temperature(max(m.temperature for m in day.moments)), low=units.temperature(min(m.temperature for m in day.moments)),
                 wet=units.liquid(total) if total >= ICE_MM else "", gust=round(day.gust.gust) if day.gust.gust >= 25 else None,
                 partial=group["total"] < 8, hazard=bool(day.icons[0]), **describe(day, units))
+            if compare and not entry["partial"]:
+                entry["past"] = compare(day)
         out.append(entry)
     return out
