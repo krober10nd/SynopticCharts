@@ -13,11 +13,15 @@ ordinary radar extrapolation.
 The echoes are carried by a semi-Lagrangian scheme. What is stepped forward is the
 map from each point back to where its echo is now, on a coarse grid, so the image
 itself is looked up only once and does not blur however many steps are taken.
+
+Carried echoes neither grow, fade nor form, so they are blended over some hours into the
+HRRR, NOAA's hourly 3 km model, which has storms of its own but starts out less exact.
 """
 
 import base64
 import json
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -26,7 +30,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from scipy.ndimage import gaussian_filter, label, map_coordinates, maximum_filter, minimum_filter
 
-from .data.mrms import UNSEEN
+from .data.mrms import CLEAR, UNSEEN
 from .dynamics import SphereGrid
 from .dynamics.sphere import EARTH_RADIUS_M
 
@@ -63,14 +67,14 @@ def brightness(echo: np.ndarray) -> np.ndarray:
     return scaled.reshape(FINE_LAT.size, 2, FINE_LON.size, 2).mean(axis=(1, 3))
 
 
-def _upsample(values: np.ndarray) -> np.ndarray:
-    """From GRID to FINE, by straight lines."""
+def spread_out(values: np.ndarray, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+    """From GRID to other axes, by straight lines; beyond the edge, the value there."""
     def spots(fine, coarse):
-        at = np.clip((fine - coarse[0]) / COARSE, 0, coarse.size - 1)
+        at = np.clip((np.asarray(fine) - coarse[0]) / COARSE, 0, coarse.size - 1)
         first = np.minimum(at.astype(int), coarse.size - 2)
         return first, (at - first).astype(np.float32)
 
-    (i, s), (j, t) = spots(FINE_LAT, GRID.lat), spots(FINE_LON, GRID.lon)
+    (i, s), (j, t) = spots(lat, GRID.lat), spots(lon, GRID.lon)
     rows = values.astype(np.float32)
     rows = rows[i] * (1 - s[:, None]) + rows[i + 1] * s[:, None]
     return rows[:, j] * (1 - t) + rows[:, j + 1] * t
@@ -93,20 +97,31 @@ def measure_motion(frames: Sequence[np.ndarray], times: Sequence[datetime], stee
     wind plus the propagation measured over a wide area. Starting from the wind
     keeps fast echoes from being matched to the wrong neighbor.
     """
-    su, sv = steering
-    u, v = su.copy(), sv.copy()
-    pictures = [brightness(f) for f in frames]
     covered = np.logical_and.reduce([(f != UNSEEN).reshape(FINE_LAT.size, 2, FINE_LON.size, 2).all(axis=(1, 3)) for f in frames])
+    return match([brightness(f) for f in frames], covered, [(b - a).total_seconds() for a, b in zip(times, times[1:])], steering, window_km, trust)
+
+
+def match(pictures: Sequence[np.ndarray], covered: np.ndarray, seconds: Sequence[float], guess: Wind, window_km: float,
+          trust: float, stages=((6, 2), (3, 2), (2, 1))) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The motion that carries each picture onto the next, as ``measure_motion`` describes.
+
+    Args:
+        pictures: On FINE, 0 to 1.
+        covered: Where all of them are known.
+        seconds: Between them.
+        stages: Smoothing of the pictures, in cells, and how many rounds with it.
+    """
+    su, sv = guess
+    u, v = su.copy(), sv.copy()
     covered = minimum_filter(covered, 9)  # the edge of coverage is not a pattern
-    seconds = [(b - a).total_seconds() for a, b in zip(times, times[1:])]
     cos = np.cos(np.radians(FINE_LAT)).astype(np.float32)[:, None]
     row, column = (a.astype(np.float32) for a in np.meshgrid(np.arange(FINE_LAT.size), np.arange(FINE_LON.size), indexing="ij"))
     cells = np.float32(DEGREES / FINE)  # per meter
 
-    for blur, rounds in ((6, 2), (3, 2), (2, 1)):
+    for blur, rounds in stages:
         soft = [gaussian_filter(p, blur, mode="constant") for p in pictures]
         for _ in range(rounds):
-            east, north = _upsample(u), _upsample(v)
+            east, north = (spread_out(w, FINE_LAT, FINE_LON) for w in (u, v))
             sums = np.zeros((5, *row.shape), np.float32)
             for before, after, dt in zip(soft, soft[1:], seconds):
                 # Each image is moved half way toward the other.
@@ -197,10 +212,10 @@ def look_up(image: np.ndarray, back: Optional[Wind], lat: np.ndarray, lon: np.nd
 
     Echo that would come from outside the image, or from where no radar sees, is unknown.
     """
-    LAT, LON = np.meshgrid(lat, lon, indexing="ij")
+    LAT, LON = lat[:, None], lon[None]
     if back is not None:
-        LAT, LON = LAT + sample(back[0], LAT, LON), LON + sample(back[1], LAT, LON)
-    i, j = np.floor((LAT - south) / step + 1e-6).astype(int), np.floor((LON - west) / step + 1e-6).astype(int)
+        LAT, LON = LAT + spread_out(back[0], lat, lon), LON + spread_out(back[1], lat, lon)
+    i, j = (np.floor((a - b) / step + 1e-6).astype(np.int32) for a, b in ((LAT, south), (LON, west)))
     inside = (i >= 0) & (j >= 0) & (i < image.shape[0]) & (j < image.shape[1])
     return np.where(inside, image[np.clip(i, 0, image.shape[0] - 1), np.clip(j, 0, image.shape[1] - 1)], UNSEEN)
 
@@ -295,31 +310,59 @@ def expected_growth(size: float, half_hour_ago: float, ascent: float, hours: int
 
 # ---- Chances
 
-# Also fitted there: how far around to count echoes, km, and the weights of the carried
-# echoes and of the HRRR at 1, 2 and 3 hours, by threshold in dBZ; then the weight without the HRRR.
-HOURS = (0, 1, 2, 3)
-SPREAD_KM = (4.0, 15.0, 25.0, 40.0)
-MODEL_SPREAD_KM = 40.0
-BLEND = {20: ((1.0, 0.895, 0.714, 0.581), (0.0, 0.101, 0.257, 0.374), (1.0, 0.945, 0.860, 0.817)),
-         35: ((1.0, 0.833, 0.618, 0.471), (0.0, 0.090, 0.222, 0.338), (1.0, 0.867, 0.721, 0.646))}
+# Also fitted there, by hours ahead: how far around to count echoes, km, and the weights of the
+# carried echoes and of the HRRR, by threshold in dBZ; then the weight of either one alone.
+HOURS = (0, 1, 2, 3, 4, 5, 6, 8, 10, 12)
+SPREAD_KM = (4, 15, 25, 40, 60, 90, 90, 90, 90, 90)
+BLEND = {
+    20: {"both": ((1, 0.872, 0.697, 0.568, 0.475, 0.381, 0.285, 0.186, 0.144, 0.123),
+                  (0, 0.115, 0.260, 0.366, 0.449, 0.570, 0.628, 0.671, 0.693, 0.705)),
+         "carried": (1, 0.928, 0.838, 0.784, 0.759, 0.760, 0.678, 0.557, 0.484, 0.438),
+         "model": (0.912, 0.912, 0.819, 0.772, 0.747, 0.802, 0.789, 0.762, 0.756, 0.754)},
+    35: {"both": ((1, 0.812, 0.589, 0.440, 0.361, 0.263, 0.197, 0.129, 0.074, 0.069),
+                  (0, 0.107, 0.231, 0.334, 0.384, 0.529, 0.542, 0.576, 0.586, 0.584)),
+         "carried": (1, 0.850, 0.687, 0.592, 0.548, 0.534, 0.442, 0.324, 0.233, 0.202),
+         "model": (0.719, 0.719, 0.601, 0.562, 0.536, 0.640, 0.613, 0.612, 0.603, 0.598)},
+}
+# Weight of the carried echoes in the picture; the HRRR has the rest.
+IN_PICTURE = ((0, 1, 2, 3, 4, 5, 6, 8), (1, 0.85, 0.65, 0.5, 0.4, 0.3, 0.2, 0))
+
+
+def model_spread_km(hours: float) -> float:
+    return 40.0 if hours < 4.5 else 60.0
+
+
+# Chances are worked out and kept on every second cell of FINE each way.
+CHANCE_STEP = 2 * FINE
+CHANCE_LAT, CHANCE_LON = (a[: a.size // 2 * 2].reshape(-1, 2).mean(axis=1) for a in (FINE_LAT, FINE_LON))
 
 
 def share_nearby(image: np.ndarray, level: float, km: float) -> np.ndarray:
-    """Share of the area around each FINE point at or above a level, of what is known."""
-    known = np.isfinite(image)
-    cells = km * 1e3 * DEGREES / FINE
-    near = gaussian_filter((np.nan_to_num(image, nan=-99) >= level).astype(np.float32), cells)
-    seen = gaussian_filter(known.astype(np.float32), cells)
-    return np.where(known, near / np.maximum(seen, 0.05), np.nan)
+    """Share of the area around each point at or above a level, of what is known. From FINE to the grid of the chances."""
+    rows, columns = CHANCE_LAT.size, CHANCE_LON.size
+    halve = lambda a: a[: 2 * rows, : 2 * columns].reshape(rows, 2, columns, 2).mean(axis=(1, 3), dtype=np.float32)  # noqa: E731
+    cells = km * 1e3 * DEGREES / CHANCE_STEP
+    known = halve(np.isfinite(image))
+    near = gaussian_filter(halve(np.nan_to_num(image, nan=-99) >= level), cells)
+    return np.where(known > 0.5, near / np.maximum(gaussian_filter(known, cells), 0.05), np.nan)
 
 
 def chance(carried: np.ndarray, model_share: Optional[np.ndarray], level: int, hours: float) -> np.ndarray:
-    """Chance of at least ``level`` dBZ, 0 to 1, NaN where unknown."""
-    own, model, alone = (np.interp(hours, HOURS, w) for w in BLEND[level])
-    near = share_nearby(carried, level, float(np.interp(hours, HOURS, SPREAD_KM)))
+    """Chance of at least ``level`` dBZ, 0 to 1, NaN where nothing is known, on CHANCE_LAT and CHANCE_LON.
+
+    Args:
+        carried: The echoes carried to this time, NaN where they would come from outside the radar's view.
+        model_share: ``share_nearby`` of the HRRR over ``model_spread_km``, or None without it.
+    """
+    at = lambda weights: float(np.interp(hours, HOURS, weights))  # noqa: E731
+    w = BLEND[level]
+    near = share_nearby(carried, level, at(SPREAD_KM))
     if model_share is None:
-        return np.clip(alone * near, 0, 1)
-    return np.clip(np.where(np.isfinite(model_share), own * near + model * np.nan_to_num(model_share), alone * near), 0, 1)
+        return np.clip(at(w["carried"]) * near, 0, 1)
+    own, theirs = w["both"]
+    p = at(own) * near + at(theirs) * model_share
+    p = np.where(np.isfinite(near), np.where(np.isfinite(model_share), p, at(w["carried"]) * near), at(w["model"]) * model_share)
+    return np.clip(p, 0, 1)
 
 
 def coarser(image: np.ndarray, by: int = 2) -> np.ndarray:
@@ -347,10 +390,57 @@ class Surroundings:
     lift: Dict[str, np.ndarray]  # (time, lat, lon): "ascent" in Pa/s, "q_vector" and "frontogenesis" in display units
 
 
-def fetch_surroundings(start: datetime, end: datetime, config, now: Optional[datetime] = None) -> Surroundings:
-    """Every 3 hours from ``start`` to ``end``, from the newest run out by ``now``."""
+def _read_surroundings(cycle: datetime, lead: int, config, kept=None) -> Dict[str, np.ndarray]:
+    """Steering wind and lift at one time of a run, on GRID. Kept in ``kept`` if given."""
     from .data.fields import fetch_records
     from .dynamics import frontogenesis, q_vector_forcing
+    from .exceptions import DataFetchError
+
+    path = kept / f"gfs-{cycle:%Y%m%d%H}-{lead}.npz" if kept else None
+    found = _recall(path)
+    if found:
+        return found
+    records = fetch_records(cycle, lead, RECORDS, config)
+    r = records[0]
+    f = {(x.name, x.level): np.nan_to_num(x.values) for x in records}
+    grid = SphereGrid(r.lat, r.lon)
+    where = [(LATS - r.lat[0]) / (r.lat[1] - r.lat[0]), (LONS - r.lon[0]) / (r.lon[1] - r.lon[0])]
+    try:
+        fields = {
+            "u": np.mean([f["u", p] for p in STEERING_LEVELS], axis=0), "v": np.mean([f["v", p] for p in STEERING_LEVELS], axis=0),
+            "ascent": -grid.smooth(f["w", 700], 100),
+            "q_vector": q_vector_forcing(grid, grid.smooth(f["gh", 700], 150), grid.smooth(f["t", 700], 150), 700).total * 1e18,
+            "frontogenesis": frontogenesis(grid, *(grid.smooth(f[n, 850], 50) for n in ("u", "v", "t")), 850).total * 1.08e9,
+        }
+    except KeyError as error:
+        raise DataFetchError(f"GFS {cycle:%d %b %H} UTC lacks {error}") from None
+    found = {k: map_coordinates(v, where, order=1).astype(np.float32) for k, v in fields.items()}
+    _keep(path, found)
+    return found
+
+
+def _recall(path) -> Optional[Dict[str, np.ndarray]]:
+    if path is None or not path.exists():
+        return None
+    try:
+        with np.load(path) as file:
+            return {k: file[k] for k in file.files}
+    except Exception:  # cut short when the app was stopped
+        path.unlink(missing_ok=True)
+        return None
+
+
+def _keep(path, arrays: Dict[str, np.ndarray]) -> None:
+    if path is None:
+        return
+    partial = path.with_suffix(".partial")
+    with open(partial, "wb") as file:
+        np.savez_compressed(file, **arrays)
+    partial.replace(path)
+
+
+def fetch_surroundings(start: datetime, end: datetime, config, now: Optional[datetime] = None, kept=None) -> Surroundings:
+    """Every 3 hours from ``start`` to ``end``, from the newest run out by ``now``."""
     from .exceptions import DataFetchError
 
     ready = (now or end) - timedelta(hours=4.5)
@@ -360,35 +450,15 @@ def fetch_surroundings(start: datetime, end: datetime, config, now: Optional[dat
         last = int(np.ceil((end - cycle).total_seconds() / 10800)) * 3
         leads = list(range(first, last + 1, 3))
         try:
-            found = [fetch_records(cycle, lead, RECORDS, config) for lead in leads]
+            found = [_read_surroundings(cycle, lead, config, kept) for lead in leads]
             break
         except DataFetchError:
             if attempt:
                 raise
             cycle -= timedelta(hours=6)
-
-    east, north = [], []
-    lift: Dict[str, list] = {"ascent": [], "q_vector": [], "frontogenesis": []}
-    for records in found:
-        r = records[0]
-        f = {(x.name, x.level): np.nan_to_num(x.values) for x in records}
-        grid = SphereGrid(r.lat, r.lon)
-        where = [(LATS - r.lat[0]) / (r.lat[1] - r.lat[0]), (LONS - r.lon[0]) / (r.lon[1] - r.lon[0])]
-        try:
-            fields = {
-                "u": np.mean([f["u", p] for p in STEERING_LEVELS], axis=0), "v": np.mean([f["v", p] for p in STEERING_LEVELS], axis=0),
-                "ascent": -grid.smooth(f["w", 700], 100),
-                "q_vector": q_vector_forcing(grid, grid.smooth(f["gh", 700], 150), grid.smooth(f["t", 700], 150), 700).total * 1e18,
-                "frontogenesis": frontogenesis(grid, *(grid.smooth(f[n, 850], 50) for n in ("u", "v", "t")), 850).total * 1.08e9,
-            }
-        except KeyError as error:
-            raise DataFetchError(f"GFS {cycle:%d %b %H} UTC lacks {error}") from None
-        fields = {k: map_coordinates(v, where, order=1) for k, v in fields.items()}
-        east.append(fields["u"]), north.append(fields["v"])
-        for name, series in lift.items():
-            series.append(fields[name])
-    times = [cycle + timedelta(hours=t) for t in leads]
-    return Surroundings(cycle, Flow(times, np.stack(east), np.stack(north)), {k: np.stack(v) for k, v in lift.items()})
+    stack = lambda name: np.stack([f[name] for f in found]).astype(float)  # noqa: E731
+    return Surroundings(cycle, Flow([cycle + timedelta(hours=t) for t in leads], stack("u"), stack("v")),
+                        {k: stack(k) for k in ("ascent", "q_vector", "frontogenesis")})
 
 
 def _hrrr_cells() -> Tuple[np.ndarray, np.ndarray]:
@@ -408,8 +478,23 @@ def _hrrr_cells() -> Tuple[np.ndarray, np.ndarray]:
     return np.where(outside, -1, i), np.where(outside, -1, j)
 
 
-def fetch_hrrr(start: datetime, hours: Sequence[int]) -> Tuple[datetime, List[datetime], List[np.ndarray]]:
-    """Composite reflectivity from the newest hourly HRRR run out by ``start``, on FINE, covering ``hours`` ahead.
+@dataclass
+class Model:
+    """The HRRR's composite reflectivity, hourly."""
+
+    run: datetime
+    times: List[datetime]
+    images: np.ndarray  # (time, lat, lon) on FINE, whole dBZ, UNSEEN outside its area
+
+    def around(self, when: datetime) -> Tuple[int, float]:
+        """The hour before a time, and how far on toward the next, 0 to 1."""
+        x = (when - self.times[0]).total_seconds() / 3600
+        k = min(max(int(x), 0), len(self.times) - 2)
+        return k, x - k
+
+
+def fetch_hrrr(start: datetime, hours: float, kept=None) -> Model:
+    """The newest hourly HRRR run out by ``start``, to ``hours`` ahead.
 
     Raises:
         DataFetchError: If neither of the last two runs is there.
@@ -422,31 +507,89 @@ def fetch_hrrr(start: datetime, hours: Sequence[int]) -> Tuple[datetime, List[da
     import eccodes as ec
 
     i, j = _hrrr_cells()
+
+    def one(run, lead):
+        path = kept / f"hrrr-{run:%Y%m%d%H}-{lead}.npz" if kept else None
+        found = _recall(path)
+        if found:
+            return found["echo"]
+        source = Herbie(run, model="hrrr", product="sfc", fxx=lead, verbose=False)
+        message = next(split_messages(_ranges(source, ":REFC:entire atmosphere")), None)
+        if message is None:
+            raise DataFetchError("no reflectivity in the file")
+        handle = ec.codes_new_from_message(message)
+        try:
+            values = ec.codes_get_values(handle).reshape(1059, 1799)
+        finally:
+            ec.codes_release(handle)
+        echo = np.where(i >= 0, np.clip(np.rint(values[i, j]), CLEAR, 80), UNSEEN).astype(np.int8)
+        _keep(path, {"echo": echo})
+        return echo
+
     newest = (start - timedelta(minutes=55)).replace(minute=0, second=0, microsecond=0)
     problem: Exception = DataFetchError("No HRRR run")
     for run in (newest, newest - timedelta(hours=1)):
         first = int((start - run).total_seconds() // 3600)
+        leads = list(range(first, int(np.ceil((start - run).total_seconds() / 3600 + hours)) + 1))
         try:
-            out = []
-            for lead in range(first, first + max(hours) + 2):
-                source = Herbie(run, model="hrrr", product="sfc", fxx=lead, verbose=False)
-                handle = ec.codes_new_from_message(next(split_messages(_ranges(source, ":REFC:entire atmosphere"))))
-                try:
-                    values = ec.codes_get_values(handle).reshape(1059, 1799)
-                finally:
-                    ec.codes_release(handle)
-                out.append(np.where(i >= 0, values[i, j], np.nan).astype(np.float32))
-            return run, [run + timedelta(hours=first + n) for n in range(len(out))], out
-        except (DataFetchError, StopIteration, ValueError) as error:
+            return Model(run, [run + timedelta(hours=t) for t in leads], np.stack([one(run, t) for t in leads]))
+        except (DataFetchError, ValueError) as error:
             problem = error
     raise DataFetchError(f"No HRRR reflectivity: {problem}")
 
 
-# ---- One analysis: the last hour, now, and the next three
+# ---- Blending the two into one picture
+
+def model_parts(model: Model, flow: Flow, when: datetime, lat: np.ndarray, lon: np.ndarray) -> List[Tuple[float, np.ndarray]]:
+    """The hours on either side of a time, each moved to it with the steering wind, and their weights."""
+    k, x = model.around(when)
+    u, v = flow.at(when)
+    out = []
+    for n, late, weight in ((k, x, 1 - x), (k + 1, x - 1, x)):
+        if weight > 1e-6:
+            seconds = 3600 * late
+            back = (-v * DEGREES * seconds, -u * DEGREES * seconds / np.cos(np.radians(LATS)))
+            out.append((weight, look_up(model.images[n], back, lat, lon, FINE)))
+    return out
+
+
+def average(parts: Sequence[Tuple[float, np.ndarray]]) -> np.ndarray:
+    """Weighted mean of images in dBZ, no echo counting as 0; NaN where none of them is known."""
+    total, weight = np.zeros(parts[0][1].shape, np.float32), np.zeros(parts[0][1].shape, np.float32)
+    for w, image in parts:
+        known = image != UNSEEN
+        total += np.where(known, w * np.maximum(image, 0), 0).astype(np.float32)
+        weight += (w * known).astype(np.float32)
+    return np.where(weight > 1e-6, total / np.maximum(weight, 1e-6), np.nan)
+
+
+CURVE = np.linspace(0, 80, 321)  # dBZ of the mean, for which each picture's curve gives the strength to show
+
+
+def strengths(parts: Sequence[Tuple[float, np.ndarray]]) -> np.ndarray:
+    """The curve that gives a mean of images back the mix of strengths its parts have.
+
+    Averaging echoes that do not quite coincide makes them wide and weak. Points keep
+    their order here, but the strongest get the strongest values found in the parts, and so on down.
+    """
+    def ranks(values, weights):
+        count = np.bincount((values.astype(np.float32) * 4 + 0.5).astype(int), weights, CURVE.size)
+        return (np.cumsum(count) - count / 2) / max(count.sum(), 1e-9)
+
+    parts = [(w, image[::2, ::2]) for w, image in parts]  # a quarter of the points is plenty
+    mean = average(parts)
+    have = ranks(mean[np.isfinite(mean)], None)
+    pooled = [np.maximum(image[image != UNSEEN], 0) for _, image in parts]
+    want = ranks(np.concatenate(pooled), np.concatenate([np.full(p.size, w) for (w, _), p in zip(parts, pooled)]))
+    return np.maximum.accumulate(np.interp(have, want, CURVE)).astype(np.float32)
+
+
+# ---- One analysis: the last hour, now, and the next twelve
 
 EVERY = 10  # minutes between images
-BEFORE, AHEAD = 6, 18  # images before now, and after
-CHANCE_STEP = 0.08  # degrees
+BEFORE, AHEAD = 6, 18  # images before now, and after for as long as single echo areas are followed
+# Minutes ahead of each picture: finer while the radar decides, coarser once the HRRR does.
+MINUTES = [*range(10, 181, 10), *range(210, 361, 30), *range(420, 721, 60)]
 
 
 @dataclass
@@ -458,11 +601,22 @@ class Scene:
     images: np.ndarray  # (time, lat, lon), dBZ
     motion: Wind  # now, m/s on GRID
     trust: np.ndarray  # how far radar decided the motion, 0 to 1
-    back: np.ndarray  # (step, 2, lat, lon), degrees back to where each point's echo is now
-    chances: Dict[int, np.ndarray]  # by level in dBZ: (step, lat, lon), percent, 255 unknown
+    minutes: List[int]  # ahead, of each picture; 3 hours of them without the HRRR
+    back: np.ndarray  # (picture, 2, lat, lon), degrees back to where each point's echo is now
+    chances: Dict[int, np.ndarray]  # by level in dBZ: (picture, lat, lon), percent, 255 unknown
     around: Surroundings
-    hrrr: Optional[datetime]  # its run
-    hindsight: Optional[np.ndarray]  # what this method, an hour ago, would have shown for now, on FINE
+    model: Optional[Model]
+    curves: Optional[np.ndarray]  # (picture, len(CURVE)), from ``strengths``
+    hindsight: Optional[np.ndarray]  # what carried echoes, an hour ago, would have shown for now, on FINE
+
+    def picture(self, n: int, lat: np.ndarray, lon: np.ndarray, by: int = 2) -> np.ndarray:
+        """Forecast ``n`` in whole dBZ on any axes, from radar reduced by ``by``: carried echoes blended into the HRRR."""
+        carried = look_up(coarser(self.images[-1], by), self.back[n], lat, lon, 0.02 * by)
+        if self.model is None:
+            return carried.astype(np.int8)
+        mean = average(blend_parts(carried, self.model, self.around.flow, self.time, self.minutes[n], lat, lon))
+        shown = np.interp(np.nan_to_num(mean), CURVE, self.curves[n])
+        return np.where(np.isfinite(mean), np.where(shown < 1, CLEAR, np.rint(shown)), UNSEEN).astype(np.int8)
 
     def wind(self, minutes: float = 0) -> Wind:
         return self.around.flow.at(self.time + timedelta(minutes=minutes))
@@ -470,6 +624,13 @@ class Scene:
     def lift(self, name: str, minutes: float) -> np.ndarray:
         series = Flow(self.around.flow.times, self.around.lift[name], self.around.lift[name])
         return series.at(self.time + timedelta(minutes=minutes))[0]
+
+
+def blend_parts(carried: np.ndarray, model: Model, flow: Flow, start: datetime, minutes: int, lat, lon) -> List[Tuple[float, np.ndarray]]:
+    own = float(np.interp(minutes / 60, *IN_PICTURE))
+    theirs = [((1 - own) * w, image) for w, image in model_parts(model, flow, start + timedelta(minutes=minutes), lat, lon)]
+    # A trace of weight lets the carried echoes fill in where the model has nothing.
+    return [(max(own, 1e-3), carried), *theirs]
 
 
 def motion_now(images: Sequence[np.ndarray], times: Sequence[datetime], flow: Flow) -> Tuple[Wind, np.ndarray]:
@@ -481,29 +642,32 @@ def motion_now(images: Sequence[np.ndarray], times: Sequence[datetime], flow: Fl
     return (u + now[0] - then[0], v + now[1] - then[1]), trust
 
 
-def work_out(images: Sequence[np.ndarray], times: Sequence[datetime], around: Surroundings, model=None) -> Scene:
-    """Forecast from a series of images ending now; an hour more of them allows the check.
-
-    Args:
-        model: What ``fetch_hrrr`` returns, or None.
-    """
+def work_out(images: Sequence[np.ndarray], times: Sequence[datetime], around: Surroundings, model: Optional[Model] = None) -> Scene:
+    """Forecast from a series of images ending now; an hour more of them allows the check."""
     now, flow, start = images[-1], around.flow, times[-1]
     motion, trust = motion_now(images[-BEFORE - 1 :], times[-BEFORE - 1 :], flow)
-    back = trace_back(motion, flow, start, AHEAD, EVERY * 60)
+    minutes = MINUTES if model else MINUTES[:AHEAD]
+    whole = trace_back(motion, flow, start, minutes[-1] // EVERY, EVERY * 60)
+    back = np.array([whole[m // EVERY - 1] for m in minutes], np.float32)
 
     chances: Dict[int, list] = {level: [] for level in BLEND}
-    shares = {level: [share_nearby(m, level, MODEL_SPREAD_KM) for m in model[2]] for level in BLEND} if model else {}
+    shares: Dict[tuple, np.ndarray] = {}
+    curves = []
     pooled = coarser(now)
-    for n in range(AHEAD):
-        minutes = (n + 1) * EVERY
-        carried = as_dbz(look_up(pooled, back[n], FINE_LAT, FINE_LON, FINE))
+    for m, b in zip(minutes, back):
+        carried = look_up(pooled, b, FINE_LAT, FINE_LON, FINE)
+        if model:
+            curves.append(strengths(blend_parts(carried, model, flow, start, m, FINE_LAT, FINE_LON)))
+            k, x = model.around(start + timedelta(minutes=m))
         for level, series in chances.items():
             share = None
             if model:
-                x = (start + timedelta(minutes=minutes) - model[1][0]).total_seconds() / 3600
-                k = min(int(x), len(shares[level]) - 2)
-                share = shares[level][k] * (1 - x + k) + shares[level][k + 1] * (x - k)
-            p = chance(carried, share, level, minutes / 60)[::2, ::2]
+                km = model_spread_km(m / 60)
+                for hour in (k, k + 1):
+                    if (level, km, hour) not in shares:
+                        shares[level, km, hour] = share_nearby(as_dbz(model.images[hour]), level, km)
+                share = (1 - x) * shares[level, km, k] + x * shares[level, km, k + 1]
+            p = chance(as_dbz(carried), share, level, m / 60)
             series.append(np.where(np.isfinite(p), np.rint(np.nan_to_num(p) * 100), 255).astype(np.uint8))
 
     hindsight = None
@@ -512,8 +676,8 @@ def work_out(images: Sequence[np.ndarray], times: Sequence[datetime], around: Su
         ago, _ = motion_now(images[old], times[old], flow)
         steps = max(1, round((start - times[-BEFORE - 1]).total_seconds() / 600))
         hindsight = look_up(coarser(images[-BEFORE - 1]), trace_back(ago, flow, times[-BEFORE - 1], steps)[-1], FINE_LAT, FINE_LON, FINE).astype(np.int8)
-    return Scene(start, list(times[-BEFORE - 1 :]), np.stack(images[-BEFORE - 1 :]), motion, trust,
-                 np.array(back, np.float32), {k: np.stack(v) for k, v in chances.items()}, around, model[0] if model else None, hindsight)
+    return Scene(start, list(times[-BEFORE - 1 :]), np.stack(images[-BEFORE - 1 :]), motion, trust, list(minutes), back,
+                 {k: np.stack(v) for k, v in chances.items()}, around, model, np.stack(curves) if model else None, hindsight)
 
 
 def newest_mark(now: datetime) -> datetime:
@@ -539,8 +703,9 @@ def make_scene(cache_dir, config, now: Optional[datetime] = None, archived: bool
 
     clock = datetime.now(timezone.utc).replace(tzinfo=None)
     mark = newest_mark(now or clock)
-    kept = Path(cache_dir) / "mosaics"
-    kept.mkdir(parents=True, exist_ok=True)
+    kept, models = Path(cache_dir) / "mosaics", Path(cache_dir) / "models"
+    for folder in (kept, models):
+        folder.mkdir(parents=True, exist_ok=True)
     marks = [mark - timedelta(minutes=EVERY * n) for n in range(2 * BEFORE, -1, -1)]
     listed = mrms.available(marks[0] - mrms.APART, marks[-1] + mrms.APART)
     # A radar network never stops for long, but the newest mosaic may be late.
@@ -555,12 +720,15 @@ def make_scene(cache_dir, config, now: Optional[datetime] = None, archived: bool
         images = list(pool.map(lambda p: mrms.fetch(p[1], kept), picked))
     times = [p[0] for p in picked]
     mrms.tidy(kept, times[0] - timedelta(minutes=EVERY))
-    end = times[-1] + timedelta(minutes=EVERY * AHEAD)
-    around = fetch_surroundings(times[0], end, config, now=times[-1] if archived else clock)
+    for old in models.glob("*.npz"):
+        if time.time() - old.stat().st_mtime > 6 * 3600:
+            old.unlink(missing_ok=True)
+    end = times[-1] + timedelta(minutes=MINUTES[-1])
+    around = fetch_surroundings(times[0], end, config, now=times[-1] if archived else clock, kept=models)
     try:
-        model = fetch_hrrr(times[-1], HOURS[1:])
+        model = fetch_hrrr(times[-1], MINUTES[-1] / 60, models)
     except DataFetchError as error:
-        logger.warning(f"Chances from radar alone: {error}")
+        logger.warning(f"Radar alone, for 3 hours: {error}")
         model = None
     return work_out(images, times, around, model)
 
@@ -568,12 +736,15 @@ def make_scene(cache_dir, config, now: Optional[datetime] = None, archived: bool
 def save_scene(scene: Scene, path) -> None:
     around = scene.around
     about = {"time": scene.time.isoformat(), "times": [t.isoformat() for t in scene.times], "cycle": around.cycle.isoformat(),
-             "flow": [t.isoformat() for t in around.flow.times], "hrrr": scene.hrrr and scene.hrrr.isoformat()}
+             "flow": [t.isoformat() for t in around.flow.times], "minutes": scene.minutes,
+             "hrrr": scene.model and [scene.model.run.isoformat(), *(t.isoformat() for t in scene.model.times)]}
     arrays = {"images": scene.images, "motion": np.stack(scene.motion).astype(np.float32), "trust": scene.trust.astype(np.float32),
               "back": scene.back, "wind": np.stack([around.flow.east, around.flow.north]).astype(np.float32),
               **{f"chance/{k}": v for k, v in scene.chances.items()}, **{f"lift/{k}": v.astype(np.float32) for k, v in around.lift.items()}}
     if scene.hindsight is not None:
         arrays["hindsight"] = scene.hindsight
+    if scene.model:
+        arrays["model"], arrays["curves"] = scene.model.images, scene.curves
     with open(path, "wb") as file:
         np.savez_compressed(file, about=json.dumps(about), **arrays)
 
@@ -585,9 +756,10 @@ def load_scene(path) -> Scene:
     when = datetime.fromisoformat
     part = lambda name: {k[len(name) + 1 :]: v for k, v in a.items() if k.startswith(name + "/")}  # noqa: E731
     flow = Flow([when(t) for t in about["flow"]], *a["wind"].astype(float))
-    return Scene(when(about["time"]), [when(t) for t in about["times"]], a["images"], tuple(a["motion"].astype(float)), a["trust"], a["back"],
-                 {int(k): v for k, v in part("chance").items()}, Surroundings(when(about["cycle"]), flow, part("lift")),
-                 when(about["hrrr"]) if about["hrrr"] else None, a.get("hindsight"))
+    run, *hours = [when(t) for t in about["hrrr"] or [about["time"]]]
+    return Scene(when(about["time"]), [when(t) for t in about["times"]], a["images"], tuple(a["motion"].astype(float)), a["trust"],
+                 about["minutes"], a["back"], {int(k): v for k, v in part("chance").items()}, Surroundings(when(about["cycle"]), flow, part("lift")),
+                 Model(run, hours, a["model"]) if hours else None, a.get("curves"), a.get("hindsight"))
 
 
 # ---- Following an echo area
@@ -745,18 +917,16 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
     step = STEP * by
     rows, columns = _axis(box[0], box[1], 20, step, LAT.size // by), _axis(box[2], box[3], -130, step, LON.size // by)
     lat, lon = (20 + step * (np.arange(LAT.size // by) + 0.5))[rows], (-130 + step * (np.arange(LON.size // by) + 0.5))[columns]
-    small = coarser(now, by)
     frames = [{"at": t.isoformat() + "Z", "minutes": round((t - scene.time).total_seconds() / 60), **_bytes(coarser(image, by)[rows, columns])}
               for t, image in zip(scene.times, scene.images)]
-    for n, back in enumerate(scene.back):
-        minutes = (n + 1) * EVERY
-        frames.append({"at": (scene.time + timedelta(minutes=minutes)).isoformat() + "Z", "minutes": minutes,
-                       **_bytes(look_up(small, back, lat, lon, step))})
+    ahead = [scene.picture(n, lat, lon, by) for n in range(len(scene.minutes))]
+    for minutes, image in zip(scene.minutes, ahead):
+        frames.append({"at": (scene.time + timedelta(minutes=minutes)).isoformat() + "Z", "minutes": minutes, **_bytes(image)})
 
     count = scene.chances[20].shape
     ci, cj = _axis(box[0], box[1], 20, CHANCE_STEP, count[1]), _axis(box[2], box[3], -130, CHANCE_STEP, count[2])
     thin = 2 if by > 2 else 1  # they are smooth, so a wide map needs fewer points
-    chance_grid = _grid(FINE_LAT[::2][ci][::thin], FINE_LON[::2][cj][::thin])
+    chance_grid = _grid(CHANCE_LAT[ci][::thin], CHANCE_LON[cj][::thin])
     chances = {str(k): [_bytes(np.where(q == 255, UNSEEN, q.astype(int))) for q in v[:, ci, cj][:, ::thin, ::thin]] for k, v in scene.chances.items()}
 
     # Arrows, only where there were echoes to measure by.
@@ -772,8 +942,9 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
     blind = scene.trust < 0.9
     sent = {name: {"grid": coarse_grid, **{side: pack(np.where(blind & (name != "steering"), np.nan, w) * KNOTS) for side, w in zip(("east", "north"), pair)}}
             for name, pair in arrows.items()}
-    # Contours of what lifts the air, hourly.
-    lift = {name: [pack(scene.lift(name, m) * (10 if name == "ascent" else 1)) for m in range(-60, 181, 60)] for name in scene.around.lift}
+    # Contours of what lifts the air; the model gives them every 3 hours.
+    moments = [m for m in (-60, 0, 60, 120, 180, 270, 360, 450, 540, 630, 720) if m <= scene.minutes[-1]]
+    lift = {name: [pack(scene.lift(name, m) * (10 if name == "ascent" else 1)) for m in moments] for name in scene.around.lift}
 
     # Echo areas in view, and where they go.
     bright = brightness(now)
@@ -809,21 +980,16 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
     place = None
     if "circle" in region:
         y, x = region["circle"][:2]
-        reach = PLACE_KM * 1e3 * DEGREES
-        ring = [(y + reach * a, x + reach * b / np.cos(np.radians(y))) for a in np.linspace(-1, 1, 5) for b in np.linspace(-1, 1, 5) if a * a + b * b <= 1.01]
-        ys, xs = map(np.array, zip(*ring))
+        near = _distance_km(*np.meshgrid(lat, lon, indexing="ij"), y, x)
+        near = near <= max(PLACE_KM, float(near.min()))
 
-        def strongest(image, back=None):
-            a, b = (ys, xs) if back is None else (ys + sample(back[0], ys, xs), xs + sample(back[1], ys, xs))
-            i, j = np.floor((a - 20) / STEP).astype(int), np.floor((b + 130) / STEP).astype(int)
-            if (i < 0).any() or (j < 0).any() or (i >= LAT.size).any() or (j >= LON.size).any():
-                return None
-            value = int(image[i, j].max())
+        def strongest(image):
+            value = int(image[near].max())
             return None if value == UNSEEN else value
 
-        i, j = int(np.argmin(abs(FINE_LAT[::2] - y))), int(np.argmin(abs(FINE_LON[::2] - x)))
-        place = {"dbz": [strongest(p) for p in scene.images] + [strongest(now, b) for b in scene.back],
-                 **{f"chance{k}": [None if v[n, i, j] == 255 else int(v[n, i, j]) for n in range(AHEAD)] for k, v in scene.chances.items()}}
+        i, j = int(np.argmin(abs(CHANCE_LAT - y))), int(np.argmin(abs(CHANCE_LON - x)))
+        place = {"dbz": [strongest(p) for p in [*(coarser(image, by)[rows, columns] for image in scene.images), *ahead]],
+                 **{f"chance{k}": [None if p == 255 else int(p) for p in v[:, i, j]] for k, v in scene.chances.items()}}
 
     check = None
     if scene.hindsight is not None:
@@ -833,9 +999,9 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
         if found is not None and still is not None:
             check = {"forecast": round(100 * found), "still": round(100 * still)}
 
-    return {"time": scene.time.isoformat() + "Z", "cycle": f"{scene.around.cycle:%Y%m%d%H}", "hrrr": scene.hrrr and scene.hrrr.isoformat() + "Z",
+    return {"time": scene.time.isoformat() + "Z", "cycle": f"{scene.around.cycle:%Y%m%d%H}", "hrrr": scene.model and scene.model.run.isoformat() + "Z",
             "grid": _grid(lat, lon), "frames": frames, "chance_grid": chance_grid, "chances": chances, "arrows": sent,
-            "lift": {"grid": coarse_grid, "minutes": list(range(-60, 181, 60)), **lift}, "echoes": echoes, "place": place, "check": check,
+            "lift": {"grid": coarse_grid, "minutes": moments, **lift}, "echoes": echoes, "place": place, "check": check,
             "spread": [round(float(np.interp(m / 60, HOURS, SPREAD_KM))) for m in range(0, 181, EVERY)],
             "levels": LEVELS, "colors": COLORS, "chance_levels": CHANCE_LEVELS}
 
