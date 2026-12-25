@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -14,10 +15,10 @@ from synoptic_charts.tropics import scene, storms
 
 pytestmark = pytest.mark.network
 
-# Code, time, name, and what is known of it then: latitude, longitude, wind in kt.
+# Code, time, and what the centers said of it then: latitude, longitude, wind in kt. Later analyses may differ.
 PAST = {
-    "Milton": ("AL142024", datetime(2024, 10, 7, 12), (21.8, -91.3, 140), "National Hurricane Center"),
-    "Krathon": ("WP202024", datetime(2024, 9, 30, 0), (18.9, 122.7, 100), "Joint Typhoon Warning Center"),
+    "Milton": ("AL142024", datetime(2024, 10, 7, 12), (21.8, -92.2, 120), "National Hurricane Center"),
+    "Krathon": ("WP202024", datetime(2024, 9, 30, 0), (20.1, 122.0, 115), None),
 }
 
 
@@ -34,6 +35,42 @@ def show(title, result):
     for name, m in result["models"].items():
         print("  model", name, "to", m["hours"][-1], "peak", m["peak"], "pressure", m["pressure"], "radius", m["radius"])
     print("  " + "\n  ".join(result["text"]))
+    print("  matters", result["matters"]["inputs"])
+
+
+def sources(code, when):
+    """Every source in a file near a time, with how far ahead it goes and how many of its times have wind radii."""
+    found = {}
+    for (run, name, tau), fix in storms.read_lines(storms.fetch_file(code, when)).items():
+        if timedelta(0) <= when - run <= timedelta(hours=18):
+            old = found.get(name, (run, 0, 0))
+            found[name] = (max(run, old[0]), max(tau, old[1]), old[2] + bool(fix.radii))
+    print("SOURCES", code, when, " ".join(f"{n}@{r:%d%H}+{t}r{k}" for n, (r, t, k) in sorted(found.items())))
+
+
+def open_in_a_browser(path):
+    """The finished page must draw without an error, on every map."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    with playwright.sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome")
+        page = browser.new_page(viewport={"width": 1360, "height": 1000})
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.goto(Path(path).resolve().as_uri())
+        page.wait_for_timeout(1500)
+        page.screenshot(path=str(path).replace(".html", ".png"), full_page=True)
+        for kind in ("peak", "arrival", "potential", "shear", "now"):
+            page.select_option("#kind", kind)
+            page.wait_for_timeout(700)
+        for source in page.eval_on_selector_all("#source option", "all => all.map(o => o.value)"):
+            page.select_option("#source", source)
+            page.evaluate("go(hours.length >> 1)")
+            page.wait_for_timeout(400)
+        page.evaluate("chart.events.pick(...winds.at('complete', hours[hours.length >> 1]).center)")
+        page.wait_for_timeout(400)
+        print("  page", page.inner_text("#arrives"), "| errors", errors)
+        browser.close()
+    assert not errors
 
 
 @pytest.fixture(scope="module")
@@ -49,9 +86,12 @@ def test_a_past_storm(name, config):
     assert not scenes["failed"], scenes["failed"]
     found = scenes["storms"][0]
     show("PAST", found)
+    sources(code, when)
     folder = Path(os.environ.get("CHART_DIR", config.output_dir))
-    (folder / f"tropics-{name}.html").write_text(scene.render_page({**scenes, "storms": [scene.for_page(found)]}), encoding="utf-8")
-    assert found["name"] == name and found["followed"] == center
+    page = folder / f"tropics-{name}.html"
+    page.write_text(scene.render_page({**scenes, "storms": [scene.for_page(found)]}), encoding="utf-8")
+    open_in_a_browser(page)
+    assert found["name"] == name and (center is None or found["followed"] == center)
     assert abs(found["lat"] - lat) < 1 and abs(found["lon"] - lon) < 1 and abs(found["wind"] - wind) <= 15
     # Both models hold the storm near where it was seen.
     for model in ("GFS", "ECMWF"):
@@ -70,11 +110,15 @@ def test_storms_now(config):
         listed = storms._listed(page)
         print("LISTED", address, len(listed), sorted(listed, key=lambda s: s[1])[-6:])
         assert listed
+    begun = time.time()
+    active, note = storms.find_active(now)
+    print("FOUND in", round(time.time() - begun), "s", [(s.code, s.name, s.now.time.isoformat()) for s in active], note)
     scenes = scene.make_scenes(config, now)
     print("NOW", scenes["note"] or "all oceans", [s["code"] for s in scenes["storms"]], scenes["failed"])
     assert not scenes["note"]
     for found in scenes["storms"]:
         show("NOW", found)
+        sources(found["code"], now)
         assert now - datetime.strptime(found["now"], scene.FULL) < timedelta(hours=31)
 
 

@@ -179,6 +179,36 @@ def _read(address: str) -> str:
     return (gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data).decode("latin-1")
 
 
+_over: set = set()  # storms that will not come back, so that they are asked about once
+
+
+def newest_run(address: str) -> Optional[datetime]:
+    """The last run in a file, from its last lines only: the files are long, and in order of time.
+
+    None if those lines tell nothing.
+    """
+    from ..data.fields import _get
+
+    data = _get(address, {"Range": "bytes=-2000"}, tries=2, patience=20, limit=60)
+    if data[:2] == b"\x1f\x8b":
+        data = gzip.decompress(data)
+    runs = re.findall(r"^\w\w, *\d+, *(\d{10}),", data.decode("latin-1"), re.M)
+    return datetime.strptime(max(runs), "%Y%m%d%H") if runs else None
+
+
+def _still_going(address: str, code: str, now: datetime) -> bool:
+    """Whether a file has forecasts from the last day or so. In doubt it is read in full."""
+    if code in _over:
+        return False
+    if address.endswith(".gz"):
+        return True
+    last = newest_run(address)
+    # Numbers from 90 are used again and again; a numbered storm that has been over for 10 days is done.
+    if last and now - last > timedelta(days=10) and int(code[2:4]) < 50:
+        _over.add(code)
+    return last is None or now - last <= RECENT
+
+
 def fetch_file(code: str, now: datetime) -> str:
     """The forecasts of one storm, from wherever they are to be had.
 
@@ -207,26 +237,41 @@ def find_active(now: datetime) -> Tuple[List[Storm], str]:
     Raises:
         DataFetchError: If no server can be reached.
     """
-    note = ""
+    from concurrent.futures import ThreadPoolExecutor
+
+    note, folder, ending = "", EVERYWHERE, ".dat"
     try:
         listed = _listed(_read(EVERYWHERE))
     except DataFetchError as error:
         logger.warning(f"Only American waters can be checked: {error}")
-        listed = _listed(_read(AMERICAN))
+        listed, folder, ending = _listed(_read(AMERICAN)), AMERICAN, ".dat.gz"
         note = "Only the Atlantic and the eastern and central Pacific could be checked."
-    storms = []
-    for code, changed in sorted(set(listed)):
-        number = int(code[2:4])
-        # 50 to 89 are for exercises. The server's clock may not be in UTC.
-        if 50 <= number < 90 or now - changed > RECENT + timedelta(hours=12):
+    # 50 to 89 are for exercises. The server's clock may not be in UTC, and some files are stamped anew every day,
+    # so a recent change does not mean that there is anything new in them.
+    changed = sorted({code for code, when in listed if not 50 <= int(code[2:4]) < 90 and now - when <= RECENT + timedelta(hours=12)})
+
+    def look(code):
+        try:
+            if _still_going(f"{folder}a{code.lower()}{ending}", code, now):
+                return fetch_file(code, now)
+        except DataFetchError as error:
+            return error
+
+    with ThreadPoolExecutor(4) as pool:
+        files = dict(zip(changed, pool.map(look, changed)))
+    storms, unread = [], [code for code, found in files.items() if isinstance(found, DataFetchError)]
+    for code, text in files.items():
+        if not isinstance(text, str):
             continue
         try:
-            storm = read_storm(code, fetch_file(code, now), now)
+            storm = read_storm(code, text, now)
         except DataFetchError as error:
             logger.warning(f"{code}: {error}")
             continue
         if now - storm.now.time <= RECENT:
             storms.append(storm)
+    if unread:
+        note = f"{note} The files of {', '.join(unread)} could not be read, so a storm may be missing.".strip()
     # A disturbance that has been given a number is listed under both for a while.
     named = [s for s in storms if int(s.code[2:4]) < 50]
     storms = named + [s for s in storms if s not in named and not any(_near(s.now, o.now) for o in named)]

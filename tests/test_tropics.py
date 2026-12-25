@@ -208,8 +208,19 @@ def test_active_storms_in_every_basin(monkeypatch):
             return page
         return files[address.rsplit("/a", 1)[1][:8]]
 
+    asked = []
+
+    def last(address):
+        code = address.rsplit("/a", 1)[1][:8]
+        asked.append(code)
+        return datetime(2026, 9, 1) - timedelta(days=9) if code.startswith("al") else case.CYCLE
+
+    monkeypatch.setattr(storms, "newest_run", last)
+    monkeypatch.setattr(storms, "_over", set())
     monkeypatch.setattr(storms, "_read", read)
     found, note = storms.find_active(now)
+    storms.find_active(now)
+    assert asked.count("al022026") == 1 and asked.count("wp932026") == 2  # what is over is asked about once
     # The exercise, the storm that is over, the one unchanged for days and the disturbance that got a number are left out.
     assert [s.code for s in found] == ["WP282026", "SH042027"] and note == ""
 
@@ -221,6 +232,30 @@ def test_active_storms_in_every_basin(monkeypatch):
     monkeypatch.setattr(storms, "_read", american_only)
     found, note = storms.find_active(now)
     assert len(found) == 1 and "Only the Atlantic" in note
+
+
+def test_a_file_that_cannot_be_read_is_told(monkeypatch):
+    now = case.CYCLE + timedelta(hours=4)
+    monkeypatch.setattr(storms, "_over", set())
+    monkeypatch.setattr(storms, "_read", lambda address: f'<a href="awp282026.dat">x</a> {now:%Y-%m-%d %H:%M}\n')
+
+    def fail(address):
+        raise DataFetchError("down")
+
+    monkeypatch.setattr(storms, "newest_run", fail)
+    found, note = storms.find_active(now)
+    assert not found and "WP282026 could not be read" in note
+
+
+def test_the_last_run_is_read_from_the_end_of_a_file(monkeypatch):
+    from synoptic_charts.data import fields
+
+    text = case.lines("WP99", case.WEST).encode()
+    asked = []
+    monkeypatch.setattr(fields, "_get", lambda address, headers, **more: asked.append(headers) or text[-2000:])
+    assert storms.newest_run("x") == case.CYCLE and asked == [{"Range": "bytes=-2000"}]
+    monkeypatch.setattr(fields, "_get", lambda *a, **k: b"nothing of use")
+    assert storms.newest_run("x") is None
 
 
 def test_a_past_storm_is_looked_for_in_its_year(monkeypatch):

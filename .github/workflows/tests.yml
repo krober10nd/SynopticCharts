@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install ".[dev]"
+      - run: pip install ".[dev]" playwright
       - run: mkdir charts && CHART_DIR=$PWD/charts pytest -m network -s -v tests/test_tropics_live.py
       - uses: actions/upload-artifact@v4
         if: always()

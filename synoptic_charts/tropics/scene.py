@@ -231,14 +231,14 @@ def tell(result: dict) -> List[str]:
     if gaps:
         official = [g for g in gaps if g[0] == "official"]
         key, h, w, gap = (official or sorted(gaps, key=lambda g: -abs(g[3])))[0]
-        name = result["series"][key]["label"]
+        name = "European model" if key == "ECMWF" else result["series"][key]["label"]
         if abs(gap) < 10:
             said.append(f"It stays within 10 kt of the {name} forecast through 4 days.")
         else:
             said.append(f"It differs most from the {name} forecast {h - hours[0]:.0f} hours from now: {w + gap:.0f} kt against {w:.0f}.")
         coarse = [g for g in gaps if g[0] in ("GFS", "ECMWF") and g[3] > 15 and g[2] + g[3] > 80]
         if coarse:
-            said.append("The " + " and ".join(g[0] for g in coarse) + (" is" if len(coarse) == 1 else " are") + " weaker, partly because a global grid "
+            said.append("The " + " and the ".join({"ECMWF": "European model"}.get(g[0], g[0]) for g in coarse) + (" is" if len(coarse) == 1 else " are") + " weaker, partly because a global grid "
                         "cannot hold the wind of a small, strong core.")
     what = result["budget"]
     if what["hours"]:

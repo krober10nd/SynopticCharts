@@ -224,7 +224,7 @@ function drawStrength() {
     band: p && {color: "#2a78d6", low: p.hours.map((h, i) => [h, p.low[i]]), high: p.hours.map((h, i) => [h, p.high[i]])}, mark: now(), pick: jump, high: 280,
     say: "Strongest wind against time. " + storm.text.join(" ")});
   key(el("strengthkey"), [["Intensity model", LINES.fast[0]], ...(s.official ? [[s.official.label, "#0b0b0b", true]] : []), ...(s.GFS ? [["GFS", LINES.GFS[0]]] : []), ...(s.ECMWF ? [["European", LINES.ECMWF[0]]] : []), ...(others.length ? [["Others: " + others.join(", "), "#a3a19a"]] : []), ...(p ? [["Intensity model on " + p.members + " ensemble tracks, 10 to 90%", "rgba(42,120,214,.3)", false, true]] : [])]);
-  el("strengthnote").textContent = "Solid black: analyzed. Tap to go to a time." + (p ? " The shading shows only what different tracks would do, not the full uncertainty." : "");
+  el("strengthnote").textContent = "Solid black: analyzed. Tap to go to a time." + (p ? " The shading shows only what different tracks would do, not the full uncertainty." : "") + (others.some(n => LONG[n]) ? " " + [...new Set(others.map(n => LONG[n]).filter(Boolean))].join("; ") + "." : "");
 }
 function drawNumbers() {
   const s = storm.series, names = Object.keys(s).filter(n => n !== "past"), t = make("table"), head = make("tr"); head.append(make("th", "kt"), ...names.map(n => make("th", n === "fast" ? "Intensity model" : n === "official" ? "Official" : n)));
@@ -234,6 +234,7 @@ function drawNumbers() {
 }
 
 // ---- What if
+const LONG = {"HAFS-A": "HAFS: Hurricane Analysis and Forecast System, in two versions", "HAFS-B": "HAFS: Hurricane Analysis and Forecast System, in two versions", "COAMPS-TC": "COAMPS-TC: the U.S. Navy's Coupled Ocean/Atmosphere Mesoscale Prediction System for Tropical Cyclones", "SHIPS with land": "SHIPS: Statistical Hurricane Intensity Prediction Scheme", LGEM: "LGEM: Logistic Growth Equation Model"};
 const KNOBS = [["shear", "Shear", -20, 20, 1, 0, "kt"], ["potential", "Potential intensity", -40, 40, 2, 0, "kt"], ["wind", "Wind now", -20, 20, 1, 0, "kt"], ["moisture", "Core moisture now", 0, 1, 0.02, null, ""], ["layer", "Ocean mixed layer", 5, 150, 5, null, "m"]];
 function knobs() {
   change = {shear: 0, potential: 0, wind: 0, moisture: storm.begin.moisture, layer: storm.path.layer}; guess = null; el("answer").textContent = "";
