@@ -22,6 +22,7 @@ logger = logging.getLogger("synoptic_charts.data.mrms")
 
 BUCKET = "https://noaa-mrms-pds.s3.amazonaws.com"
 PRODUCT = "CONUS/MergedReflectivityQCComposite_00.50"
+LOWEST = "CONUS/ReflectivityAtLowestAltitude_00.50"  # from the lowest beam that sees each point, about 0.5 to 3 km up
 ROWS, COLUMNS = 3500, 7000  # of the source, 0.01 degree, from 55 to 20 N and 130 to 60 W
 STEP = 0.02
 LAT = 20 + STEP * (np.arange(1750) + 0.5)
@@ -30,20 +31,20 @@ UNSEEN, CLEAR = -128, -32  # no radar covers it; no echo
 APART = timedelta(minutes=4)  # farthest a mosaic may be from the time asked for
 
 
-def _names(hour: datetime) -> List[Tuple[datetime, str]]:
+def _names(hour: datetime, product: str = PRODUCT) -> List[Tuple[datetime, str]]:
     """Mosaics that start in one hour."""
-    prefix = f"{PRODUCT}/{hour:%Y%m%d}/MRMS_MergedReflectivityQCComposite_00.50_{hour:%Y%m%d-%H}"
+    prefix = f"{product}/{hour:%Y%m%d}/MRMS_{product.partition('/')[2]}_{hour:%Y%m%d-%H}"
     text = _get(f"{BUCKET}/?list-type=2&prefix={prefix}").decode()
     return [(datetime.strptime(stamp, "%Y%m%d-%H%M%S"), key)
             for key, stamp in re.findall(r"<Key>([^<]*_(\d{8}-\d{6})\.grib2\.gz)</Key>", text)]
 
 
-def available(start: datetime, end: datetime) -> List[Tuple[datetime, str]]:
+def available(start: datetime, end: datetime, product: str = PRODUCT) -> List[Tuple[datetime, str]]:
     """Times and names of the mosaics between two times, oldest first."""
     first = start.replace(minute=0, second=0, microsecond=0)
     hours = [first + timedelta(hours=n) for n in range(int((end - first) / timedelta(hours=1)) + 1)]
     with ThreadPoolExecutor(4) as pool:
-        found = sorted(f for names in pool.map(_names, hours) for f in names)
+        found = sorted(f for names in pool.map(lambda hour: _names(hour, product), hours) for f in names)
     return [f for f in found if start <= f[0] <= end]
 
 

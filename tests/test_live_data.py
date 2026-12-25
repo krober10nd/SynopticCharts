@@ -443,6 +443,20 @@ def test_the_hrrr_grid_is_where_it_is_said_to_be():
     assert apart.max() < 2.2
 
 
+def test_the_rap_is_where_it_should_be():
+    from herbie import Herbie
+    import eccodes as ec
+    from synoptic_charts.data import rapid
+    from synoptic_charts.data.fields import _ranges, split_messages
+
+    run = rapid.newest_run(datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=1))
+    data = _ranges(Herbie(run, model="rap", product="awp130pgrb", fxx=1, verbose=False), ":PRES:surface:")
+    handle = ec.codes_new_from_message(next(split_messages(data)))
+    lat, lon = (ec.codes_get_array(handle, k).reshape(rapid.ROWS, rapid.COLUMNS) for k in ("latitudes", "longitudes"))
+    i, j = rapid.cells(lat, (lon + 180) % 360 - 180)
+    assert abs(i - np.arange(rapid.ROWS)[:, None]).max() < 0.02 and abs(j - np.arange(rapid.COLUMNS)).max() < 0.02
+
+
 @pytest.mark.parametrize("when", [None, datetime(2023, 7, 26, 0, 3)])
 def test_radar(config, when):
     """The newest radar, and an evening of summer storms."""
@@ -473,6 +487,12 @@ def test_radar(config, when):
     whole = R.view(scene, REGIONS["CONUS"])
     if whole["check"] and when:  # quiet weather proves little
         assert whole["check"]["forecast"] > whole["check"]["still"]
+    g = scene.ground
+    lands, kind = g.lands[6], g.kind[6]
+    echo = R.echo_around(R.coarser(scene.images[-1])) >= 10
+    print("RADAR ground: RAP", g.run, "of echoes from 10 dBZ", (lands[echo] >= 50).mean().round(2), "probably land; types",
+          np.bincount(kind[echo & (lands != 255)], minlength=4), "could turn to ice", g.ice[6].mean().round(4), "weakest that lands", np.percentile(g.air[0, 3][g.air[0, 3] > -32768] / 10, [10, 50, 90]))
+    assert 0.1 < (lands[echo] >= 50).mean() < 1 and (lands[echo] != 255).mean() > 0.9
     out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"radar_{'past' if when else 'now'}.html")
     R.create_radar_page(out, REGIONS["CONUS"], config, now=when)
     assert os.path.getsize(out) > 1e6

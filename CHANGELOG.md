@@ -21,3 +21,4 @@ The branches of #1 to #9 hold nothing that is missing from `main`.
 | [#15](https://github.com/krober10nd/SynopticCharts/pull/15) | `agreement` | Official warnings for the place, and how many ensemble members reach each hazard each day |
 | [#16](https://github.com/krober10nd/SynopticCharts/pull/16) | `quasi-geostrophic` | One quasi-geostrophic chart of rising and sinking air in place of 500 mb vorticity advection; green and brown; what to look for, always on screen |
 | [#17](https://github.com/krober10nd/SynopticCharts/pull/17) | `day-scores` | The day view scored against airport reports, on 22 storms and 24 ordinary days |
+| [#23](https://github.com/krober10nd/SynopticCharts/pull/23) | `dry-air` | What of the echoes reaches the ground, and as what; where evaporation could turn rain to ice; scored against airport reports |
