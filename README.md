@@ -91,6 +91,9 @@ gradually to the High-Resolution Rapid Refresh (HRRR), NOAA's hourly 3 km model.
 - **At the ground** shows what is left of the echoes after the fall, as rain, freezing rain, sleet or snow, now and ahead. Stripes mark
   echoes that dry air below probably evaporates first. A dashed line marks where the air is above freezing but evaporation could cool it to
   freezing, so that rain could turn to ice or snow. "Weakest echo that lands" draws, in dBZ, how strong an echo must be to survive the fall.
+  On 95 dates kept for testing, "lands" or "evaporates" was right for 83% of airports under an echo now and 74% 3 hours ahead, against 72% and
+  66% from echo strength alone; within 40 km and an hour, 95% at both. Of 1,233 cases it marked for ice, 45% had snow, sleet or
+  freezing rain within 3 hours, against 22% of 3,960 where it expected rain ([scores](evaluation/scores/ground.txt)). Freezing rain itself was too rare to judge.
 - With a place chosen, it says when precipitation would reach the ground rather than only pass overhead, as what, and whether to watch for ice.
 - "An hour ago" shows how well the method did here in the last hour, against leaving the echoes in place.
 

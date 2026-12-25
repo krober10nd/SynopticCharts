@@ -1030,7 +1030,7 @@ def describe_under(scene: Scene, echo: Echo) -> str:
 
 
 # Airports where precipitation began and the RAP had it as ``turns_to_ice``: how many, on how many dates, and the share that had snow, sleet or freezing rain within 3 hours; then the same where it saw rain either way (evaluation/ground.py).
-ICE_AFTER = (1232, 272, 45)
+ICE_AFTER = (1233, 273, 45)
 RAIN_EITHER_WAY = 22
 
 
