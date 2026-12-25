@@ -56,6 +56,9 @@ words are assembled from the same numbers the charts draw; no language model is 
   read it. If the service cannot be reached, it says so. Your chosen place is sent to weather.gov.
 - **Agreement:** how many of the 31 ensemble members reach each hazard that day, and any hazard that
   a third of them have but the main run does not.
+- **What followed similar forecasts:** for each hazard, how often it came true after past forecasts like this
+  one, the likely range, and how many separate storms that rests on. The closest dates are named. With fewer than
+  10 storms it gives no rate and says so. GFS only, within 150 km of 20 Northeast airports.
 
 **Maps.**
 
@@ -162,38 +165,50 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
   The GFS days are scored below; the European model's are not. Member counts are not calibrated chances: members of one
   model agree with each other more than with the weather. Their gusts are seen only every 6 hours, so
   brief peaks are missed.
-- **Wind mixing.** In eight past Northeast windstorms the average error was 7.9 kt, against
+- **Wind mixing.** In 8 past Northeast windstorms the average error was 7.9 kt, against
   9.2 kt for the GFS gust. It did better with a strong jet and worse with less than 50 kt aloft.
   A fixed 56% of the strongest wind aloft did nearly as well. Scores are in
   [evaluation/storms.py](evaluation/storms.py).
 
 ### Days against what airports saw
 
-22 Northeast storms from 2021 to 2026, picked for their impacts, at 20 airports. "Right" is how often
-it happened when the day view said so. "Caught" is how often the day view said so when it happened.
+Every day from 28 March 2021 to 22 December 2026 at 20 Northeast airports: 2,096 days, 41,608 airport-days.
+"Right" is how often it happened when the GFS day said so. "Caught" is how often the day said so when it happened.
+Storms are separate runs of dates; those forecast and those observed are counted apart.
 
-| | Right, 1 day ahead | Caught, 1 day ahead | Right, 4 days ahead | Caught, 4 days ahead |
-| --- | --- | --- | --- | --- |
-| Snow, 1 in or more | 77% | 94% | 69% | 85% |
-| Freezing rain or sleet | 95% | 71% | 81% | 43% |
-| Gusts of 40 kt | 72% | 66% | 71% | 43% |
-| Gusts of 50 kt | 48% | 74% | 32% | 32% |
-| Heavy rain, 1 in | 62% | 50% | 81% | 45% |
-| Thunderstorms | 59% | 34% | 59% | 34% |
-| Dangerous cold | 84% | 76% | 59% | 48% |
+| | Right, 1 day ahead | Caught, 1 day ahead | Right, 4 days ahead | Caught, 4 days ahead | Storms forecast / observed |
+| --- | --- | --- | --- | --- | --- |
+| Snow, 1 in or more | 54% | 73% | 42% | 53% | 170 / 154 |
+| Freezing rain or sleet | 57% | 36% | 40% | 29% | 83 / 115 |
+| Gusts of 40 kt | 59% | 33% | 47% | 23% | 141 / 281 |
+| Gusts of 50 kt | 22% | 36% | 14% | 21% | 81 / 93 |
+| Heavy rain, 1 in | 52% | 37% | 31% | 21% | 196 / 257 |
+| Thunderstorms | 55% | 29% | 42% | 22% | 156 / 264 |
+| Dangerous cold | 67% | 69% | 58% | 59% | 44 / 37 |
+| Dangerous heat | 89% | 36% | 75% | 37% | 33 / 46 |
 
-- **Few storms.** Each line rests on 4 to 15 dates, so most could be off by 10 to 20 points or more.
-- **Thunderstorm gusts are missed.** With thunder, 1 of 14 days with 40 kt gusts was caught a day
-  ahead; without it, 54 of 74.
-- **Typical errors a day ahead:** 3°F for highs and lows, 7 kt for gusts, 0.5 in for rain or melted
-  snow, 4 in for snowfall.
-- **Highs run cold.** On 24 ordinary days, taken from the calendar, they averaged 3.6°F too low.
-  Looking only every 3 hours explains about 1.3°F; the rest is in the GFS. Dangerous heat was never
-  a false alarm on any date a day ahead, but about half of it was missed.
-- **Ordinary days.** When it said rain or snow a day ahead, it was right 72% of the time. No 40 kt
-  gust was forecast on them, and 5 happened, 4 of them with thunder.
+These replace scores from 22 storms picked for their impacts, which looked much better (snow right 77%, ice 95%)
+because picked storms hold few false alarms. Those are still in [evaluation/days.py](evaluation/days.py).
 
-Scores are in [evaluation/days.py](evaluation/days.py).
+- **Thunderstorm gusts are missed.** With thunder, 26 of 257 airport-days with 40 kt gusts were caught a day ahead
+  (10%); without it, 470 of 1,266 (37%).
+- **Typical errors a day ahead:** 3.6°F for highs, which run 2.7°F too cold on average; 3°F for lows; 7 kt for gusts of 25 kt or more.
+
+### Similar past forecasts
+
+- **Tested on 2025 and 2026, matched only to earlier years.** The rates beat both the time of year and the plain hit
+  rates above, clearly for all but ice, where the gain could be chance. For 50 kt gusts they did not, so
+  the app gives no rate for those.
+- **The range is for the rate, 8 times in 10.** In 32 of 36 groups of test forecasts, each from at least 10 storms and
+  leaving out 50 kt gusts, the observed share fell inside it.
+- **Gusts shifted.** Since early 2024 airports have peaked about 1.5 kt higher against the GFS than before, at most
+  stations; the cause is not known. The first test caught this: 40 kt gusts followed 57% of the time where 40% was
+  said. Ranges now include year-to-year swings. That change came after the test, so only new storms can check it fairly.
+- **Airports in one storm are not separate cases,** so ranges come from storms. Rates mix all 20 airports, coast and
+  inland alike.
+- **Version 16 of the GFS only.** When version 17 arrives the collection has to start again.
+
+Collected by [evaluation/past.py](evaluation/past.py), tested by [evaluation/similar.py](evaluation/similar.py).
 
 ## If something fails
 

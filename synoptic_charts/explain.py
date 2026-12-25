@@ -372,7 +372,7 @@ def describe_mixing(wind, jet) -> str:
     text = f"About {wind:.0f} kt could mix down"
     # The error was measured only with a fair amount of wind aloft.
     if jet >= TESTED_JET_KT:
-        text += (f" (in past storms, 8 of 10 observed peaks were between {OBSERVED_BELOW} kt "
+        text += (f" (in 8 past storms, 8 of 10 observed peaks were between {OBSERVED_BELOW} kt "
                  f"below the estimate and {OBSERVED_ABOVE} kt above it)")
     return text + f". The strongest wind in the lowest 1500 m is {jet:.0f} kt."
 

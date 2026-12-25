@@ -2,6 +2,8 @@
 
     python evaluation/similar.py choose    # on the years before 2025
     python evaluation/similar.py test      # on 2025 and 2026, matched only to the years before
+    python evaluation/similar.py rates     # plain hit rates over every day
+    python evaluation/similar.py swings    # how much rates stray from year to year
 
 Settled before any result was seen:
 
@@ -11,7 +13,7 @@ Settled before any result was seen:
 * Only forecasts where the hazard was IN PLAY count; calling a calm day calm is easy.
 * Two rivals: how often the hazard happens at that time of year, and the plain hit
   rate ("when the GFS says 40 kt, it happens this often"), which ignores by how much.
-* Ranges come from resampling storms, since airports and days in one are not independent.
+* Ranges here come from resampling storms, since airports and days in one are not independent.
 """
 
 import sys
@@ -88,8 +90,56 @@ def choose(a, most=1500) -> None:
             print("    ", " + ".join(on), *(f"{f[0]:.4f}" for f in found if f[1] == on), flush=True)
 
 
+def logit(p):
+    p = np.clip(p, 0.01, 0.99)
+    return np.log(p / (1 - p))
+
+
+def rates(a) -> None:
+    """How often it happened when said, and was said when it happened, over every day."""
+    said = past.said_so(a.said)
+    print("right = happened when said; caught = said when it happened; then airport-days and storms behind each")
+    for hazard, name in HAZARDS.items():
+        out = []
+        for k in (0, 1, 2, 3):
+            known = np.isfinite(a.happened[hazard])
+            s, h = said[hazard][k] & known, (a.happened[hazard] == 1) & known
+            count = lambda x: past.separate(np.argwhere(x)[:, 0]).max() + 1 if x.any() else 0  # noqa: E731
+            r, c = interval(h[s].astype(float), np.argwhere(s)[:, 0]), interval(s[h].astype(float), np.argwhere(h)[:, 0])
+            out.append(f"{a.ahead[k]}: right {h[s].mean():.0%} ({r[0]:.0%}-{r[1]:.0%}; {s.sum()}/{count(s)}) caught {s[h].mean():.0%} ({c[0]:.0%}-{c[1]:.0%}; {h.sum()}/{count(h)})")
+        print(f"{name:24s}", " | ".join(out))
+
+
+def swings(a, years, show=True, most=900) -> dict:
+    """Each year's rate against what the other years say, less what chance alone would give."""
+    year, out = np.array([a.date(d).year for d in range(a.days)]), {}
+    others = ~np.isin(year, years)
+    for hazard in HAZARDS:
+        apart, chance, said = [], [], []
+        for y in years:
+            at = np.flatnonzero(year == y)
+            rows = cases(a, hazard, at[0], at[-1] + 1, most)
+            m = predict(a, hazard, rows, CHOICES[hazard], lambda d: others | (year == y))  # noqa: B023
+            use = np.array([x.enough and 0.1 <= x.rate <= 0.9 for x in m])
+            if not use.any() or past.separate(rows[use, 1]).max() < 4:
+                continue
+            t, q = a.happened[hazard][rows[use, 1], rows[use, 2]], np.array([x.rate for x in m])[use].mean()
+            number = past.separate(rows[use, 1])
+            total, count = np.bincount(number, t), np.bincount(number)
+            pick = np.random.default_rng(0).integers(len(count), size=(1000, len(count)))
+            apart.append(logit(t.mean()) - logit(q))
+            chance.append(logit(total[pick].sum(1) / count[pick].sum(1)).var())
+            said.append(f"{y} {q:.0%} > {t.mean():.0%}")
+        out[hazard] = float(np.sqrt(max(0.0, np.mean(np.square(apart)) - np.mean(chance)))) if apart else 0.0
+        if show:
+            print(f"{hazard:9s} {out[hazard]:.2f}   ", ", ".join(said), flush=True)
+    return out
+
+
 def test(a, most=4000) -> None:
     split = (SPLIT - a.first).days
+    past.SWINGS.update(swings(a, [2021, 2022, 2023, 2024], show=False))
+    print("Swings before 2025:", {k: round(v, 2) for k, v in past.SWINGS.items()})
     later = np.arange(a.days) >= split
     said = past.said_so(a.said)
     for hazard, name in HAZARDS.items():
@@ -139,6 +189,10 @@ def test(a, most=4000) -> None:
 if __name__ == "__main__":
     if sys.argv[1:] == ["choose"]:
         choose(past.archive())
+    elif sys.argv[1:] == ["rates"]:
+        rates(past.archive())
+    elif sys.argv[1:] == ["swings"]:
+        swings(past.archive(), range(2021, 2027))
     elif sys.argv[1:] == ["test"]:
         test(past.archive())
     else:

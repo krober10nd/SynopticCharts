@@ -1,31 +1,57 @@
+# Collects every day since March 2021: forecasts (about 2 TB read, one table kept) and airport reports.
 name: every-past-day
 on:
-  push:
-    branches: [past-days]
-    paths: [.github/workflows/past.yml]
+  workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
-  check:
+  observe:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: for y in 2021 2022 2023 2024 2025 2026; do python evaluation/past.py observe $y results; done
+      - uses: actions/upload-artifact@v4
         with:
           name: observed
+          path: results/*.json
+  forecast:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        share: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: python evaluation/past.py forecast ${{ matrix.share }} 12 results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forecast-${{ matrix.share }}
+          path: results/*.json
+  table:
+    needs: [observe, forecast]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
           path: results
-          run-id: 51718605477
-          github-token: ${{ github.token }}
-      - run: |
-          python - <<'END'
-          import glob, json
-          from collections import Counter
-          rows = [r for p in glob.glob("results/**/*.json", recursive=True) for r in json.load(open(p))]
-          d = [r for r in rows if r["dropped"]]
-          print("ROWS", len(rows), "with 40 kt kept", sum(r["gust"] >= 40 for r in rows), "50 kt", sum(r["gust"] >= 50 for r in rows))
-          print("DROPPED", len(d), "of 40 kt", sum(max(r["dropped"]) >= 40 for r in d), "that changed whether 40 was reached", sum(max(r["dropped"]) >= 40 > r["gust"] for r in d), "50:", sum(max(r["dropped"]) >= 50 > r["gust"] for r in d))
-          print("BY STATION", Counter(r["station"] for r in d).most_common())
-          for r in sorted(d, key=lambda r: -max(r["dropped"])):
-              if max(r["dropped"]) >= 40 > r["gust"]:
-                  print("DROP", r["day"], r["station"], "dropped", r["dropped"], "kept", r["gust"], "rain", round(sum(r["amounts"].values()), 1))
-          END
+      - run: pip install numpy
+      - run: python evaluation/past.py table results archive.npz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive
+          path: archive.npz
+      # The same file as text, for where artifacts cannot be downloaded.
+      - run: base64 -w 4000 archive.npz | sed 's/^/ARCHIVE /'; sha256sum archive.npz

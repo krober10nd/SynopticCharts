@@ -5,11 +5,14 @@ said 1 to 4 days before, and what the airport then saw (``evaluation/past.py``).
 A new forecast is compared with past *forecasts*, never with past weather, because
 only that says how often such a forecast comes true, false alarms included.
 
-Three rules keep the claims honest:
+Four rules keep the claims honest:
 
 * **Count storms, not reports.** Twenty airports in one storm are not twenty cases.
   Matching dates in a row count as one storm, and the range given for a rate
-  comes from the number of storms.
+  comes from the number of storms, not of reports.
+* **Years differ.** Against the GFS, gusts have run about 1.5 kt higher since early 2024
+  than before, for reasons not known. More storms from other years do not cure that,
+  so every range is widened by how much rates have swung from year to year (``SWINGS``).
 * **Similar has a limit.** ``SCALES`` says how different a past forecast may be. Beyond
   that nothing is added, however few there are.
 * **Too few is an answer.** With under ``FEWEST`` storms no rate is given.
@@ -58,6 +61,12 @@ CHOICES: Dict[str, Choice] = {
     "wind": Choice(("gust", "jet"), 120), "gale": Choice(("gust", "jet"), 120), "downpour": Choice(("rain", "cape"), 120),
     "cold": Choice(("felt low", "season"), 60), "hot": Choice(("felt high", "season"), 15),
 }
+
+
+# How far a hazard's rate has strayed from year to year, beyond chance: one standard deviation,
+# in log odds. From ``evaluation/similar.py swings``, each year judged by the others.
+# The others were no steadier or shakier than chance allows, though six years cannot show much.
+SWINGS: Dict[str, float] = {**dict.fromkeys(HAZARDS, 0.0), "storm": 0.17, "wind": 0.39}
 
 
 class Archive:
@@ -137,8 +146,13 @@ def separate(days: Sequence[int]) -> np.ndarray:
     return number[np.searchsorted(unique, days)]
 
 
-def likely_range(share: float, count: float, z: float = 1.2816) -> Tuple[float, float]:
-    """Wilson's range for a rate, 8 in 10 by default. It stays sensible at 0 and 1."""
+def likely_range(share: float, count: float, swing: float = 0.0, z: float = 1.2816) -> Tuple[float, float]:
+    """Wilson's range for a rate, 8 in 10 by default. It stays sensible at 0 and 1.
+
+    Args:
+        swing: Year-to-year standard deviation in log odds. It acts as a limit on how much more cases can tell.
+    """
+    count = 1 / (1 / count + share * (1 - share) * swing**2)
     middle = (share + z * z / (2 * count)) / (1 + z * z / count)
     half = z * np.sqrt(share * (1 - share) / count + z * z / (4 * count * count)) / (1 + z * z / count)
     return max(0.0, middle - half), min(1.0, middle + half)
@@ -234,7 +248,7 @@ def find(a: Archive, hazard: str, ahead: int, new: dict, season: float, choice: 
             used[name] = (float(v.min()), float(v.max()))
     main = choice.on[0]
     beyond = new[main] < used[main][0] if main == "felt low" else new[main] > used[main][1]
-    return Match(hazard, int(each.size), int(np.unique(rows[:, 0]).size), len(rows), rate, *likely_range(rate, count), used, bool(beyond), rows)
+    return Match(hazard, int(each.size), int(np.unique(rows[:, 0]).size), len(rows), rate, *likely_range(rate, count, SWINGS[hazard]), used, bool(beyond), rows)
 
 
 # ---------------------------------------------------------------- words for the page
@@ -291,28 +305,29 @@ def _count(n: int, word: str) -> str:
     return f"{n:,} {word}{'' if n == 1 else 's'}"
 
 
-def words(a: Archive, match: Match, ahead: int, metric: bool = False) -> str:
-    """What followed, always with how many cases it rests on."""
+def words(a: Archive, match: Match, ahead: int, metric: bool = False) -> Tuple[str, str]:
+    """What followed, always with how many cases it rests on; and which cases those were."""
     name, since = HAZARDS[match.hazard], f"since {a.first:%B %Y}"
     when = f"{_count(ahead, 'day')} ahead"
     if not match.storms:
-        return f"No forecast like this for {name}, {when}, {since}, so there is nothing to compare it with."
+        return f"No forecast like this for {name}, {when}, {since}, so there is nothing to compare it with.", ""
     like = " and ".join(f"{MATCHED[k]} of {_range(k, *v, metric)}" for k, v in match.used.items())
     near = "; ".join(f"{d.day} {d:%b %Y} ({hit} of {_count(of, 'airport')})" for d, hit, of in closest(a, match))
+    basis = f"Similar: {when}, {like}{', at this time of year' if 'season' in CHOICES[match.hazard].on else ''}. Closest: {near}."
     beyond = " This forecast is more extreme than all of them." if match.beyond else ""
     if not match.enough:
         rows = match.rows
         hit = len(set(separate(rows[:, 0])[a.happened[match.hazard][rows[:, 0], rows[:, 1]] > 0]))
         return (f"Only {_count(match.storms, 'separate storm')} {since} had a forecast like this {when}, too few for a rate. "
-                f"{name[0].upper()}{name[1:]} followed in {hit} of them.{beyond} Similar: {like}. Closest: {near}.")
+                f"{name[0].upper()}{name[1:]} followed in {hit} of them.{beyond}", basis)
     text = (f"{name[0].upper()}{name[1:]} followed {match.rate:.0%} of similar forecasts (likely range {match.low:.0%} to {match.high:.0%}), "
-            f"from {_count(match.storms, 'separate storm')} and {_count(match.reports, 'airport report')} {since}.{beyond}")
+            f"from {_count(match.storms, 'separate storm')} and {_count(match.reports, 'airport-day')} {since}.{beyond}")
     if match.hazard in LIKELY:
         quantity, noun = LIKELY[match.hazard]
         low, high = match.spread(a, quantity)
         if np.isfinite(low):
             text += f" In 8 of 10, observed {noun} {'were' if noun == 'peaks' else 'was'} {_range(quantity, low, high, metric)}."
-    return f"{text} Similar: {when}, {like}. Closest: {near}."
+    return text, basis
 
 
 def compare(day: Day, ahead: int, metric: bool = False, a: Optional[Archive] = None) -> List[dict]:
@@ -321,12 +336,13 @@ def compare(day: Day, ahead: int, metric: bool = False, a: Optional[Archive] = N
     new, season = numbers(day), float(day.moments[0].valid.timetuple().tm_yday)
     calls, out = said_so(new), []
     for hazard in HAZARDS:
+        if hazard == "gale":  # matching did no better than the plain hit rate when tested
+            continue
         match = find(a, hazard, ahead, new, season)
         if calls[hazard] or (match.enough and match.rate >= MENTION):
+            text, basis = words(a, match, ahead, metric)
             out.append({
                 "hazard": hazard, "said": bool(calls[hazard]), "storms": match.storms, "reports": match.reports, "enough": match.enough,
-                "percent": round(100 * match.rate) if match.enough else None, "text": words(a, match, ahead, metric)})
-    # A gust of 50 kt says enough about 40 kt; the day's own hazards come first.
-    if any(c["hazard"] == "gale" and c["said"] and c["enough"] for c in out):
-        out = [c for c in out if c["hazard"] != "wind"]
+                "percent": round(100 * match.rate) if match.enough else None, "text": text, "basis": basis})
+    # The day's own hazards come first.
     return sorted(out, key=lambda c: not c["said"])

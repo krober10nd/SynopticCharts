@@ -49,20 +49,21 @@ def test_airports_and_days_of_one_storm_are_one_case(tmp_path):
     m = find(a, "wind", 1, {**NEW, "gust": 51.0}, 1, WIND)
     assert (m.storms, m.dates, m.reports) == (12, 24, 96) and m.rate == pytest.approx(0.75) and m.enough
     # The range is that of 12 cases, not 96.
-    assert (m.low, m.high) == pytest.approx(likely_range(0.75, 12)) and m.high - m.low > 0.25
+    assert (m.low, m.high) == pytest.approx(likely_range(0.75, 12, past.SWINGS["wind"])) and m.high - m.low > 0.25
 
 
 def test_too_few_storms_give_no_rate(tmp_path):
     a = make(tmp_path, windy(4, 3))
     m = find(a, "wind", 1, {**NEW, "gust": 50.0}, 1, WIND)
-    text = past.words(a, m, 1)
+    text, basis = past.words(a, m, 1)
+    assert "Closest" in basis
     assert not m.enough and "%" not in text and "Only 4 separate storms" in text and "in 3 of them" in text
 
 
 def test_nothing_dissimilar_is_added(tmp_path):
     a = make(tmp_path, windy(12, 9))
     assert find(a, "wind", 1, {**NEW, "gust": 80.0}, 1, WIND).storms == 0
-    assert "nothing to compare" in past.words(a, find(a, "wind", 1, {**NEW, "gust": 80.0}, 1, WIND), 1)
+    assert "nothing to compare" in past.words(a, find(a, "wind", 1, {**NEW, "gust": 80.0}, 1, WIND), 1)[0]
     assert find(a, "wind", 1, {**NEW, "gust": 53.0}, 1, WIND).beyond
 
 
@@ -94,6 +95,21 @@ def test_likely_range_is_never_certain():
     low, high = likely_range(1.0, 10)
     assert high == pytest.approx(1) and 0.8 < low < 0.9
     assert likely_range(0.0, 10)[1] == pytest.approx(1 - low)
+
+
+def test_years_that_differ_limit_what_more_cases_can_tell():
+    many = likely_range(0.5, 1e6, 0.4)
+    assert likely_range(0.5, 1e6)[0] > 0.49 and 0.35 < many[0] < 0.4 and many[0] > likely_range(0.5, 30, 0.4)[0]
+
+
+def test_the_shipped_archive():
+    a = past.archive()
+    assert a.days == 2096 and a.airports == 20 and np.isfinite(a.seen["gust"]).mean() > 0.99
+    assert a.covers(40.9, -73.6) and not a.covers(33.7, -84.4)
+    # A day chosen from it finds itself, and the number of storms never passes what was asked for.
+    new = {k: float(v[0, 600, 3]) for k, v in a.said.items()}
+    m = find(a, "wind", 1, new, float(a.season[600]))
+    assert [600, 3] in m.rows.tolist() and m.storms <= past.CHOICES["wind"].storms and 0 <= m.low <= m.rate <= m.high <= 1
 
 
 def test_observed_hazards_follow_the_same_limits_as_the_icons():
@@ -128,7 +144,7 @@ def test_new_and_past_days_are_summed_up_alike():
 
 def test_every_claim_carries_its_sample(tmp_path):
     a = make(tmp_path, windy(12, 9))
-    claims = past.compare(Day(moments(gust=50.0), []), 1, a=a)
+    claims = past.compare(Day(moments(gust=50.0, jet=0.0), []), 1, a=a)
     assert claims[0]["said"] and claims[0]["storms"] == 12
     for c in claims:
         assert "since March 2021" in c["text"] and ("storm" in c["text"] or "nothing to compare" in c["text"])

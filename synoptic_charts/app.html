@@ -274,8 +274,8 @@ function agreed(d) {
 // What followed similar past forecasts, always with the number of storms behind it.
 function record(d) {
   const p = (d.past || [])[0];
-  if (!p || !p.said) return "";
-  return p.enough ? "came true " + p.percent + "%, " + p.storms + " past storms" : p.storms ? "only " + p.storms + (p.storms === 1 ? " past storm" : " past storms") : "no past case";
+  if (!p || !p.said) return [];
+  return p.enough ? ["came true " + p.percent + "%", "in " + p.storms + " past storms"] : p.storms ? ["only " + p.storms + (p.storms === 1 ? " past storm" : " past storms")] : ["no past case"];
 }
 // Fetched again as more of the run's times are ready.
 async function showDays() {
@@ -312,8 +312,8 @@ function drawDays() {
     const facts = text("span", d.high + " / " + d.low);
     if (d.wet) facts.append(text("small", d.wet)); if (d.gust) facts.append(text("small", d.gust + " kt gusts")); if (d.partial) facts.append(text("small", "part of the day"));
     const agree = agreed(d); if (agree) facts.append(text("small", agree));
-    const before = record(d); if (before) facts.append(text("small", before));
-    b.append(mark, facts); b.setAttribute("aria-pressed", d.date === dated); b.setAttribute("aria-label", name + ". " + d.label + ". High " + d.high + ", low " + d.low + (d.wet ? ", " + d.wet : "") + (d.gust ? ", gusts " + d.gust + " knots" : "") + (agree ? ". " + agree : "") + (before ? ". Similar forecasts: " + before : "") + (alerts.length ? ". Official: " + alerts.map(a => a.event).join(", ") : ""));
+    const before = record(d); facts.append(...before.map(words => text("small", words)));
+    b.append(mark, facts); b.setAttribute("aria-pressed", d.date === dated); b.setAttribute("aria-label", name + ". " + d.label + ". High " + d.high + ", low " + d.low + (d.wet ? ", " + d.wet : "") + (d.gust ? ", gusts " + d.gust + " knots" : "") + (agree ? ". " + agree : "") + (before.length ? ". Similar forecasts: " + before.join(" ") : "") + (alerts.length ? ". Official: " + alerts.map(a => a.event).join(", ") : ""));
     b.title = d.label; b.onclick = () => choose(d);
     return b;
   }));
@@ -335,7 +335,7 @@ function drawDays() {
   link("How it changed run to run", () => { go(times().indexOf(d.lead)); open("trend", d.trend); });
   link("What drives the uncertainty", () => { go(times().indexOf(d.lead)); inquire("What drives the uncertainty in " + d.ask + " at " + Math.abs(place.lat).toFixed(1) + "N " + Math.abs(place.lon).toFixed(1) + "W at " + hours + " hours?"); });
   box.replaceChildren(text("h2", new Date(d.date + "T12:00").toLocaleDateString([], {weekday: "long"}) + " near " + place.name + ": " + d.label), text("p", d.text), ...(count ? [Object.assign(text("p", count), {className: "soft"})] : []),
-    ...(past.length ? [text("h3", "What followed similar forecasts")] : []), ...past.map(p => text("p", (p.said ? "" : "Not in this forecast: ") + p.text)),
+    ...(past.length ? [text("h3", "What followed similar forecasts")] : []), ...past.flatMap(p => [text("p", (p.said ? "" : "Not in this forecast. ") + p.text), ...(p.basis ? [Object.assign(text("p", p.basis), {className: "soft"})] : [])]),
     ...(none ? [Object.assign(text("p", none), {className: "soft"})] : []), row);
 }
 // Go to the hour that matters most that day, on the map that explains it.

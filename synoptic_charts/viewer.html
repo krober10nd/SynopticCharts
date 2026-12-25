@@ -219,7 +219,7 @@ function drawProfile() {
   $$("plot").setAttribute("aria-label", "Profiles of virtual potential temperature and wind to 3 km");
   const band = $band, wind = kt(now.wind);
   $$("verdict").textContent = "About " + wind + " kt could mix down, from a layer " + Math.round(now.depth / 10) * 10 + " m deep (orange). " +
-    (kt(jet.jet) >= band[2] && !warming ? "In past storms, 8 of 10 observed peaks were between " + band[0] + " kt below and " + band[1] + " kt above, here " + Math.max(0, wind - band[0]) + " to " + (wind + band[1]) + " kt. " : "") +
+    (kt(jet.jet) >= band[2] && !warming ? "In 8 past storms, 8 of 10 observed peaks were between " + band[0] + " kt below and " + band[1] + " kt above, here " + Math.max(0, wind - band[0]) + " to " + (wind + band[1]) + " kt. " : "") +
     "The strongest wind in the lowest 1500 m is " + kt(jet.jet) + " kt at " + Math.round(jet.jetHeight / 10) * 10 + " m. " +
     (jet.warming > 0.05 ? "For mixing to reach it, the surface air would need to be " + one(jet.warming) + " °C warmer than forecast." : "Mixing already reaches it.");
   const notes = [];
