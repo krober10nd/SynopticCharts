@@ -16,20 +16,29 @@ Four rules keep the claims honest:
 * **Similar has a limit.** ``SCALES`` says how different a past forecast may be. Beyond
   that nothing is added, however few there are.
 * **Too few is an answer.** With under ``FEWEST`` storms no rate is given.
+
+The archive grows. Every week the days since are collected on the repository's
+``record`` branch, and ``refresh`` brings them here while the app is open.
 """
 
+import io
 import json
+import logging
+import os
+import time
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from .daily import (COLD_C, GUST_KT, HEAVY_RAIN_MM, HOT_C, ICE_MM, KINDS, SNOW_MM, STORM_CAPE, STRONG_GUST_KT, WET_MM, Day)
 
+logger = logging.getLogger("synoptic_charts.past")
+
 FILE = Path(__file__).parent / "archive" / "northeast-gfs.npz"
+ADDED = "https://raw.githubusercontent.com/krober10nd/SynopticCharts/record/added.npz"  # the days since
 GAP = -32768
 FEWEST = 10  # storms; below this no rate is given
 NEAR_KM = 150.0  # a place farther than this from every airport is not covered
@@ -69,11 +78,34 @@ CHOICES: Dict[str, Choice] = {
 SWINGS: Dict[str, float] = {**dict.fromkeys(HAZARDS, 0.0), "storm": 0.17, "wind": 0.39}
 
 
+def read(file) -> Tuple[dict, Dict[str, np.ndarray]]:
+    """What a file says of itself, and its numbers in whole steps."""
+    with np.load(file) as stored:
+        return json.loads(str(stored["about"])), {k: stored[k] for k in stored.files if k != "about"}
+
+
+def join(old: Tuple[dict, dict], new: Tuple[dict, dict]) -> Tuple[dict, dict]:
+    """One record followed by another. Days that both have are taken from the old one."""
+    (about, a), (later, b) = old, new
+    if {**about, "first": ""} != {**later, "first": ""} or set(a) != set(b):
+        raise ValueError("The added days are of another kind")
+    ends = date.fromisoformat(about["first"]) + timedelta(days=len(a["seen/gust"]))
+    known = (ends - date.fromisoformat(later["first"])).days
+    if known < 0:
+        raise ValueError(f"No days between {ends} and {later['first']}")
+    # Forecasts have the days ahead first, then the days.
+    return about, {k: np.concatenate([v, b[k][:, known:]], axis=1) if k.startswith("said/") else np.concatenate([v, b[k][known:]]) for k, v in a.items()}
+
+
 class Archive:
-    def __init__(self, file=FILE):
-        with np.load(file) as stored:
-            self.about = json.loads(str(stored["about"]))
-            whole = {k: stored[k] for k in stored.files if k != "about"}
+    def __init__(self, file=FILE, added=None):
+        """
+        Args:
+            added: A file of the days since, if there is one.
+        """
+        self.about, whole = read(file)
+        if added is not None:
+            self.about, whole = join((self.about, whole), read(added))
         steps = self.about["steps"]
         arrays = {k: np.where(v == GAP, np.nan, v * steps[k]).astype(np.float32) for k, v in whole.items()}
         self.first = date.fromisoformat(self.about["first"])
@@ -88,15 +120,58 @@ class Archive:
     def date(self, day: int) -> date:
         return self.first + timedelta(days=int(day))
 
+    @property
+    def last(self) -> date:
+        return self.date(self.days - 1)
+
     def covers(self, lat: float, lon: float) -> bool:
         from .explain import _distance_km
 
         return bool(_distance_km(lat, lon, self.places[:, 0], self.places[:, 1]).min() <= NEAR_KM)
 
 
-@lru_cache(maxsize=1)
+_current: Optional[Archive] = None
+_look_after = 0.0
+
+
 def archive() -> Archive:
-    return Archive()
+    """The record as far as this copy has it."""
+    global _current
+    if _current is None:
+        _current = Archive()
+    return _current
+
+
+def fetch_added() -> bytes:
+    import requests
+
+    reply = requests.get(ADDED, timeout=20)
+    reply.raise_for_status()
+    return reply.content
+
+
+def refresh(folder: Path, get: Callable[[], bytes] = fetch_added) -> None:
+    """Take in the days collected since this copy was made. Looks once a day, and does without when it cannot."""
+    global _current, _look_after
+    if time.monotonic() < _look_after:
+        return
+    kept = Path(folder) / "added.npz"
+    try:
+        data = get()
+        fresh = Archive(added=io.BytesIO(data))  # refuses anything that does not fit
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        part = kept.with_suffix(".part")
+        part.write_bytes(data)
+        os.replace(part, kept)
+        _current, _look_after = fresh, time.monotonic() + 24 * 3600
+    except Exception as error:  # noqa: BLE001  offline, or not there: the record is only shorter
+        logger.info("No newer past forecasts: %r", error)
+        _look_after = time.monotonic() + 3600
+        if _current is None and kept.exists():
+            try:
+                _current = Archive(added=kept)
+            except Exception as problem:  # noqa: BLE001
+                logger.info("The kept past forecasts do not fit: %r", problem)
 
 
 def complete(said: dict) -> dict:
@@ -313,7 +388,7 @@ def words(a: Archive, match: Match, ahead: int, metric: bool = False) -> Tuple[s
         return f"No forecast like this for {name}, {when}, {since}, so there is nothing to compare it with.", ""
     like = " and ".join(f"{MATCHED[k]} of {_range(k, *v, metric)}" for k, v in match.used.items())
     near = "; ".join(f"{d.day} {d:%b %Y} ({hit} of {_count(of, 'airport')})" for d, hit, of in closest(a, match))
-    basis = f"Similar: {when}, {like}{', at this time of year' if 'season' in CHOICES[match.hazard].on else ''}. Closest: {near}."
+    basis = f"Similar: {when}, {like}{', at this time of year' if 'season' in CHOICES[match.hazard].on else ''}. Closest: {near}. Record to {a.last.day} {a.last:%b %Y}."
     beyond = " This forecast is more extreme than all of them." if match.beyond else ""
     if not match.enough:
         rows = match.rows

@@ -686,8 +686,11 @@ def run(port: int = DEFAULT_PORT, open_browser: bool = True, config: Optional[Co
         server.RequestHandlerClass = make_handler(library, radar)
 
         def keep_ready():
+            from . import past
+
             while True:
                 library.plan(datetime.now(timezone.utc).replace(tzinfo=None))
+                past.refresh(config.cache_dir / "record")
                 if stop.wait(60):
                     return
 

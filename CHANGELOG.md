@@ -22,3 +22,4 @@ The branches of #1 to #9 hold nothing that is missing from `main`.
 | [#16](https://github.com/krober10nd/SynopticCharts/pull/16) | `quasi-geostrophic` | One quasi-geostrophic chart of rising and sinking air in place of 500 mb vorticity advection; green and brown; what to look for, always on screen |
 | [#17](https://github.com/krober10nd/SynopticCharts/pull/17) | `day-scores` | The day view scored against airport reports, on 22 storms and 24 ordinary days |
 | [#21](https://github.com/krober10nd/SynopticCharts/pull/21) | `past-days` | Every day since March 2021 collected at 20 airports; what followed similar forecasts, with the number of storms behind it |
+| [#22](https://github.com/krober10nd/SynopticCharts/pull/22) | `growing-record` | The record of past forecasts grows every week, in the app too; charts in place of text on how far to trust it |

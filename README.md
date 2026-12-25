@@ -173,72 +173,82 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
 
 ## How far to trust it
 
-- **Radar.** On 96 past dates kept for testing, the blend beat both carried echoes and the HRRR out to 6 hours. Its overlap
-  with what radar then showed was 0.46, 0.35, 0.29 and 0.25 at 1 to 4 hours, against 0.45, 0.33, 0.25 and 0.21 for
-  carried echoes and 0.25, 0.23, 0.22 and 0.22 for the HRRR. Letting the flow change on the way helped only
-  slightly. Chances of 20 dBZ came true about as often as said to 4 hours; after that, those above one half were 5 to
-  15 points too high. Chances of 35 dBZ above one half are too high from 2 hours on. Composite reflectivity aloft does not always reach the
-  ground. Scores are in [evaluation/radar.py](evaluation/radar.py).
-- **Dynamics.** Written here in NumPy and SciPy, and tested for second-order accuracy against
-  exact solutions on the sphere.
-- **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a
-  straight-line estimate. The share explained is tested on members left out of the search.
-- **Trends.** Not a correction to the newest run. On 136 past dates, extending the last 6-hour
-  change made both models worse at every range scored: by 10 to 29% for the American model (to 120
-  hours) and 19 to 34% for the European (to 72). From three days out, up to about a third of the
-  last change was undone by the outcome, even after a steady trend. Forecasts that jumped more did
-  tend to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).
-- **Days.** Precipitation type comes from the wet-bulb profile (Bourgouin 2000), which has few levels
-  in the European model. Snow depth assumes 10 to 1. Levels
-  for wind, cold and heat are general ones, not the local National Weather Service criteria.
-  "Thunderstorms possible" means instability while it rains; it does not judge how severe they could be.
-  The GFS days are scored below; the European model's are not. Member counts are not calibrated chances: members of one
-  model agree with each other more than with the weather. Their gusts are seen only every 6 hours, so
-  brief peaks are missed.
-- **Wind mixing.** In 8 past Northeast windstorms the average error was 7.9 kt, against
-  9.2 kt for the GFS gust. It did better with a strong jet and worse with less than 50 kt aloft.
-  A fixed 56% of the strongest wind aloft did nearly as well. Scores are in
-  [evaluation/storms.py](evaluation/storms.py).
+The first two charts are redrawn every Monday, as new forecasts and airport reports join the record.
+The others rest on past dates fixed in advance.
 
-### Days against what airports saw
+### Each day
 
-Every day from 28 March 2021 to 22 December 2026 at 20 Northeast airports: 2,096 days, 41,608 airport-days.
-"Right" is how often it happened when the GFS day said so. "Caught" is how often the day said so when it happened.
-Storms are separate runs of dates; those forecast and those observed are counted apart.
+**Snow and cold are usually caught. Most of every other hazard is missed, even a day ahead.**
 
-| | Right, 1 day ahead | Caught, 1 day ahead | Right, 4 days ahead | Caught, 4 days ahead | Storms forecast / observed |
-| --- | --- | --- | --- | --- | --- |
-| Snow, 1 in or more | 54% | 73% | 42% | 53% | 170 / 154 |
-| Freezing rain or sleet | 57% | 36% | 40% | 29% | 83 / 115 |
-| Gusts of 40 kt | 59% | 33% | 47% | 23% | 141 / 281 |
-| Gusts of 50 kt | 22% | 36% | 14% | 21% | 81 / 93 |
-| Heavy rain, 1 in | 52% | 37% | 31% | 21% | 196 / 257 |
-| Thunderstorms | 55% | 29% | 42% | 22% | 156 / 264 |
-| Dangerous cold | 67% | 69% | 58% | 59% | 44 / 37 |
-| Dangerous heat | 89% | 36% | 75% | 37% | 33 / 46 |
-
-These replace scores from 22 storms picked for their impacts, which looked much better (snow right 77%, ice 95%)
-because picked storms hold few false alarms. Those are still in [evaluation/days.py](evaluation/days.py).
-
-- **Thunderstorm gusts are missed.** With thunder, 26 of 257 airport-days with 40 kt gusts were caught a day ahead
-  (10%); without it, 470 of 1,266 (37%).
-- **Typical errors a day ahead:** 3.6°F for highs, which run 2.7°F too cold on average; 3°F for lows; 7 kt for gusts of 25 kt or more.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/krober10nd/SynopticCharts/record/days-dark.svg">
+  <img src="https://raw.githubusercontent.com/krober10nd/SynopticCharts/record/days-light.svg" alt="For eight hazards, how often each happened when the GFS day said so, and how often it was said when it happened, 1 and 4 days ahead, with the number of storms. Snow and cold are caught most often. Heat is right most often when said, but most of it is missed. Gusts of 50 kt are right least often." width="760">
+</picture>
 
 ### Similar past forecasts
 
-- **Tested on 2025 and 2026, matched only to earlier years.** The rates beat both the time of year and the plain hit
-  rates above, clearly for all but ice, where the gain could be chance. For 50 kt gusts they did not, so
-  the app gives no rate for those.
-- **The range is for the rate, 8 times in 10.** In 32 of 36 groups of test forecasts, each from at least 10 storms and
-  leaving out 50 kt gusts, the observed share fell inside it.
-- **Gusts shifted.** Since early 2024 airports have peaked about 1.5 kt higher against the GFS than before, at most
-  stations; the cause is not known. The first test caught this: 40 kt gusts followed 57% of the time where 40% was
-  said. Ranges now include year-to-year swings. That change came after the test, so only new storms can check it fairly.
-- **Airports in one storm are not separate cases,** so ranges come from storms. Rates mix all 20 airports, coast and
-  inland alike.
-- **Version 16 of the GFS only.** When version 17 arrives the collection has to start again.
+**The rates the app gives mostly hold up. Gusts of 40 kt have come more often than said.**
 
-Collected by [evaluation/past.py](evaluation/past.py), tested by [evaluation/similar.py](evaluation/similar.py).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/krober10nd/SynopticCharts/record/similar-dark.svg">
+  <img src="https://raw.githubusercontent.com/krober10nd/SynopticCharts/record/similar-light.svg" alt="For seven hazards, the rate the app would give against how often the hazard then happened. Most points lie near the diagonal. Those for 40 kt gusts lie above it." width="760">
+</picture>
+
+The record gains every new day, so the app's sample grows by itself: it looks for new days once a day while it is open.
+Each claim in the app gives its number of storms and the date its record runs to.
+
+### Radar
+
+**The blend is best out to 6 hours, then no better than the HRRR. High chances are too high later on, and sooner for heavy echoes.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-radar-dark.svg">
+  <img src="docs/images/trust-radar-light.svg" alt="Left: overlap with observed echoes from 1 to 12 hours for the blend, carried echoes and the HRRR; the blend is highest until it meets the HRRR at 8 hours. Right: chances said against how often they came true for 20 and 35 dBZ." width="760">
+</picture>
+
+### Trends
+
+**Do not extend a trend: that made both models worse at every range tested. From three days out, part of the last change is usually undone.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-trends-dark.svg">
+  <img src="docs/images/trust-trends-light.svg" alt="For three fields and both models: extending the last change raises the error by 10 to 34 percent at every range, and the share of the last change that carries on is below zero from 72 hours." width="760">
+</picture>
+
+### Wind mixing
+
+**Better than the GFS gust with 50 kt or more aloft, worse with less. A fixed share of the wind aloft does nearly as well.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-wind-dark.svg">
+  <img src="docs/images/trust-wind-light.svg" alt="Average gust error of wind mixing, the GFS gust and a fixed 56 percent of the wind aloft, over eight storms together, by strength of the wind aloft, and storm by storm." width="760">
+</picture>
+
+<details>
+<summary><b>What the charts do not show</b></summary>
+
+- **Days.** Airports in one storm are not separate cases, so storms are counted, as separate runs of dates.
+  Precipitation type comes from the wet-bulb profile (Bourgouin 2000). Snow depth assumes 10 to 1. Levels for wind,
+  cold and heat are general ones, not the local National Weather Service criteria. A day ahead, typical errors are
+  3.6°F for highs, which run 2.7°F too cold, 3°F for lows, and 7 kt for gusts of 25 kt or more.
+  About 1 in 10 of the 40 kt gusts that come with thunder are caught a day ahead. The European model's days are not scored.
+- **Similar past forecasts.** Northeast only, all 20 airports together, and version 16 of the GFS only. Version 17, planned for
+  late 2027, will need a record of its own; the weekly update stops if the files change. For 50 kt gusts matching did no
+  better than the plain rate, so the app gives none. Gusts have run about 1.5 kt higher against the GFS since early 2024,
+  cause unknown; ranges were widened for that after the test, so only storms since 22 December 2026 check them fairly.
+- **Members.** Counts are not calibrated chances: members of one model agree with each other more than with the weather.
+  Their gusts are seen only every 6 hours.
+- **Trends.** Forecasts that jumped more from run to run did tend to have larger errors.
+- **Radar.** Composite reflectivity aloft does not always reach the ground.
+- **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a straight-line
+  estimate. The share explained is tested on members left out of the search.
+- **Dynamics.** Written here in NumPy and SciPy, and tested for second-order accuracy against exact solutions on the sphere.
+
+</details>
+
+The numbers behind the charts: [days and similar forecasts](https://github.com/krober10nd/SynopticCharts/blob/record/scores.txt),
+[radar](evaluation/scores/radar.txt), [trends](evaluation/scores/trends.txt), [wind mixing](evaluation/scores/storms.txt).
+How each was scored is in [evaluation](evaluation/).
 
 ## If something fails
 
@@ -254,7 +264,8 @@ pytest -m network   # also downloads real forecasts
 ```
 
 Plans are in the [roadmap](docs/ROADMAP.md), and past work, branch by branch, in the
-[changelog](CHANGELOG.md). `docs/make_images.py` remakes the pictures.
+[changelog](CHANGELOG.md). `docs/make_images.py` remakes the pictures, and
+`docs/make_charts.py` the charts.
 
 Data access is by [Herbie](https://github.com/blaylockbk/Herbie) and NOAA's grib filter.
 Airport reports come from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/),

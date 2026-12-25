@@ -5,6 +5,9 @@
     python evaluation/similar.py rates     # plain hit rates over every day
     python evaluation/similar.py swings    # how much rates stray from year to year
 
+Add the name of a file of later days (``past.py update``) to take those in too. ``docs/make_charts.py``
+draws ``rates`` and ``test`` for the README every week.
+
 Settled before any result was seen:
 
 * CHOICES in ``synoptic_charts/past.py`` come from ``choose``, by the Brier score, each
@@ -95,19 +98,25 @@ def logit(p):
     return np.log(p / (1 - p))
 
 
-def rates(a) -> None:
-    """How often it happened when said, and was said when it happened, over every day."""
+def rates(a) -> dict:
+    """How often it happened when said, and was said when it happened, over every day.
+
+    Returns for each hazard and days ahead: (share, low, high, storms) of "right" and of "caught".
+    """
+    found = {}
     said = past.said_so(a.said)
     print("right = happened when said; caught = said when it happened; then airport-days and storms behind each")
     for hazard, name in HAZARDS.items():
-        out = []
+        out, found[hazard] = [], {}
         for k in (0, 1, 2, 3):
             known = np.isfinite(a.happened[hazard])
             s, h = said[hazard][k] & known, (a.happened[hazard] == 1) & known
             count = lambda x: past.separate(np.argwhere(x)[:, 0]).max() + 1 if x.any() else 0  # noqa: E731
             r, c = interval(h[s].astype(float), np.argwhere(s)[:, 0]), interval(s[h].astype(float), np.argwhere(h)[:, 0])
             out.append(f"{a.ahead[k]}: right {h[s].mean():.0%} ({r[0]:.0%}-{r[1]:.0%}; {s.sum()}/{count(s)}) caught {s[h].mean():.0%} ({c[0]:.0%}-{c[1]:.0%}; {h.sum()}/{count(h)})")
+            found[hazard][a.ahead[k]] = {"right": (h[s].mean(), *r, count(s)), "caught": (s[h].mean(), *c, count(h))}
         print(f"{name:24s}", " | ".join(out))
+    return found
 
 
 def swings(a, years, show=True, most=900) -> dict:
@@ -136,7 +145,9 @@ def swings(a, years, show=True, most=900) -> dict:
     return out
 
 
-def test(a, most=4000) -> None:
+def test(a, most=4000) -> dict:
+    """Returns for each hazard its storms and, for each band of rates, (said, happened, low, high, storms)."""
+    found = {}
     split = (SPLIT - a.first).days
     past.SWINGS.update(swings(a, [2021, 2022, 2023, 2024], show=False))
     print("Swings before 2025:", {k: round(v, 2) for k, v in past.SWINGS.items()})
@@ -171,6 +182,7 @@ def test(a, most=4000) -> None:
         for k in ("hit rate", "season"):
             low, high = interval(miss[k] - miss["similar"], days)
             print(f"    better than {k} by {(miss[k] - miss['similar']).mean():+.4f} ({low:+.4f} to {high:+.4f})")
+        found[hazard] = {"storms": int(past.separate(rows[:, 1]).max()) + 1, "bands": []}
         print("  said > happened:")
         for low, high in ((0, .1), (.1, .3), (.3, .5), (.5, .7), (.7, .9), (.9, 1.01)):
             i = (q >= low) & (q < high)
@@ -179,21 +191,17 @@ def test(a, most=4000) -> None:
                 band = np.mean([[x.low, x.high] for x, e in zip(m, enough) if e and low <= x.rate < high], axis=0)
                 print(f"    {q[i].mean():4.0%} (range given {band[0]:.0%} to {band[1]:.0%}) > {t[i].mean():4.0%} ({r[0]:.0%} to {r[1]:.0%})"
                       f"  n={i.sum()}, {past.separate(days[i]).max() + 1} storms")
+                found[hazard]["bands"].append((q[i].mean(), t[i].mean(), *r, int(past.separate(days[i]).max()) + 1))
         if hazard in ("wind", "snow", "downpour"):
             quantity = {"wind": "gust", "snow": "snowfall", "downpour": "rain"}[hazard]
             inside = [(lambda s: s[0] <= a.seen[quantity][d, n] <= s[1])(x.spread(a, quantity)) for x, e, (_, d, n) in zip(m, enough, rows)
                       if e and np.isfinite(a.seen[quantity][d, n])]
             print(f"  observed {quantity} inside the 8 in 10 range: {np.mean(inside):.0%} of {len(inside)}")
+    return found
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["choose"]:
-        choose(past.archive())
-    elif sys.argv[1:] == ["rates"]:
-        rates(past.archive())
-    elif sys.argv[1:] == ["swings"]:
-        swings(past.archive(), range(2021, 2027))
-    elif sys.argv[1:] == ["test"]:
-        test(past.archive())
-    else:
+    acts = {"choose": choose, "rates": rates, "test": test, "swings": lambda a: swings(a, range(2021, a.last.year + 1))}
+    if len(sys.argv) not in (2, 3) or sys.argv[1] not in acts:
         sys.exit(__doc__)
+    acts[sys.argv[1]](past.Archive(added=sys.argv[2] if len(sys.argv) == 3 else None))

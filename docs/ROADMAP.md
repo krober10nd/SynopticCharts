@@ -66,7 +66,8 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    at a place, with an icon, a blurb, the chart behind it, official warnings and how many ensemble
    members agree; and wind, temperature and
    precipitation at the ground in Trend. Each day is set against similar
-   past forecasts since 2021, with the number of storms (`evaluation/past.py`, `evaluation/similar.py`). Missing: the European
+   past forecasts since 2021, with the number of storms (`evaluation/past.py`, `evaluation/similar.py`), and that
+   record grows every week. Missing: the European
    model and places outside the Northeast in that record, rare storms before 2021, maps of precipitation type, and wind shear with instability for severe thunderstorms.
 8. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.

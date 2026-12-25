@@ -3,6 +3,7 @@
     python evaluation/past.py observe 2021 results/      # airport reports, one year
     python evaluation/past.py forecast 0 12 results/     # forecasts, the first of 12 shares of the days
     python evaluation/past.py table results/ archive.npz # both together, in the small file the app reads
+    python evaluation/past.py update added.npz           # the days since then, added to those already there
 
 ``days.py`` scores a few days, partly picked by hand. This takes them all, so that
 false alarms and misses are both counted fairly and similar forecasts can be found.
@@ -14,6 +15,10 @@ Settled before any result was seen:
 * The 12 UTC run 1, 2, 3 and 4 days before, at the airports of ``days.py``, read
   by the app's own ``daily.at_the_ground`` and judged by its own ``daily.impacts``.
 * Observations are read by ``days.observed_day``, whose rules are already settled.
+
+``update`` runs every Monday (``.github/workflows/record.yml``) and does the same for the days since END.
+Only the record grows: how forecasts are matched is not refitted. It stops, adding nothing, if the
+contents of the GFS files change, since that is how a new version would show.
 """
 
 import json
@@ -33,6 +38,9 @@ import days  # noqa: E402
 from days import OFFICIAL, STATIONS, ZONE, _get, _number, observed_day  # noqa: E402
 
 START, END = date(2021, 3, 28), date(2026, 12, 22)
+WAIT = 2  # days until the reports of a day are in
+AGAIN = 7  # days at the end collected again, for reports that came later
+SAME_VERSION = ()  # dates ("2027-01-31") on which the contents of the GFS files changed but the version did not
 DAYS = [START + timedelta(days=k) for k in range((END - START).days + 1)]
 AHEAD = [1, 2, 3, 4]
 BUCKET = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
@@ -50,26 +58,30 @@ def reports_of(station: str, year: int) -> list:
         days.STATIONS = every
 
 
+def judge(station: str, year: int, reports: list, wanted: list) -> list:
+    """What one airport saw on each of the days wanted in a year."""
+    times = [r["time"] for r in reports]
+    found = json.loads(_get(f"{OFFICIAL}?station=K{station}&year={year}"))["results"]
+    official = {r["valid"]: {k: _number(r.get(k)) for k in ("high", "low", "precip", "snow")} for r in found}
+    rows = []
+    for day in wanted:
+        if day.year != year:
+            continue
+        begin = datetime(day.year, day.month, day.day)
+        part = reports[bisect_left(times, begin) : bisect_left(times, begin + timedelta(hours=33))]
+        seen = observed_day(part, day, official.get(day.isoformat(), {}))
+        if seen:
+            rows.append({"day": day.isoformat(), "station": station, **seen})
+    print(year, station, len(reports), "reports,", len(rows), "days", flush=True)
+    return rows
+
+
 def observe(year: int, folder: str) -> None:
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     for station in STATIONS:
-        reports = reports_of(station, year)
-        times = [r["time"] for r in reports]
-        found = json.loads(_get(f"{OFFICIAL}?station=K{station}&year={year}"))["results"]
-        official = {r["valid"]: {k: _number(r.get(k)) for k in ("high", "low", "precip", "snow")} for r in found}
-        count = 0
-        for day in DAYS:
-            if day.year != year:
-                continue
-            begin = datetime(day.year, day.month, day.day)
-            part = reports[bisect_left(times, begin) : bisect_left(times, begin + timedelta(hours=33))]
-            seen = observed_day(part, day, official.get(day.isoformat(), {}))
-            if seen:
-                rows.append({"day": day.isoformat(), "station": station, **seen})
-                count += 1
-        print(year, station, len(reports), "reports,", count, "days", flush=True)
+        rows += judge(station, year, reports_of(station, year), DAYS)
         time.sleep(1)
     (out / f"observed-{year}.json").write_text(json.dumps(rows))
 
@@ -242,31 +254,30 @@ def summary(times: list) -> dict:
         "burst": max(t["precipitation"] for t in times)}
 
 
-def table(folder: str, output: str) -> None:
-    names, first = list(STATIONS), DAYS[0]
-    said = {k: np.full((len(AHEAD), len(DAYS), len(names)), np.nan) for k in SAID}
-    seen = {k: np.full((len(DAYS), len(names)), np.nan) for k in SEEN}
+def together(forecasts: list, observations: list, wanted: list) -> tuple:
+    """Forecasts and observations of the days wanted, as (about, numbers in whole steps)."""
+    names, first = list(STATIONS), wanted[0]
+    said = {k: np.full((len(AHEAD), len(wanted), len(names)), np.nan) for k in SAID}
+    seen = {k: np.full((len(wanted), len(names)), np.nan) for k in SEEN}
     problems, dropped = [], 0
-    for path in sorted(Path(folder).rglob("forecast-*.json")):
-        for name, ahead, problem, stations in json.loads(path.read_text()):
-            if problem:
-                problems.append((name, ahead, problem))
-                continue
-            d, a = (date.fromisoformat(name) - first).days, AHEAD.index(ahead)
-            for s, times in stations.items():
-                for k, v in summary(times).items():
-                    said[k][a, d, names.index(s)] = v
-    for path in sorted(Path(folder).rglob("observed-*.json")):
-        for r in json.loads(path.read_text()):
-            d, n, official = (date.fromisoformat(r["day"]) - first).days, names.index(r["station"]), r["official"]
-            dropped += bool(r["dropped"])
-            row = {k: (official[k] if official.get(k) is not None else r[k]) - 32 for k in ("high", "low")}
-            row = {k: v / 1.8 for k, v in row.items()}
-            row.update(r["amounts"], gust=r["gust"], thunder=r["storm"])
-            row["felt low"], row["felt high"] = r["felt"]
-            row["snowfall"] = np.nan if r["snowfall"] is None else r["snowfall"] * days.INCH
-            for k, v in row.items():
-                seen[k][d, n] = v
+    for name, ahead, problem, stations in forecasts:
+        if problem:
+            problems.append((name, ahead, problem))
+            continue
+        d, a = (date.fromisoformat(name) - first).days, AHEAD.index(ahead)
+        for s, times in stations.items():
+            for k, v in summary(times).items():
+                said[k][a, d, names.index(s)] = v
+    for r in observations:
+        d, n, official = (date.fromisoformat(r["day"]) - first).days, names.index(r["station"]), r["official"]
+        dropped += bool(r["dropped"])
+        row = {k: (official[k] if official.get(k) is not None else r[k]) - 32 for k in ("high", "low")}
+        row = {k: v / 1.8 for k, v in row.items()}
+        row.update(r["amounts"], gust=r["gust"], thunder=r["storm"])
+        row["felt low"], row["felt high"] = r["felt"]
+        row["snowfall"] = np.nan if r["snowfall"] is None else r["snowfall"] * days.INCH
+        for k, v in row.items():
+            seen[k][d, n] = v
     print("Forecasts missing:", len(problems), problems[:20])
     print("Airport-days with forecasts, by days ahead:", np.isfinite(said["gust"]).sum(axis=(1, 2)).tolist(),
           "with observations:", int(np.isfinite(seen["gust"]).sum()), "of", seen["gust"].size, "; days with a peak gust dropped:", dropped)
@@ -278,9 +289,86 @@ def table(folder: str, output: str) -> None:
         for k, v in arrays.items():
             w = np.rint(v / about["steps"][f"{group}/{k}"])
             whole[f"{group}/{k}"] = np.where(np.isfinite(w), np.clip(w, -32000, 32000), -32768).astype("<i2")
+    return about, whole
+
+
+def write(about: dict, whole: dict, output: str) -> None:
     with open(output, "wb") as file:
         np.savez_compressed(file, about=json.dumps(about), **whole)
     print("Wrote", Path(output).stat().st_size, "bytes")
+
+
+def table(folder: str, output: str) -> None:
+    def rows(pattern):
+        return [r for path in sorted(Path(folder).rglob(pattern)) for r in json.loads(path.read_text())]
+
+    write(*together(rows("forecast-*.json"), rows("observed-*.json"), DAYS), output)
+
+
+# ---------------------------------------------------------------- the days since
+
+
+def contents(day: date) -> set:
+    """Which fields and levels a 24-hour forecast file from the 12 UTC run holds."""
+    index = get(f"{BUCKET}/gfs.{day:%Y%m%d}/12/atmos/gfs.t12z.pgrb2.0p25.f024.idx")
+    if index is None:
+        raise RuntimeError(f"There is no GFS run of {day} 12 UTC to compare with")
+    return {tuple(line.split(":")[3:5]) for line in index.decode().splitlines() if line}
+
+
+def same_contents(runs: list) -> None:
+    """Stop where the GFS files changed, which a new version of the model would do."""
+    before = contents(runs[0])
+    for run in runs[1:]:
+        now = contents(run)
+        if now != before and run.isoformat() not in SAME_VERSION:
+            raise SystemExit(f"The GFS files changed on {run}: {len(now - before)} fields are new and {len(before - now)} are gone.\n"
+                             "If this is a new version of the model, the record has to start again from it: forecasts of two versions\n"
+                             "must not be mixed. If the version is the same, add the date to SAME_VERSION in evaluation/past.py.")
+        before = now
+
+
+def collect(wanted: list) -> tuple:
+    """Forecasts and observations of some days in a row, or an error if too much is missing to keep."""
+    same_contents([wanted[0] - timedelta(days=2) + timedelta(days=k) for k in range(len(wanted) + 1)])
+    with ProcessPoolExecutor(5) as pool:
+        forecasts = list(pool.map(one, [(d.isoformat(), a) for d in wanted for a in AHEAD]))
+    failed = [r[:3] for r in forecasts if r[2]]
+    if any(r[2] != "missing" for r in failed) or 2 * len(failed) > len(forecasts):
+        raise SystemExit(f"Too many forecasts could not be read, so nothing was added: {failed[:10]}")
+    begin = datetime(wanted[0].year, wanted[0].month, wanted[0].day)
+    reports = days.fetch_reports(begin, begin + timedelta(days=len(wanted) - 1, hours=33))
+    seen = [r for s in STATIONS for year in sorted({d.year for d in wanted}) for r in judge(s, year, reports.get(s, []), wanted)]
+    for d in wanted:
+        count = sum(r["day"] == d.isoformat() for r in seen)
+        if 2 * count < len(STATIONS):
+            raise SystemExit(f"Only {count} airports have a full day of reports on {d}, so nothing was added.")
+    return together(forecasts, seen, wanted)
+
+
+def update(path: str, today: date = None) -> int:
+    """Add the days since the record ends, and say how many there were.
+
+    The last week is collected again, because some reports come late.
+    """
+    from synoptic_charts import past
+
+    shipped = past.Archive().last
+    old = past.read(path) if Path(path).exists() else None
+    ends = max(shipped, past.Archive(added=path).last) if old else shipped
+    until = (today or datetime.now(timezone.utc).date()) - timedelta(days=WAIT)
+    if until <= ends:
+        print("Nothing to add: the record already ends on", ends)
+        return 0
+    keep = max(shipped, ends - timedelta(days=AGAIN))
+    new = collect([keep + timedelta(days=k + 1) for k in range((until - keep).days)])
+    if old:
+        count = (keep - date.fromisoformat(old[0]["first"])).days + 1
+        if count > 0:
+            new = past.join((old[0], {k: v[:, :count] if k.startswith("said/") else v[:count] for k, v in old[1].items()}), new)
+    write(*new, path)
+    print("The record went from", ends, "to", past.Archive(added=path).last)  # reading it back checks that it fits
+    return (until - ends).days
 
 
 if __name__ == "__main__":
@@ -290,5 +378,7 @@ if __name__ == "__main__":
         forecast(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])
     elif len(sys.argv) == 4 and sys.argv[1] == "table":
         table(*sys.argv[2:])
+    elif len(sys.argv) == 3 and sys.argv[1] == "update":
+        update(sys.argv[2])
     else:
         sys.exit(__doc__)
