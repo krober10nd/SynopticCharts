@@ -1,0 +1,128 @@
+right = happened when said; caught = said when it happened; then airport-days and storms behind each, and by luck
+
+Exactly there and that day
+freezing rain or sleet   1: right 57% (49%-64%; 300/83; luck 4%) caught 36% (30%-40%; 478/116; luck 2%) | 2: right 48% (40%-55%; 304/82; luck 4%) caught 31% (25%-35%; 478/116; luck 2%) | 3: right 43% (35%-50%; 298/74; luck 4%) caught 27% (21%-32%; 478/116; luck 2%) | 4: right 40% (33%-47%; 347/82; luck 4%) caught 29% (23%-35%; 478/116; luck 3%)
+thunder                  1: right 55% (51%-58%; 1609/156; luck 17%) caught 29% (26%-33%; 3000/264; luck 9%) | 2: right 53% (49%-56%; 1626/156; luck 17%) caught 29% (25%-32%; 3000/264; luck 9%) | 3: right 49% (46%-52%; 1524/149; luck 17%) caught 25% (22%-28%; 3000/264; luck 9%) | 4: right 42% (39%-45%; 1566/157; luck 17%) caught 22% (19%-25%; 3000/264; luck 9%)
+an inch or more of snow  1: right 54% (50%-57%; 1535/170; luck 11%) caught 73% (69%-76%; 1135/154; luck 15%) | 2: right 51% (47%-55%; 1481/174; luck 11%) caught 67% (63%-70%; 1135/154; luck 14%) | 3: right 48% (44%-52%; 1382/183; luck 11%) caught 58% (54%-62%; 1135/154; luck 13%) | 4: right 42% (38%-45%; 1437/178; luck 11%) caught 53% (48%-59%; 1135/154; luck 14%)
+gusts of 40 kt           1: right 59% (55%-63%; 837/141; luck 6%) caught 33% (28%-37%; 1524/282; luck 3%) | 2: right 56% (52%-60%; 823/133; luck 6%) caught 30% (26%-34%; 1524/282; luck 3%) | 3: right 53% (48%-57%; 750/144; luck 6%) caught 26% (22%-29%; 1524/282; luck 3%) | 4: right 47% (43%-51%; 739/137; luck 6%) caught 23% (19%-27%; 1524/282; luck 3%)
+gusts of 50 kt           1: right 22% (17%-27%; 307/81; luck 1%) caught 36% (27%-43%; 188/93; luck 1%) | 2: right 19% (14%-24%; 318/84; luck 1%) caught 32% (24%-39%; 188/93; luck 2%) | 3: right 19% (14%-24%; 278/76; luck 1%) caught 28% (21%-35%; 188/93; luck 1%) | 4: right 14% (9%-19%; 285/76; luck 1%) caught 21% (14%-28%; 188/93; luck 1%)
+an inch or more of rain  1: right 52% (47%-56%; 838/196; luck 3%) caught 37% (33%-42%; 1157/257; luck 2%) | 2: right 46% (41%-50%; 791/209; luck 3%) caught 31% (27%-36%; 1157/257; luck 2%) | 3: right 37% (32%-42%; 777/205; luck 3%) caught 25% (21%-29%; 1157/257; luck 2%) | 4: right 31% (25%-37%; 772/199; luck 3%) caught 21% (17%-25%; 1157/257; luck 2%)
+dangerous cold           1: right 67% (55%-79%; 228/44; luck 11%) caught 69% (63%-73%; 223/37; luck 11%) | 2: right 66% (54%-76%; 225/42; luck 12%) caught 66% (60%-72%; 223/37; luck 12%) | 3: right 63% (53%-72%; 227/39; luck 13%) caught 65% (55%-74%; 223/37; luck 13%) | 4: right 58% (46%-68%; 225/50; luck 12%) caught 59% (50%-67%; 223/37; luck 12%)
+dangerous heat           1: right 89% (83%-94%; 199/33; luck 10%) caught 36% (25%-47%; 490/46; luck 4%) | 2: right 84% (79%-88%; 195/30; luck 10%) caught 33% (22%-44%; 490/46; luck 4%) | 3: right 83% (77%-87%; 206/36; luck 10%) caught 35% (24%-45%; 490/46; luck 4%) | 4: right 75% (68%-81%; 238/36; luck 9%) caught 37% (25%-47%; 490/46; luck 4%)
+
+Within 40 km and 6 hours
+freezing rain or sleet   1: right 67% (59%-73%; 300/83; luck 7%) caught 64% (57%-69%; 478/116; luck 7%) | 2: right 60% (52%-68%; 304/82; luck 6%) caught 56% (49%-63%; 478/116; luck 7%) | 3: right 54% (46%-63%; 298/74; luck 7%) caught 52% (45%-58%; 478/116; luck 7%) | 4: right 50% (42%-58%; 347/82; luck 7%) caught 48% (40%-54%; 478/116; luck 7%)
+thunder                  1: right 73% (70%-76%; 1609/156; luck 31%) caught 55% (50%-59%; 3000/264; luck 22%) | 2: right 72% (69%-76%; 1626/156; luck 31%) caught 53% (48%-57%; 3000/264; luck 22%) | 3: right 69% (66%-72%; 1524/149; luck 31%) caught 50% (46%-54%; 3000/264; luck 22%) | 4: right 64% (60%-67%; 1566/157; luck 31%) caught 46% (41%-50%; 2999/263; luck 22%)
+an inch or more of snow  1: right 71% (67%-75%; 1535/170; luck 17%) caught 94% (92%-95%; 1135/154; luck 32%) | 2: right 67% (62%-71%; 1481/174; luck 17%) caught 89% (86%-91%; 1135/154; luck 32%) | 3: right 64% (59%-68%; 1382/183; luck 17%) caught 82% (79%-86%; 1135/154; luck 31%) | 4: right 59% (54%-63%; 1437/178; luck 17%) caught 79% (74%-83%; 1135/154; luck 31%)
+gusts of 40 kt           1: right 74% (70%-77%; 837/141; luck 13%) caught 56% (51%-61%; 1524/282; luck 9%) | 2: right 72% (68%-75%; 823/133; luck 13%) caught 53% (47%-58%; 1524/282; luck 8%) | 3: right 69% (65%-73%; 750/144; luck 13%) caught 48% (42%-53%; 1524/282; luck 8%) | 4: right 62% (57%-66%; 739/137; luck 13%) caught 40% (34%-45%; 1522/281; luck 7%)
+gusts of 50 kt           1: right 32% (25%-39%; 307/81; luck 2%) caught 54% (46%-62%; 188/93; luck 4%) | 2: right 31% (25%-37%; 318/84; luck 2%) caught 50% (41%-58%; 188/93; luck 4%) | 3: right 26% (20%-33%; 278/76; luck 2%) caught 46% (38%-53%; 188/93; luck 4%) | 4: right 22% (15%-30%; 285/76; luck 3%) caught 39% (30%-48%; 188/93; luck 4%)
+an inch or more of rain  1: right 73% (68%-76%; 838/196; luck 8%) caught 62% (58%-66%; 1157/257; luck 7%) | 2: right 67% (63%-72%; 791/209; luck 8%) caught 55% (50%-59%; 1157/257; luck 6%) | 3: right 56% (51%-62%; 777/205; luck 8%) caught 47% (42%-51%; 1157/257; luck 6%) | 4: right 49% (42%-55%; 772/199; luck 8%) caught 39% (34%-44%; 1157/257; luck 6%)
+dangerous cold           1: right 79% (69%-89%; 228/44; luck 17%) caught 86% (80%-90%; 223/37; luck 21%) | 2: right 78% (69%-86%; 225/42; luck 18%) caught 86% (80%-90%; 223/37; luck 20%) | 3: right 76% (69%-82%; 227/39; luck 19%) caught 83% (76%-88%; 223/37; luck 21%) | 4: right 72% (62%-81%; 225/50; luck 19%) caught 83% (75%-88%; 223/37; luck 21%)
+dangerous heat           1: right 97% (94%-100%; 199/33; luck 15%) caught 49% (37%-61%; 490/46; luck 5%) | 2: right 96% (94%-98%; 195/30; luck 15%) caught 48% (35%-59%; 490/46; luck 5%) | 3: right 95% (92%-97%; 206/36; luck 15%) caught 51% (39%-60%; 490/46; luck 6%) | 4: right 90% (87%-94%; 238/36; luck 14%) caught 48% (36%-60%; 490/46; luck 6%)
+
+Within 80 km and 12 hours
+freezing rain or sleet   1: right 77% (70%-83%; 300/83; luck 13%) caught 78% (73%-83%; 478/116; luck 16%) | 2: right 74% (66%-80%; 304/82; luck 13%) caught 74% (67%-79%; 478/116; luck 16%) | 3: right 71% (62%-79%; 298/74; luck 13%) caught 69% (62%-76%; 478/116; luck 16%) | 4: right 63% (56%-71%; 347/82; luck 13%) caught 67% (59%-74%; 478/116; luck 17%)
+thunder                  1: right 90% (88%-91%; 1609/156; luck 49%) caught 73% (69%-77%; 3000/264; luck 41%) | 2: right 89% (86%-91%; 1626/156; luck 49%) caught 72% (67%-76%; 3000/264; luck 40%) | 3: right 87% (85%-89%; 1524/149; luck 49%) caught 71% (66%-75%; 3000/264; luck 40%) | 4: right 83% (81%-86%; 1566/157; luck 49%) caught 67% (62%-71%; 2999/263; luck 40%)
+an inch or more of snow  1: right 83% (79%-86%; 1535/170; luck 28%) caught 99% (98%-99%; 1135/154; luck 51%) | 2: right 79% (75%-83%; 1481/174; luck 27%) caught 96% (95%-98%; 1135/154; luck 51%) | 3: right 76% (72%-80%; 1382/183; luck 27%) caught 93% (90%-95%; 1135/154; luck 51%) | 4: right 72% (68%-76%; 1437/178; luck 27%) caught 89% (85%-93%; 1135/154; luck 51%)
+gusts of 40 kt           1: right 88% (85%-91%; 837/141; luck 25%) caught 70% (66%-75%; 1524/282; luck 17%) | 2: right 86% (83%-89%; 823/133; luck 25%) caught 68% (62%-72%; 1524/282; luck 17%) | 3: right 85% (80%-88%; 750/144; luck 25%) caught 64% (59%-69%; 1524/282; luck 17%) | 4: right 77% (72%-81%; 739/137; luck 25%) caught 55% (49%-61%; 1522/281; luck 16%)
+gusts of 50 kt           1: right 52% (43%-59%; 307/81; luck 6%) caught 68% (59%-76%; 188/93; luck 9%) | 2: right 49% (40%-56%; 318/84; luck 6%) caught 63% (54%-71%; 188/93; luck 9%) | 3: right 41% (33%-49%; 278/76; luck 6%) caught 60% (50%-68%; 188/93; luck 8%) | 4: right 37% (28%-47%; 285/76; luck 6%) caught 49% (39%-57%; 188/93; luck 8%)
+an inch or more of rain  1: right 86% (84%-89%; 838/196; luck 15%) caught 78% (74%-81%; 1157/257; luck 14%) | 2: right 82% (78%-85%; 791/209; luck 15%) caught 72% (68%-76%; 1157/257; luck 14%) | 3: right 72% (67%-76%; 777/205; luck 15%) caught 66% (62%-70%; 1157/257; luck 13%) | 4: right 64% (58%-70%; 772/199; luck 16%) caught 60% (56%-64%; 1157/257; luck 13%)
+dangerous cold           1: right 91% (86%-96%; 228/44; luck 25%) caught 96% (91%-98%; 223/37; luck 29%) | 2: right 90% (85%-94%; 225/42; luck 26%) caught 93% (87%-97%; 223/37; luck 30%) | 3: right 91% (86%-94%; 227/39; luck 28%) caught 91% (85%-96%; 223/37; luck 29%) | 4: right 89% (83%-93%; 225/50; luck 27%) caught 91% (86%-94%; 223/37; luck 30%)
+dangerous heat           1: right 98% (96%-100%; 199/33; luck 29%) caught 67% (57%-75%; 490/46; luck 11%) | 2: right 98% (96%-100%; 195/30; luck 28%) caught 66% (55%-74%; 490/46; luck 11%) | 3: right 97% (94%-99%; 206/36; luck 28%) caught 64% (54%-73%; 490/46; luck 11%) | 4: right 98% (97%-99%; 238/36; luck 27%) caught 66% (55%-74%; 490/46; luck 12%)
+Swings before 2025: {'ice': 0.0, 'storm': 0.3, 'snow': 0.18, 'wind': 0.31, 'gale': 0.09, 'downpour': 0.0, 'cold': 0.0, 'hot': 0.0}
+
+freezing rain or sleet: 653 forecasts on 87 days in 40 storms; enough similar ones for 91%, usually 30 storms, 54 reports
+  Brier: similar 0.2317, hit rate 0.2404, season 0.4832
+    better than hit rate by +0.0087 (-0.0048 to +0.0233)
+    better than season by +0.2515 (+0.1465 to +0.3347)
+  said > happened:
+     24% (range given 14% to 37%) >  30% (19% to 38%)  n=99, 34 storms
+     42% (range given 28% to 56%) >  51% (38% to 61%)  n=269, 37 storms
+     61% (range given 45% to 75%) >  64% (50% to 76%)  n=135, 33 storms
+     80% (range given 64% to 89%) >  79% (69% to 88%)  n=77, 22 storms
+     92% (range given 71% to 98%) >  79% (56% to 94%)  n=14, 9 storms
+
+thunder: 4000 forecasts on 329 days in 82 storms; enough similar ones for 99%, usually 120 storms, 320 reports
+  Brier: similar 0.2249, hit rate 0.2449, season 0.3077
+    better than hit rate by +0.0200 (+0.0126 to +0.0283)
+    better than season by +0.0827 (+0.0642 to +0.1026)
+  said > happened:
+     22% (range given 14% to 32%) >  30% (24% to 36%)  n=484, 95 storms
+     41% (range given 30% to 52%) >  39% (33% to 45%)  n=763, 97 storms
+     61% (range given 47% to 73%) >  56% (53% to 59%)  n=1952, 65 storms
+     76% (range given 62% to 85%) >  78% (75% to 81%)  n=753, 48 storms
+     92% (range given 80% to 97%) > 100% (100% to 100%)  n=16, 10 storms
+
+an inch or more of snow: 4000 forecasts on 283 days in 30 storms; enough similar ones for 98%, usually 30 storms, 40 reports
+  Brier: similar 0.1983, hit rate 0.2219, season 0.3731
+    better than hit rate by +0.0235 (+0.0198 to +0.0295)
+    better than season by +0.1748 (+0.1037 to +0.2066)
+  said > happened:
+      7% (range given 3% to 17%) >  10% (5% to 15%)  n=146, 53 storms
+     20% (range given 12% to 33%) >  26% (20% to 30%)  n=1130, 45 storms
+     39% (range given 27% to 54%) >  42% (36% to 47%)  n=1090, 46 storms
+     59% (range given 44% to 72%) >  63% (56% to 68%)  n=772, 51 storms
+     79% (range given 65% to 88%) >  79% (72% to 84%)  n=637, 57 storms
+     95% (range given 83% to 98%) >  97% (93% to 99%)  n=148, 33 storms
+  observed snowfall inside the 8 in 10 range: 88% of 3893
+
+gusts of 40 kt: 4000 forecasts on 420 days in 104 storms; enough similar ones for 100%, usually 120 storms, 234 reports
+  Brier: similar 0.1917, hit rate 0.2041, season 0.2878
+    better than hit rate by +0.0123 (+0.0089 to +0.0161)
+    better than season by +0.0961 (+0.0733 to +0.1175)
+  said > happened:
+      7% (range given 4% to 12%) >   8% (5% to 11%)  n=468, 131 storms
+     20% (range given 13% to 30%) >  29% (25% to 32%)  n=2652, 104 storms
+     36% (range given 25% to 49%) >  49% (43% to 55%)  n=425, 82 storms
+     60% (range given 44% to 73%) >  78% (72% to 84%)  n=279, 48 storms
+     78% (range given 62% to 88%) >  91% (86% to 94%)  n=153, 36 storms
+     93% (range given 73% to 98%) >  86% (57% to 100%)  n=7, 7 storms
+  observed gust inside the 8 in 10 range: 79% of 3984
+
+gusts of 50 kt: 1623 forecasts on 167 days in 79 storms; enough similar ones for 98%, usually 72 storms, 255 reports
+  Brier: similar 0.1399, hit rate 0.1395, season 0.1701
+    better than hit rate by -0.0004 (-0.0057 to +0.0042)
+    better than season by +0.0302 (+0.0140 to +0.0446)
+  said > happened:
+      6% (range given 3% to 12%) >   8% (5% to 11%)  n=784, 76 storms
+     16% (range given 9% to 27%) >  26% (18% to 34%)  n=712, 57 storms
+     38% (range given 22% to 57%) >  32% (18% to 48%)  n=69, 18 storms
+     56% (range given 35% to 76%) >  44% (19% to 68%)  n=18, 9 storms
+     78% (range given 54% to 91%) >  67% (0% to 100%)  n=3, 2 storms
+
+an inch or more of rain: 4000 forecasts on 359 days in 114 storms; enough similar ones for 99%, usually 120 storms, 290 reports
+  Brier: similar 0.2013, hit rate 0.2076, season 0.2800
+    better than hit rate by +0.0064 (+0.0034 to +0.0095)
+    better than season by +0.0787 (+0.0557 to +0.1031)
+  said > happened:
+      8% (range given 3% to 23%) >   0% (0% to 0%)  n=3, 2 storms
+     22% (range given 17% to 30%) >  22% (19% to 25%)  n=2179, 116 storms
+     38% (range given 31% to 46%) >  37% (33% to 41%)  n=1190, 115 storms
+     58% (range given 50% to 66%) >  54% (47% to 60%)  n=460, 80 storms
+     78% (range given 68% to 85%) >  67% (57% to 75%)  n=131, 43 storms
+     93% (range given 79% to 97%) >  79% (58% to 93%)  n=14, 9 storms
+  observed rain inside the 8 in 10 range: 85% of 3977
+
+dangerous cold: 2487 forecasts on 139 days in 23 storms; enough similar ones for 100%, usually 39 storms, 347 reports
+  Brier: similar 0.1345, hit rate 0.1545, season 0.2393
+    better than hit rate by +0.0200 (+0.0183 to +0.0235)
+    better than season by +0.1049 (+0.0162 to +0.1383)
+  said > happened:
+      8% (range given 2% to 31%) >   3% (1% to 5%)  n=286, 29 storms
+     18% (range given 7% to 40%) >  11% (4% to 14%)  n=1245, 27 storms
+     38% (range given 19% to 62%) >  35% (18% to 41%)  n=432, 30 storms
+     59% (range given 41% to 76%) >  57% (46% to 74%)  n=341, 22 storms
+     79% (range given 60% to 91%) >  85% (79% to 91%)  n=155, 19 storms
+     95% (range given 78% to 99%) > 100% (100% to 100%)  n=23, 10 storms
+
+dangerous heat: 2207 forecasts on 109 days in 31 storms; enough similar ones for 99%, usually 15 storms, 88 reports
+  Brier: similar 0.1503, hit rate 0.1881, season 0.4189
+    better than hit rate by +0.0377 (+0.0230 to +0.0531)
+    better than season by +0.2686 (+0.1461 to +0.3812)
+  said > happened:
+      8% (range given 2% to 32%) >  15% (7% to 28%)  n=73, 21 storms
+     19% (range given 7% to 43%) >  16% (12% to 20%)  n=718, 31 storms
+     39% (range given 20% to 62%) >  29% (22% to 38%)  n=330, 23 storms
+     60% (range given 36% to 80%) >  53% (42% to 61%)  n=306, 18 storms
+     81% (range given 56% to 93%) >  81% (72% to 87%)  n=476, 17 storms
+     94% (range given 74% to 99%) >  99% (98% to 100%)  n=284, 16 storms

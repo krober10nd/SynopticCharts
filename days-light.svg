@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 558" width="760" height="558" role="img" aria-label="GFS days against airports, within 40 km and 6 hours" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<rect width="760" height="558" rx="8" fill="#ffffff"/>
+<text x="16.0" y="30.0" font-size="18" font-weight="600" text-anchor="start" fill="#191919">GFS days against airports, within 40 km and 6 hours</text>
+<text x="16.0" y="53.0" font-size="14" font-weight="400" text-anchor="start" fill="#5c5c5c">Every day from 28 March 2021 to 23 December 2026: 2,097 days, 20 Northeast airports.</text>
+<text x="16.0" y="72.0" font-size="14" font-weight="400" text-anchor="start" fill="#5c5c5c">Lines: 90% ranges, by storm.</text>
+<circle cx="25.0" cy="107.0" r="5.0" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="41.0" y="112.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">1 day ahead</text>
+<circle cx="155.4" cy="107.0" r="5.0" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="171.4" y="112.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">4 days ahead</text>
+<polyline points="284.0,101.0 284.0,113.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="294.0" y="112.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Exactly there, that day</text>
+<polyline points="196.0,166.0 196.0,518.0" fill="none" stroke="#b5b5b5" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="196.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">0%</text>
+<polyline points="246.0,166.0 246.0,518.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="246.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">25%</text>
+<polyline points="296.0,166.0 296.0,518.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="296.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">50%</text>
+<polyline points="346.0,166.0 346.0,518.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="346.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">75%</text>
+<polyline points="396.0,166.0 396.0,518.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="396.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">100%</text>
+<text x="196.0" y="152.0" font-size="14" font-weight="600" text-anchor="start" fill="#191919">Happened, when said</text>
+<text x="456.0" y="152.0" font-size="13" font-weight="400" text-anchor="end" fill="#5c5c5c">Storms</text>
+<polyline points="303.8,175.0 303.8,185.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="329.5,180.0 345.4,180.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="338.0" cy="180.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="280.5,191.0 280.5,201.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="304.8,196.0 322.2,196.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="314.3" cy="196.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="456.0" y="193.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">170</text>
+<text x="16.0" y="193.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Snow, 1 in or more</text>
+<polyline points="309.3,219.0 309.3,229.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="313.6,224.0 342.9,224.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="329.3" cy="224.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="275.5,235.0 275.5,245.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="279.9,240.0 311.8,240.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="295.7" cy="240.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="456.0" y="237.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">83</text>
+<text x="16.0" y="237.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Freezing rain or sleet</text>
+<polyline points="314.5,263.0 314.5,273.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="336.0,268.0 349.7,268.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="343.2" cy="268.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="290.7,279.0 290.7,289.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="310.2,284.0 328.4,284.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320.0" cy="284.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="456.0" y="281.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">141</text>
+<text x="16.0" y="281.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Gusts of 40 kt</text>
+<polyline points="239.6,307.0 239.6,317.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="246.0,312.0 274.4,312.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="260.5" cy="312.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="223.4,323.0 223.4,333.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="226.6,328.0 255.9,328.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="240.9" cy="328.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="456.0" y="325.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">81</text>
+<text x="16.0" y="325.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Gusts of 50 kt</text>
+<polyline points="299.1,351.0 299.1,361.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="332.5,356.0 348.3,356.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="341.1" cy="356.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="257.9,367.0 257.9,377.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="280.5,372.0 305.9,372.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="293.2" cy="372.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="456.0" y="369.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">196</text>
+<text x="16.0" y="369.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Rain, 1 in or more</text>
+<polyline points="305.1,395.0 305.1,405.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="336.2,400.0 348.8,400.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="342.9" cy="400.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="280.0,411.0 280.0,421.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="315.6,416.0 330.3,416.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="323.2" cy="416.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="456.0" y="413.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">156</text>
+<text x="16.0" y="413.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Thunderstorms</text>
+<polyline points="330.2,439.0 330.2,449.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="334.6,444.0 374.2,444.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="353.9" cy="444.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="312.4,455.0 312.4,465.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="320.0,460.0 357.8,460.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="339.1" cy="460.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="456.0" y="457.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">44</text>
+<text x="16.0" y="457.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Dangerous cold</text>
+<polyline points="373.9,483.0 373.9,493.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="384.6,488.0 395.2,488.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="391.0" cy="488.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="346.4,499.0 346.4,509.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="369.2,504.0 383.0,504.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="376.7" cy="504.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="456.0" y="501.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">33</text>
+<text x="16.0" y="501.0" font-size="14" font-weight="400" text-anchor="start" fill="#191919">Dangerous heat</text>
+<polyline points="482.0,166.0 482.0,518.0" fill="none" stroke="#b5b5b5" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="482.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">0%</text>
+<polyline points="532.0,166.0 532.0,518.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="532.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">25%</text>
+<polyline points="582.0,166.0 582.0,518.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="582.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">50%</text>
+<polyline points="632.0,166.0 632.0,518.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="632.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">75%</text>
+<polyline points="682.0,166.0 682.0,518.0" fill="none" stroke="#e7e7e7" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="682.0" y="536.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">100%</text>
+<text x="482.0" y="152.0" font-size="14" font-weight="600" text-anchor="start" fill="#191919">Said, when it happened</text>
+<text x="742.0" y="152.0" font-size="13" font-weight="400" text-anchor="end" fill="#5c5c5c">Storms</text>
+<polyline points="627.7,175.0 627.7,185.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="665.3,180.0 672.5,180.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="669.1" cy="180.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="589.0,191.0 589.0,201.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="629.8,196.0 648.1,196.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="639.7" cy="196.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="742.0" y="193.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">154</text>
+<polyline points="553.1,219.0 553.1,229.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="596.8,224.0 619.9,224.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="609.2" cy="224.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="539.7,235.0 539.7,245.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="561.9,240.0 590.2,240.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="577.4" cy="240.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="742.0" y="237.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">116</text>
+<polyline points="547.1,263.0 547.1,273.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="584.3,268.0 604.7,268.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="594.6" cy="268.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="527.9,279.0 527.9,289.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="550.4,284.0 571.5,284.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="561.6" cy="284.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="742.0" y="281.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">282</text>
+<polyline points="553.3,307.0 553.3,317.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="573.0,312.0 606.5,312.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="590.5" cy="312.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="523.5,323.0 523.5,333.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="542.5,328.0 577.4,328.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.7" cy="328.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="742.0" y="325.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">93</text>
+<polyline points="556.7,351.0 556.7,361.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="597.7,356.0 613.1,356.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="605.6" cy="356.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="523.3,367.0 523.3,377.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="550.7,372.0 569.8,372.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="560.3" cy="372.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="742.0" y="369.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">257</text>
+<polyline points="540.5,395.0 540.5,405.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="581.9,400.0 600.0,400.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="591.5" cy="400.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="525.9,411.0 525.9,421.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="563.8,416.0 582.1,416.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="573.6" cy="416.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="742.0" y="413.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">264</text>
+<polyline points="619.2,439.0 619.2,449.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="642.6,444.0 661.1,444.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="653.3" cy="444.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="599.5,455.0 599.5,465.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="631.6,460.0 658.6,460.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="647.9" cy="460.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="742.0" y="457.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">37</text>
+<polyline points="554.2,483.0 554.2,493.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="556.0,488.0 603.6,488.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="580.8" cy="488.0" r="4" fill="#257de0" stroke="#257de0" stroke-width="2"/>
+<polyline points="555.1,499.0 555.1,509.0" fill="none" stroke="#5c5c5c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="553.6,504.0 601.1,504.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="578.7" cy="504.0" r="4" fill="#ffffff" stroke="#257de0" stroke-width="2"/>
+<text x="742.0" y="501.0" font-size="14" font-weight="400" text-anchor="end" fill="#191919">46</text>
+</svg>
