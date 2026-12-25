@@ -115,7 +115,7 @@ REMINDERS = {
         "stirred up under a slow storm (α well below 1), or land. A gap to the numerical models that comes from one of these can be tested with the sliders.",
         "Emanuel (2017). It sees no eyewall replacement, no trough beyond its shear, and dry air only through shear, with one constant for all "
         "storms. The ocean below the surface is a fixed guess here, 40 m of mixed layer, not an analysis. The present moisture is inferred from the "
-        "last 12 hours, so a wrong wind estimate then carries over. Its author's average error for the 2004 Atlantic season was about 18 kt.",
+        "last 12 hours, so a wrong wind estimate then carries over. Its author's average error for the 2004 Atlantic season was about 18 kt; as set up here it was far too weak in two strong storms.",
     ),
     "vortex": Reminder(
         "The wind field of the storm from a few numbers, by three models, beside what the global models have.",

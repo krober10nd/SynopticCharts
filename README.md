@@ -106,8 +106,9 @@ model set against the numerical ones.
   Emanuel (2015), whose outer wind is the more realistic. The last can also be set into the GFS. Beside them, the GFS and European
   models as they are. See the wind at any time, the strongest of the forecast, or when 34 kt first comes. Tap a place for its wind over time.
 - **Strength** by Emanuel's two-equation model (2017): one for the wind, one for the moisture of the core. It follows the official track through the
-  potential intensity, shear, cold water and land it meets, and runs again on each ensemble track. The official forecast, the GFS, the
-  European model and the hurricane models are on the same chart.
+  potential intensity, shear, cold water and land it meets, and runs again on each ensemble track. The official forecast, his full model (the Coupled
+  Hurricane Intensity Prediction System, CHIPS), the GFS, the European model and the hurricane models are on the same chart.
+- **Official forecasts** are public in these files only for the Atlantic and the eastern and central Pacific. Elsewhere the map follows the GFS track with the strength from CHIPS.
 - **Why they differ:** what heats and what holds back the storm hour by hour, which input matters most, and sliders to change shear,
   potential intensity, the ocean or the storm's present state.
 - Maps of potential intensity and shear.
@@ -279,7 +280,8 @@ Each claim in the app gives its number of storms and the date its record runs to
   Their gusts are seen only every 6 hours.
 - **Trends.** Forecasts that jumped more from run to run did tend to have larger errors.
 - **Radar.** Composite reflectivity aloft does not always reach the ground.
-- **Tropics.** Not scored yet. The intensity model is as published, where its author found an average error of about 18 kt over the 2004 Atlantic season.
+- **Tropics.** Not scored yet, and the intensity model is not to be relied on. In the two strong storms looked at so far (Milton and Krathon, 2024) it was 48 kt too weak on
+  average over the first two days, against 10 kt off for CHIPS. Two storms prove little, but the gap is large. It is as published, where its author found an average error of about 18 kt over the 2004 Atlantic season.
   The ocean below the surface is a fixed guess (a mixed layer of 40 m), and drag over land is doubled so that storms weaken inland as observed.
   The potential intensity matches the tcpyPI package. Vortex winds are for open water.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a straight-line
