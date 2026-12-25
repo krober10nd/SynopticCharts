@@ -13,8 +13,9 @@ from .calculations.features import find_closed_minima
 from .dynamics import (
     Diagnostic,
     SphereGrid,
+    ascent_forcing,
     frontogenesis,
-    q_vector_forcing,
+    layer_q_vectors,
     temperature_advection,
     vorticity_advection,
 )
@@ -42,7 +43,8 @@ class Spec:
 
     key: str
     title: str
-    level: int
+    level: int  # what its lines show, and where the ground hides it
+    needs: Tuple[Tuple[str, int], ...]
     smoothing_km: float
     units: str
     scale: float
@@ -50,24 +52,54 @@ class Spec:
     floor: float  # weakest peak worth pointing at, display units
     positive: str
     negative: str
+    phrases: Tuple[str, str]  # the same two, in a sentence
     peak: str
     ask: str  # the ensemble variable closest to this diagnostic
-    compute: Callable[..., Diagnostic]
+    compute: Callable[..., Diagnostic]  # from the grid, the smoothed fields and the lowest level above ground
+    both: bool = False  # whether negative peaks are pointed at too
 
 
+HIGH_GROUND = (850.0, 890.0)  # surface pressure, hPa, over which one layer gives way to the other
+
+
+def _over_high_ground(form):
+    """A layer form from 850 to 500 mb, or from 700 to 500 mb where 850 mb is below ground."""
+    def compute(grid: SphereGrid, f, lowest) -> Diagnostic:
+        deep = form(grid, f["height", 850], f["height", 500], 850, 500)
+        shallow = form(grid, f["height", 700], f["height", 500], 700, 500)
+        low, high = HIGH_GROUND
+        # Smooth, but never any 850 mb where that is below ground.
+        share = np.clip((np.minimum(lowest, grid.smooth(lowest, 100)) - low) / (high - low), 0, 1)
+
+        def mix(a, b):
+            return share * a + (1 - share) * b
+
+        vector = deep.vector and tuple(mix(a, b) for a, b in zip(deep.vector, shallow.vector))
+        terms = {name: mix(deep.terms[name], shallow.terms[name]) for name in deep.terms}
+        return Diagnostic(mix(deep.total, shallow.total), terms, vector)
+
+    return compute
+
+
+_LAYER = (("height", 850), ("height", 700), ("height", 500), ("temperature", 700))
+_VERTICAL = ("forcing for rising air", "forcing for sinking air")
 SPECS = [
-    Spec("vorticity_advection", "Vorticity advection", 500, 100, "× 10⁻⁹ s⁻²", 1e9, 10, 1.5,
-         "cyclonic", "anticyclonic", "cyclonic advection", "500 mb height",
-         lambda g, f: vorticity_advection(g, f["u"], f["v"])),
-    Spec("temperature_advection", "Temperature advection", 850, 75, "K per 6 h", 21600, 12, 2,
-         "warming", "cooling", "warm advection", "850 mb temperature",
-         lambda g, f: temperature_advection(g, f["u"], f["v"], f["temperature"])),
-    Spec("q_vector", "Q-vector forcing", 700, 150, "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 1e18, 25, 4,
-         "ascent", "descent", "forcing for ascent", "sea-level pressure",
-         lambda g, f: q_vector_forcing(g, f["height"], f["temperature"], 700)),
-    Spec("frontogenesis", "Frontogenesis", 850, 50, "K per 100 km per 3 h", 1.08e9, 3, 1,
-         "tightening", "weakening", "frontogenesis", "850 mb temperature",
-         lambda g, f: frontogenesis(g, f["u"], f["v"], f["temperature"], 850)),
+    Spec("ascent", "Rising and sinking air", 700, _LAYER, 150, "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 1e18, 25, 4,
+         "rising", "sinking", _VERTICAL, "forcing for rising air", "sea-level pressure", _over_high_ground(ascent_forcing), both=True),
+    Spec("q_vector", "Q-vectors", 700, _LAYER, 150, "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 1e18, 25, 4,
+         "rising", "sinking", _VERTICAL, "forcing for rising air", "sea-level pressure", _over_high_ground(layer_q_vectors), both=True),
+    Spec("waves", "Waves at 500 mb", 500, (("height", 500),), 100, "× 10⁻⁹ s⁻²", 1e9, 20, 1.5,
+         "cyclonic", "anticyclonic", ("cyclonic vorticity advection at 500 mb", "anticyclonic vorticity advection at 500 mb"),
+         "cyclonic advection", "500 mb height",
+         lambda g, f, lowest: vorticity_advection(g, *g.geostrophic_wind(f["height", 500]))),
+    Spec("temperature_advection", "Temperature advection", 850, tuple((n, 850) for n in ("height", "temperature", "u", "v")), 75,
+         "K per 6 h", 21600, 12, 2, "warming", "cooling", ("warm advection at 850 mb", "cold advection at 850 mb"),
+         "warm advection", "850 mb temperature",
+         lambda g, f, lowest: temperature_advection(g, f["u", 850], f["v", 850], f["temperature", 850])),
+    Spec("frontogenesis", "Frontogenesis", 850, tuple((n, 850) for n in ("height", "temperature", "u", "v")), 50,
+         "K per 100 km per 3 h", 1.08e9, 3, 1, "tightening", "weakening",
+         ("frontogenesis at 850 mb", "a weakening temperature gradient at 850 mb"), "frontogenesis", "850 mb temperature",
+         lambda g, f, lowest: frontogenesis(g, f["u", 850], f["v", 850], f["temperature", 850], 850)),
 ]
 
 
@@ -184,11 +216,13 @@ def _mean(values: np.ndarray, mask: np.ndarray, weights: np.ndarray) -> float:
 def _describe(example: Example, panel: Panel, panels: List[Panel], weights: np.ndarray) -> None:
     """Word what the numbers inside the outline support, and nothing more."""
     spec = panel.spec
-    example.sentence = f"Peak {spec.peak} is {example.value:.1f} {spec.units}."
+    # A place where air is made to sink is described by what makes it sink.
+    sign = 1 if example.value > 0 else -1
+    example.sentence = f"Peak {spec.peak if sign > 0 else spec.phrases[1]} is {abs(example.value):.1f} {spec.units}."
     if panel.result.terms:
-        total = _mean(panel.result.total, example.mask, weights)
+        total = sign * _mean(panel.result.total, example.mask, weights)
         ranked = sorted(
-            ((_mean(t, example.mask, weights), n) for n, t in panel.result.terms.items()), reverse=True
+            ((sign * _mean(t, example.mask, weights), n) for n, t in panel.result.terms.items()), reverse=True
         )
         (_, lead), (second, other) = ranked
         if second < 0:
@@ -201,14 +235,14 @@ def _describe(example: Example, panel: Panel, panels: List[Panel], weights: np.n
 
     parts = []
     for p in panels:
-        if p is panel:
+        # Q-vectors are the same forcing in another form, so they are not a second opinion.
+        if p is panel or {p.spec.key, spec.key} == {"ascent", "q_vector"} or (p.spec.key == "q_vector" and spec.key != "ascent"):
             continue
         value = _mean(p.result.total, example.mask, weights) * p.spec.scale
         # Below a quarter of the "worth pointing at" level counts as neither.
         if not np.isfinite(value) or abs(value) < p.spec.floor / 4:
             continue
-        word = p.spec.positive if value > 0 else p.spec.negative
-        parts.append(f"{p.spec.title[0].lower() if p.spec.key != 'q_vector' else 'Q'}{p.spec.title[1:]} {word} ({value:+.1f} {p.spec.units})")
+        parts.append(f"{p.spec.phrases[0 if value > 0 else 1]} ({value:+.1f} {p.spec.units})")
     example.elsewhere = "; ".join(parts)
 
 
@@ -235,20 +269,16 @@ def explain_fields(
 
     panels = []
     for spec in SPECS:
-        smooth: Dict[str, np.ndarray] = {
-            name: grid.smooth(values, spec.smoothing_km)
-            for (name, level), values in fields.items()
-            if level == spec.level
-        }
-        result = spec.compute(grid, smooth)
+        smooth = {key: grid.smooth(fields[key], spec.smoothing_km) for key in spec.needs + (("height", spec.level),)}
         # Below ground the model extrapolates, and derivatives next to it are
         # contaminated by the smoothing, so the mask is widened to match.
         reach = max(1, round(spec.smoothing_km / (np.degrees(abs(grid.dphi)) * 111.2)))
         lowest = minimum_filter(surface_hpa, size=2 * reach + 1, mode="nearest")
+        result = spec.compute(grid, smooth, lowest)
         ground = lowest < spec.level
         for array in (result.total, *result.terms.values()):
             array[ground] = np.nan
-        panels.append(Panel(spec, result, smooth["height"], smooth.get("temperature")))
+        panels.append(Panel(spec, result, smooth["height", spec.level], smooth.get(("temperature", spec.level))))
 
     surface = _surface(grid, fields, precipitation_hours) if ("mslp", None) in fields else None
     explanation = Explanation(model, cycle, lead_time, region, grid, panels, surface)
@@ -275,7 +305,12 @@ def mark(explanation: Explanation, region: dict, only: Optional[str] = None) -> 
     for panel in panels:
         if only not in (None, panel.spec.key):
             continue
-        panel.examples = find_examples(grid, panel.result.total * panel.spec.scale, inside, panel.spec.floor)
+        values = panel.result.total * panel.spec.scale
+        panel.examples = find_examples(grid, values, inside, panel.spec.floor)
+        if panel.spec.both:
+            for e in find_examples(grid, -values, inside, panel.spec.floor, count=1):
+                e.value = -e.value
+                panel.examples.append(e)
         for example in panel.examples:
             _describe(example, panel, panels, weights)
     if explanation.surface is not None and only in (None, "surface"):

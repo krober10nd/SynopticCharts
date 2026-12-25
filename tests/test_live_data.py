@@ -8,6 +8,7 @@ import pytest
 
 from synoptic_charts.explain import create_explanation
 from synoptic_charts import Config, ModelDownloader, create_chart
+from synoptic_charts.constants import REGIONS
 from synoptic_charts.data.accumulation import window_search_string
 
 pytestmark = pytest.mark.network
@@ -139,6 +140,48 @@ def test_ask_page(config):
     assert data["members"] >= 25
 
 
+# Mid-month 24-hour forecasts from one cool season, fixed so that the answer does not change from day to day.
+MIDMONTH = [datetime(2025, 11, 15), datetime(2025, 12, 15), datetime(2026, 1, 15), datetime(2026, 2, 15), datetime(2026, 3, 15), datetime(2026, 4, 15)]
+
+
+def test_forcing_goes_with_the_models_own_rising_air(config):
+    """Vertical motion solved from the forcing should resemble the model's.
+
+    Over these six forecasts 500 mb vorticity advection alone resembles it about as well (correlation 0.63 against
+    0.61), so the test does not ask the forcing to do better. The forcing leads east of 100W (0.70 against 0.57)
+    and trails over the mountains to the west (0.39 against 0.49).
+    """
+    from scipy.stats import pearsonr
+    from test_dynamics import solve_ascent
+
+    from synoptic_charts.data.fields import _ranges, _source, decode, fetch_time
+    from synoptic_charts.dynamics import vorticity_advection
+    from synoptic_charts.explain import explain_time
+
+    scores = []
+    for day in MIDMONTH:
+        time = fetch_time("GFS", day, 24, config)
+        e = explain_time(time, REGIONS["CONUS"], "GFS", day, 24)
+        grid, panels = e.grid, {p.spec.key: p.result for p in e.panels}
+        rising = -grid.smooth(next(iter(decode(_ranges(_source("GFS", day, 24, config), ":VVEL:700 mb:")))).values, 150)
+        old = vorticity_advection(grid, *(grid.smooth(time.aloft[(n, 500)], 100) for n in ("u", "v"))).total
+        a = panels["ascent"]
+        inside = (np.abs(grid.lat[:, None] - 40) < 10) & (np.abs(grid.lon[None, :] + 95) < 30) & np.isfinite(a.total)
+        near = (np.abs(grid.lat - 40) < 20), (np.abs(grid.lon + 95) < 45)
+        fields = {"total": a.total, **a.terms, "Q-vectors": panels["q_vector"].total, "500 mb alone": old}
+        row = {}
+        for name, forcing in fields.items():
+            solved = np.full(forcing.shape, np.nan)
+            solved[np.ix_(*near)] = solve_ascent(grid.lat[near[0]], grid.lon[near[1]], np.nan_to_num(forcing[np.ix_(*near)]))
+            east = np.broadcast_to(grid.lon[None, :] > -100, inside.shape)
+            row[name] = [pearsonr(v[i], rising[i])[0] for v, i in ((solved, inside), (forcing, inside), (solved, inside & east), (solved, inside & ~east))]
+        scores.append(row)
+        print("RISING", day.date(), {k: np.round(v, 2).tolist() for k, v in row.items()})
+    mean = {k: np.mean([s[k] for s in scores], axis=0) for k in scores[0]}
+    print("RISING mean of solved, unsolved, solved in the east, in the west", {k: np.round(v, 2).tolist() for k, v in mean.items()})
+    assert mean["total"][0] > 0.45 and min(s["total"][0] for s in scores) > 0.2
+
+
 @pytest.mark.parametrize("model", ["GFS", "ECMWF"])
 def test_cloud(config, model):
     """Without it the days fall back on an estimate from humidity."""
@@ -238,7 +281,7 @@ def test_app_from_the_command_line(tmp_path):
                 reply = {**reply, **get(f"/api/status?key={reply['key']}")}
             print("APP", model, reply, round(time.time() - asked, 1), "s")
             assert reply["state"] == "ready", reply
-            for panel in ("surface", "mixing", "vorticity_advection", "temperature_advection", "q_vector", "frontogenesis"):
+            for panel in ("surface", "mixing", "ascent", "q_vector", "waves", "temperature_advection", "frontogenesis"):
                 found = get(f"/data/{reply['key']}/{panel}?lat=40.89&lon=-73.65&km=400")
                 print("APP", model, panel, [(e["name"], e["sentence"]) for e in found["examples"]])
                 assert found["fields"]

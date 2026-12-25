@@ -62,7 +62,7 @@ def test_every_diagnostic_has_a_reminder():
     assert {"surface", "mixing", "trend"} | {s.key for s in SPECS} == set(REMINDERS)
 
 
-@pytest.mark.parametrize("key, trough", [("vorticity_advection", -80), ("q_vector", -77),
+@pytest.mark.parametrize("key, trough", [("waves", -80), ("ascent", -77), ("q_vector", -77),
                                          ("temperature_advection", -74)])
 def test_examples_lie_ahead_of_the_trough(key, trough):
     examples = panel(explanation(), key).examples
@@ -75,9 +75,53 @@ def test_examples_are_inside_the_region_and_positive():
     for p in explanation().panels:
         for e in p.examples:
             assert -90 < e.lon < -60 and 32 < e.lat < 50
-            assert e.value >= p.spec.floor
-            assert np.nanmin(p.result.total[e.mask]) > 0
+            assert abs(e.value) >= p.spec.floor and (e.value > 0 or p.spec.both)
+            assert np.nanmin(np.sign(e.value) * p.result.total[e.mask]) > 0
             assert e.sentence
+
+
+def test_rising_and_sinking_air_are_told_apart():
+    result = explanation()
+    for key in ("ascent", "q_vector"):
+        page = describe_panel(result, key, LambertMap(REGION))
+        up, down = [e for e in page["examples"] if e["label"] == "▲"], [e for e in page["examples"] if e["label"] == "▼"]
+        assert up and len(down) == 1 and down[0]["lon"] < up[0]["lon"]  # sinks behind the trough, rises ahead of it
+        assert "forcing for rising air" in up[0]["sentence"] and "forcing for sinking air" in down[0]["sentence"]
+        assert up[0]["outline"] and down[0]["outline"]
+        assert page["low"].startswith("▼ sinking") and page["high"].endswith("rising ▲")
+
+        def tint(color):  # more green than red, or the reverse
+            return int(color[3:5], 16) - int(color[1:3], 16)
+
+        assert tint(page["colors"][-2]) > 60 and tint(page["colors"][1]) < -30
+    # The same forcing twice is not two reasons.
+    both = [e.elsewhere for k in ("ascent", "q_vector") for e in panel(result, k).examples]
+    assert not any("forcing for" in text for text in both)
+
+
+def test_the_two_forms_agree_on_a_chart():
+    result = explanation()
+    a, q = (panel(result, k).result.total[8:-8, 8:-8] for k in ("ascent", "q_vector"))
+    ok = np.isfinite(a)
+    assert np.corrcoef(a[ok], q[ok])[0, 1] > 0.97
+
+
+def test_every_chart_says_what_to_look_for():
+    for key in ("surface", *(s.key for s in SPECS)):
+        cue = describe_panel(explanation(), key, LambertMap(REGION))["cue"]
+        assert 40 < len(cue) < 230 and cue.endswith(".")
+    assert REMINDERS["mixing"].cue
+
+
+def test_high_ground_uses_the_higher_layer_without_a_seam():
+    flat, high = explanation(), explanation(mountain=True)
+    a, b = panel(flat, "ascent").result.total, panel(high, "ascent").result.total
+    # Ground at 800 hPa hides 850 mb but not the layer above 700 mb, so there is still something to show.
+    assert np.isfinite(b[:, np.argmin(np.abs(high.grid.lon + 70))]).all()
+    far = np.argmin(np.abs(high.grid.lon + 95))
+    np.testing.assert_allclose(b[:, far], a[:, far], rtol=1e-6)
+    # Across the edge the values change smoothly: no step larger than those already in the field.
+    assert np.nanmax(np.abs(np.diff(b, axis=1))) < 2.5 * np.nanmax(np.abs(np.diff(a, axis=1)))
 
 
 def test_nothing_is_marked_below_ground():
@@ -86,7 +130,7 @@ def test_nothing_is_marked_below_ground():
     low = panel(result, "temperature_advection")
     assert np.isnan(low.result.total[:, column]).all()
     assert not any(e.mask[:, column].any() for e in low.examples)
-    assert np.isfinite(panel(result, "vorticity_advection").result.total[:, column]).all()
+    assert np.isfinite(panel(result, "waves").result.total[:, column]).all()
 
 
 def test_quiet_chart_has_no_example():

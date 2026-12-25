@@ -67,10 +67,10 @@ def capture(folder: Path) -> None:
         frame = next(f for f in page.frames if f.url.endswith("/view"))
         tab = lambda title: frame.locator("#tabs button", has_text=title).click()  # noqa: E731
         go(LEAD)
-        tab("Q-vector forcing")
+        tab("Rising and sinking")
         frame.locator("summary").click()
         shoot("maps.png")
-        print("Q-vector forcing |", frame.locator("#examples").inner_text().replace("\n", " "), flush=True)
+        print("Rising and sinking |", frame.locator("#examples").inner_text().replace("\n", " "), flush=True)
 
         page.fill("#place", PLACE)
         page.locator("#found li").first.click()

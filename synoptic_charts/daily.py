@@ -127,6 +127,8 @@ class Moment:
     kind: str
     advection: float  # average 850 mb temperature advection near the place, K per 6 h
     dynamics: Dict[str, float]  # the stronger parts of each map near the place, in its own units
+    sinking: float  # the same for sinking air, positive
+    parts: Tuple[float, float]  # vorticity and temperature advection, where the forcing for rising air is strongest
     systems: List[Tuple[str, float, float, float]] = field(default_factory=list)  # "L" or "H", km, bearing, hPa
 
 
@@ -163,7 +165,7 @@ def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
         rain = get("surface/precipitation", i, j)
         near = box(NEAR_KM)
         close = _distance_km(*np.meshgrid(lats[near[0]], lons[near[1]], indexing="ij"), lat, lon) <= NEAR_KM
-        dynamics, advection = {}, float("nan")
+        dynamics, advection, sinking, parts = {}, float("nan"), 0.0, (0.0, 0.0)
         for spec in SPECS:
             values = get(f"{spec.key}/total", *near)[close] * spec.scale
             some = np.isfinite(values).any()
@@ -171,6 +173,11 @@ def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
             dynamics[spec.key] = float(np.nanpercentile(values, 90)) if some else float("nan")
             if spec.key == "temperature_advection" and some:
                 advection = float(np.nanmean(values))
+            if spec.key == "ascent" and some:
+                sinking = -float(np.nanpercentile(values, 10))
+                strongest = values >= dynamics["ascent"]
+                parts = tuple(float(np.nanmean((get(f"ascent/term/{name}", *near)[close] * spec.scale)[strongest]))
+                              for name in ("Vorticity advection", "Temperature advection"))
         # Wider than is mentioned, since a center counts only if its isobar closes.
         wide = box(2 * max(SYSTEM_KM.values()))
         pressure, y, x = get("surface/mslp", *wide), lats[wide[0]], lons[wide[1]]
@@ -196,7 +203,7 @@ def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
         float(cloud) / 100,
         0.0 if cape is None or not np.isfinite(cape) else float(cape),
         0.0 if rain is None or not np.isfinite(rain) else float(rain), about["hours"],
-        precipitation_kind(column["height"], wet_bulb(celsius, column["humidity"])), advection, dynamics, systems,
+        precipitation_kind(column["height"], wet_bulb(celsius, column["humidity"])), advection, dynamics, sinking, parts, systems,
     )
 
 
@@ -281,12 +288,7 @@ LABELS = {
     "part": "Partly cloudy", "cloud": "Cloudy",
 }
 WET = {"ice", "storm", "snow", "downpour", "rain"}
-CAUSES = {
-    "vorticity_advection": "cyclonic vorticity advection at 500 mb",
-    "temperature_advection": "warm advection at 850 mb",
-    "q_vector": "Q-vector forcing for ascent at 700 mb",
-    "frontogenesis": "frontogenesis at 850 mb",
-}
+PARTS = {"vorticity advection": "cyclonic vorticity advection increasing with height", "temperature advection": "warm advection"}
 ASK = {"wind": "925 mb wind", "cold": "850 mb temperature", "hot": "850 mb temperature"}
 TREND = {"wind": "wind10", "cold": "t2m", "hot": "t2m"}
 
@@ -322,11 +324,23 @@ def _system_sentence(day: Day, letter: str) -> str:
     return f"A {hpa:.0f} hPa {name} is closest at {clock(m.valid)}, {where}."
 
 
-def _lifting(moment: Moment) -> List[Tuple[float, str]]:
-    """The maps that favor ascent near the place, strongest first, each against its own color scale."""
-    found = [(moment.dynamics[s.key] / s.limit, s) for s in SPECS]
-    return [(strength, s) for strength, s in sorted(found, key=lambda f: -np.nan_to_num(f[0], nan=-9))
-            if np.isfinite(strength) and moment.dynamics[s.key] >= s.floor]
+def _lift(moment: Moment) -> Tuple[str, str]:
+    """What the large-scale flow does to the air near the place, and the map that shows it.
+
+    Vorticity and temperature advection are parts of one forcing, and Q-vectors the
+    same forcing again, so they are never listed as separate reasons.
+    """
+    floors = {s.key: s.floor for s in SPECS}
+    front = moment.dynamics["frontogenesis"] >= floors["frontogenesis"]
+    if moment.dynamics["ascent"] >= floors["ascent"]:
+        (small, minor), (large, major) = sorted(zip(moment.parts, PARTS))
+        why = f"mostly from {PARTS[major]}, with {minor} working against it" if small < -0.25 * large else (
+            f"from {PARTS[major]} and {PARTS[minor]} together" if small > 0.5 * large else f"mostly from {PARTS[major]}")
+        return (f"the large-scale flow makes the air rise, {why}"
+                + (". Frontogenesis at 850 mb can focus it into bands" if front else ""), "ascent")
+    if front:
+        return "the large-scale flow does little, but frontogenesis at 850 mb can lift the air in bands", "frontogenesis"
+    return "the large-scale flow does little to lift the air, so look to showers, moisture or local effects", ""
 
 
 def _advection(day: Day) -> Tuple[float, int]:
@@ -345,7 +359,7 @@ def describe(day: Day, units: Units) -> dict:
         if icon in ("ice", "snow"):
             worst = [m for m in day.moments if (m.kind == "snow") == (icon == "snow") and m.kind != "rain"]
             key = max(worst, key=lambda m: m.precipitation)
-            if not _lifting(key):  # the dynamics may have done their work earlier in the storm
+            if not _lift(key)[1]:  # the dynamics may have done their work earlier in the storm
                 key = heaviest
         said.append(_wet_sentence(day, units))
         if icon == "storm":
@@ -355,16 +369,9 @@ def describe(day: Day, units: Units) -> dict:
         if day.gust.gust >= GUST_KT:
             said.append(gusts)
         said.append(_system_sentence(day, "L"))
-        lifting, it = _lifting(key), key.kind if len(_kinds(day)) > 1 else "it"
-        if lifting:
-            panel = lifting[0][1].key
-            text = f"When {it} is heaviest, around {clock(key.valid)}, the strongest signal for ascent near here is {CAUSES[panel]}"
-            if len(lifting) > 1:
-                text += f", with {CAUSES[lifting[1][1].key]} as well"
-            said.append(text + ".")
-        else:
-            panel = "surface"
-            said.append(f"The {key.kind} is heaviest around {clock(key.valid)}. None of the four dynamics maps favors much ascent here then, so look to local effects or moisture.")
+        (reason, panel), it = _lift(key), key.kind if len(_kinds(day)) > 1 else "it"
+        said.append(f"When {it} is heaviest, around {clock(key.valid)}, {reason}.")
+        panel = panel or "surface"
     elif icon == "wind":
         key, panel = day.gust, "mixing"
         said += [gusts, _system_sentence(day, "L")]
@@ -387,6 +394,9 @@ def describe(day: Day, units: Units) -> dict:
         said.append({"sun": "Mostly clear", "part": "Partly cloudy", "cloud": "Cloudy"}[icon]
                     + (f", with a trace of {max(day.amounts, key=day.amounts.get)}" if sum(day.amounts.values()) >= 0.2 else " and dry") + ".")
         said.append(_system_sentence(day, "H") or _system_sentence(day, "L"))
+        if key.sinking >= next(s.floor for s in SPECS if s.key == "ascent") > key.dynamics["ascent"]:
+            said.append("The large-scale flow makes the air sink, which helps keep it dry.")
+            panel = "ascent"
         rate, count = _advection(day)
         if count and abs(rate) >= 1:
             said.append(f"{'Warm' if rate > 0 else 'Cold'} advection at 850 mb averages {abs(rate):.1f} K per 6 hours.")

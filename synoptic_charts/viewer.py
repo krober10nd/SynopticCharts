@@ -19,8 +19,14 @@ from .reminders import REMINDERS
 
 logger = logging.getLogger("synoptic_charts.viewer")
 
-# Blue against, gray neutral, red for the named process.
+# From the negative end to the positive one, gray in between.
 DIVERGING = ["#104281", "#3987e5", "#b7d3f6", "#f0efec", "#f6c1c1", "#e34948", "#8f1f1f"]
+# Rising air is green and sinking air brown, as on many vertical motion charts; warm and cold keep red
+# and blue. The green leans to teal, so that it can be told from brown by people who are color-blind.
+VERTICAL = ["#5a3408", "#a4671f", "#e0c48f", "#f0efec", "#a9dccf", "#2c9a83", "#00534a"]
+VORTICITY = ["#9a4b05", "#ea9a3e", "#fbdcb0", "#f0efec", "#d3cfe8", "#8d80bf", "#48207a"]
+GRADIENT = ["#37474f", "#84969e", "#cdd6da", "#f0efec", "#f0c4da", "#cc4a8e", "#760e49"]
+PALETTES = {"ascent": VERTICAL, "q_vector": VERTICAL, "waves": VORTICITY, "frontogenesis": GRADIENT}
 BINS = 20
 SEQUENTIAL = ["#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
 
@@ -155,7 +161,7 @@ def _surface_panel(explanation: Explanation, sheet: Sheet) -> dict:
         examples=[{"lat": lat, "lon": lon, "label": letter, "place": format_place(lat, lon),
                    "name": f"{names[letter]}, {pressure:.0f} hPa", "sentence": "", "elsewhere": "", "outline": []}
                   for letter, lat, lon, pressure in surface.centers],
-        reminder=_card("surface"),
+        cue=REMINDERS["surface"].cue, reminder=_card("surface"),
     )
 
 
@@ -177,8 +183,15 @@ def _mixing_panel(explanation: Explanation, sheet: Sheet) -> dict:
         empty="Less than 35 kt mixes down anywhere on this chart",
         examples=[_example(e, n, outline=_outline(explanation, mixed.wind * KNOTS, e, MIXING_FRACTION))
                   for n, e in enumerate(explanation.mixing_examples, 1)],
-        reminder=_card("mixing"),
+        cue=REMINDERS["mixing"].cue, reminder=_card("mixing"),
     )
+
+
+def _direction(spec, example: Example) -> dict:
+    """Arrows in place of numbers where air is made to rise or sink."""
+    if not spec.both:
+        return {}
+    return {"label": "▲", "name": "Rising air"} if example.value > 0 else {"label": "▼", "name": "Sinking air"}
 
 
 def _diagnostic_panel(explanation: Explanation, panel: Panel, sheet: Sheet) -> dict:
@@ -189,7 +202,11 @@ def _diagnostic_panel(explanation: Explanation, panel: Panel, sheet: Sheet) -> d
     lines = [Lines("height", 6 if spec.level == 500 else 3, "#0b0b0b", 1.1)]
     if panel.temperature is not None:
         fields["temperature"] = panel.temperature - 273.15
-        lines.append(Lines("temperature", 3, "#8a4b00", 0.8, dashed=True))
+        lines.insert(0, Lines("temperature", 3, "#b3361d", 0.8, dashed=True))
+    if spec.key == "waves":
+        grid = explanation.grid
+        fields["vorticity"] = (grid.vorticity(*grid.geostrophic_wind(panel.height)) + grid.coriolis) * 1e5
+        lines.insert(0, Lines("vorticity", 4, "#48207a", 0.8, dashed=True))
     if result.vector is not None:
         east, north = result.vector
         fields["east"], fields["north"] = (np.where(np.isfinite(result.total), v, np.nan) for v in (east, north))
@@ -197,18 +214,21 @@ def _diagnostic_panel(explanation: Explanation, panel: Panel, sheet: Sheet) -> d
         views[0]["vectors"] = float(np.nanpercentile(length, 98)) if np.isfinite(length).any() else 0
     return _panel(
         sheet, spec.title, fields, views, lines,
-        units=spec.units, low=f"−{spec.limit} {spec.negative}", high=f"{spec.positive} +{spec.limit}",
-        levels=[float(v) for v in np.linspace(-spec.limit, spec.limit, BINS + 1)], colors=shades(DIVERGING, BINS + 2),
+        units=spec.units, low=f"{'▼ ' if spec.both else ''}{spec.negative} −{spec.limit}",
+        high=f"+{spec.limit} {spec.positive}{' ▲' if spec.both else ''}",
+        levels=[float(v) for v in np.linspace(-spec.limit, spec.limit, BINS + 1)], colors=shades(PALETTES.get(spec.key, DIVERGING), BINS + 2),
         caption=f"Solid lines: {spec.level} mb height (dam). "
                 + ("Dashed: temperature (°C). " if panel.temperature is not None else "")
+                + ("Dashed: absolute vorticity (× 10⁻⁵ s⁻¹). " if spec.key == "waves" else "")
                 + ("Arrows: Q-vectors. " if result.vector is not None else "")
+                + ("Color: 850 to 500 mb layer, or 700 to 500 mb over high ground. " if spec.both else "")
                 + f"Gray: below ground. Smoothed over about {spec.smoothing_km} km.",
         empty="No clear example on this chart",
-        examples=[_example(e, n, outline=_outline(explanation, result.total * spec.scale, e, 0.5),
+        examples=[_example(e, n, outline=_outline(explanation, result.total * spec.scale, e, 0.5), **_direction(spec, e),
                            ask=f"What drives the uncertainty in {spec.ask} at {abs(e.lat):.1f}N {abs(e.lon):.1f}W "
                                f"at {lead} hours?" if e.lat > 0 > e.lon and lead else "")
                   for n, e in enumerate(panel.examples, 1)],
-        reminder=_card(spec.key),
+        cue=REMINDERS[spec.key].cue, reminder=_card(spec.key),
     )
 
 

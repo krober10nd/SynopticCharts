@@ -9,6 +9,7 @@ class Reminder:
     equation: str
     look_for: str
     careful: str
+    cue: str = ""  # one or two short sentences, always on screen
 
 
 REMINDERS = {
@@ -20,13 +21,31 @@ REMINDERS = {
         "cold air. The 540 line, in bold, is a rough rain-snow guide.",
         "The 540 line is a layer mean: it misses warm layers aloft and shallow cold air. "
         "Sea-level pressure is unreliable over high ground.",
+        "Pressure lines crossing dashed thickness lines: there the wind brings in warmer or colder air.",
     ),
-    "vorticity_advection": Reminder(
-        "Where the 500 mb flow carries in more cyclonic absolute vorticity.",
-        "−V·∇(ζ + f)",
-        "Positive values just downstream of a trough or shortwave. Ascent follows from "
-        "advection that becomes more cyclonic with height, so one level is only a proxy.",
-        "It often opposes temperature advection. Read the two together, or use Q-vectors.",
+    "ascent": Reminder(
+        "Where the large-scale flow makes air rise or sink to stay in balance (quasi-geostrophic "
+        "forcing), between 850 and 500 mb.",
+        "f₀ ∂/∂p[Vg·∇(ζg + f)] + (R/p)∇²(Vg·∇T) = −2∇·Q + f₀β ∂vg/∂p",
+        "Rising: cyclonic vorticity advection that increases with height, or a local maximum of "
+        "warm advection. Sinking: the reverse. The two often oppose each other, so go by the total "
+        "and use the parts to see why.",
+        "It is forcing, not vertical velocity. The same forcing lifts air more where stability is low, "
+        "and much more in cloud. It leaves out latent heating, friction, terrain, and anything "
+        "smaller than a few hundred km, such as snow bands and thunderstorms. Trust it less west of "
+        "about 100°W: over the mountains it matched the GFS’s own vertical motion poorly.",
+        "Green is air being made to rise, brown to sink: rising ahead of a trough, sinking behind it. "
+        "Then switch the parts below the map to see whether vorticity and temperature advection agree.",
+    ),
+    "waves": Reminder(
+        "Troughs and ridges at 500 mb, and how the geostrophic flow carries absolute vorticity through them.",
+        "−Vg·∇(ζg + f)",
+        "Heights fall, and the trough moves, toward cyclonic advection. The relative part carries short "
+        "waves downstream; the planetary part pushes the other way and wins in very long waves, "
+        "which can then stall.",
+        "This is only a rough guide to rising air, which depends on how the advection changes with "
+        "height and on temperature advection, so see Rising and sinking.",
+        "Shortwaves: small centers of dashed vorticity lines. Purple on a trough’s downstream side moves it that way.",
     ),
     "temperature_advection": Reminder(
         "Where the 850 mb wind brings in warmer or colder air.",
@@ -35,15 +54,19 @@ REMINDERS = {
         "ascent; cold advection favors descent.",
         "It is not the local temperature change: ascent cools and latent heating warms. "
         "Uniform advection forces no vertical motion.",
+        "Red where the wind blows from warm to cold across packed isotherms, blue the reverse. Air is made "
+        "to rise at a local maximum of warming, not where warming is even.",
     ),
     "q_vector": Reminder(
-        "Where the balanced flow at 700 mb forces ascent or descent.",
+        "The same forcing for rising and sinking air, as one term instead of two that may cancel.",
         "−2∇·Q, with Q = −(R/p)(∂Vg/∂x·∇T, ∂Vg/∂y·∇T)",
         "Convergence of the arrows. Arrows pointing toward warm air mean the temperature "
         "gradient is tightening. The part across isotherms follows fronts; the part along "
         "them follows waves.",
-        "It is forcing, not vertical velocity: the response also depends on static "
-        "stability. It leaves out latent heating and friction, and needs smooth fields.",
+        "It leaves out the planetary part, f₀β ∂vg/∂p, which is small in short waves but not in long "
+        "ones; Rising and sinking includes it. It is forcing, not vertical velocity: the response also "
+        "depends on static stability, latent heating and friction.",
+        "Air rises where arrows come together (green) and sinks where they spread apart (brown).",
     ),
     "frontogenesis": Reminder(
         "Where the 850 mb wind tightens the potential temperature gradient.",
@@ -52,6 +75,7 @@ REMINDERS = {
         "toward the cold air with height.",
         "Horizontal terms only: tilting and uneven heating are left out. Magnitude "
         "depends strongly on grid spacing and smoothing.",
+        "Long, narrow bands. Air rises on their warm side, often in bands of heavier rain or snow.",
     ),
     "mixing": Reminder(
         "How strong a wind mixing could carry down from above.",
@@ -62,6 +86,7 @@ REMINDERS = {
         "In eight test storms its average error was 7.9 kt, against 9.2 kt for the GFS gust. Below "
         "50 kt aloft the GFS gust was better. Showers can bring down more. Correcting the surface "
         "temperature did not improve it, so treat the slider as a what-if, not a forecast.",
+        "A strong jet just above a shallow stable layer, and places where most of it can mix down.",
     ),
     "trend": Reminder(
         "How the forecast for one fixed time has changed from run to run.",

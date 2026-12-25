@@ -42,9 +42,10 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
 
 1. **Foundation** (done). Packaging, pressure centers, accumulated precipitation,
    removal of MetPy, tests.
-2. **Dynamics core** (done). Spherical derivatives, vorticity and its
-   advection, Q-vectors, frontogenesis, each with its
-   reminder card.
+2. **Dynamics core** (done). Spherical derivatives, and quasi-geostrophic forcing for rising
+   and sinking air in both its traditional and Q-vector forms, which the tests hold to each
+   other; absolute vorticity at 500 mb; frontogenesis; each with its reminder card. Later:
+   solve for the vertical motion itself, with the model's stability.
 3. **Features.** Jets, troughs, fronts and moisture plumes, with outlines,
    strength and tracks.
 4. **Ask what drives the uncertainty** (done). A question box on the map. Name a
