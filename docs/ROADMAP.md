@@ -65,7 +65,8 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    how many ensemble members agree, and which feature is behind it. Now: each day
    at a place, with an icon, a blurb, the chart behind it, official warnings and how many ensemble
    members agree; and wind, temperature and
-   precipitation at the ground in Trend. Missing: scores against observations, maps of precipitation type, and wind shear with instability for severe thunderstorms.
+   precipitation at the ground in Trend. The days are scored on past storms with
+   `evaluation/days.py`: best for snow, ice and cold, poor for thunderstorms and the gusts in them. Missing: maps of precipitation type, and wind shear with instability for severe thunderstorms.
 8. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
 9. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
