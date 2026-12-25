@@ -1,0 +1,16 @@
+name: try
+on:
+  push:
+    branches: [handover-look]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install . playwright
+      - run: python .github/try_radar.py
