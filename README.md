@@ -95,9 +95,6 @@ gradually to the High-Resolution Rapid Refresh (HRRR), NOAA's hourly 3 km model.
 - **At the ground** shows what is left of the echoes after the fall, as rain, freezing rain, sleet or snow, now and ahead. Stripes mark
   echoes that dry air below probably evaporates first. A dashed line marks where the air is above freezing but evaporation could cool it to
   freezing, so that rain could turn to ice or snow. "Weakest echo that lands" draws, in dBZ, how strong an echo must be to survive the fall.
-  On 95 dates kept for testing, "lands" or "evaporates" was right for 83% of airports under an echo now and 74% 3 hours ahead, against 72% and
-  66% from echo strength alone; within 40 km and an hour, 95% at both. Of 1,233 cases it marked for ice, 45% had snow, sleet or
-  freezing rain within 3 hours, against 22% of 3,960 where it expected rain ([scores](evaluation/scores/ground.txt)). Freezing rain itself was too rare to judge.
 - With a place chosen, it says when precipitation would reach the ground rather than only pass overhead, as what, and whether to watch for ice.
 - "An hour ago" shows how well the method did here in the last hour, against leaving the echoes in place.
 
@@ -230,6 +227,16 @@ Each claim in the app gives its number of storms and the date its record runs to
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-radar-dark.svg">
   <img src="docs/images/trust-radar-light.svg" alt="Left: overlap with observed echoes from 1 to 12 hours for the blend, carried echoes and the HRRR; the blend is highest until it meets the HRRR at 8 hours. Right: chances said against how often they came true for 20 and 35 dBZ." width="760">
 </picture>
+
+**The air below tells which echoes land much better than their strength does. Freezing rain itself was too rare to judge.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-ground-dark.svg">
+  <img src="docs/images/trust-ground-light.svg" alt="Left: share of right calls on whether an echo reaches the ground, now to 6 hours ahead. At the airport itself the app goes from 83 to 70 percent and echo strength alone from 72 to 62; within 40 km and an hour, 95 to 91 against 87 to 84. Right: chances said against how often they came true, close to the diagonal." width="760">
+</picture>
+
+Of 1,233 airports marked for rain turning to ice, on 273 dates, 45% had snow, sleet or freezing rain within 3 hours, mostly snow.
+Where rain was expected either way, 22% of 3,960 did.
 
 ### Trends
 
