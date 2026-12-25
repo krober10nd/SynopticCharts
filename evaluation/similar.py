@@ -16,6 +16,8 @@ Settled before any result was seen:
 * Only forecasts where the hazard was IN PLAY count; calling a calm day calm is easy.
 * Two rivals: how often the hazard happens at that time of year, and the plain hit
   rate ("when the GFS says 40 kt, it happens this often"), which ignores by how much.
+* A hazard counts if it happened within 40 km and 6 hours (``past.WITHIN``). The first test, in December 2026,
+  asked for an exact match; the matching was not chosen again when that changed.
 * Ranges here come from resampling storms, since airports and days in one are not independent.
 """
 
@@ -45,6 +47,7 @@ TRIED = {
     "hot": [("felt high",), ("felt high", "season"), ("felt high", "high")],
 }
 STORMS = [15, 30, 60, 120]
+WIDER = [(0, 0), (40, 6), (80, 12)]  # km and hours
 
 
 def cases(a, hazard: str, begin: int, end: int, most: int, seed=0) -> np.ndarray:
@@ -98,24 +101,43 @@ def logit(p):
     return np.log(p / (1 - p))
 
 
+def by_luck(happens: np.ndarray, a) -> np.ndarray:
+    """(day, airport): how often something happens there within 30 days of that time of year."""
+    apart = np.abs(np.arange(1, 367)[:, None] - a.season[None])
+    near = np.minimum(apart, 365.25 - apart) <= 30
+    known = np.isfinite(happens)
+    often = (near @ np.nan_to_num(happens)) / np.maximum(near @ known.astype(float), 1)
+    return often[a.season.astype(int) - 1]
+
+
 def rates(a) -> dict:
     """How often it happened when said, and was said when it happened, over every day.
 
-    Returns for each hazard and days ahead: (share, low, high, storms) of "right" and of "caught".
+    A forecast at an airport is right if it happened within the distance and time. What happened at an
+    airport is caught if it was said within them. The wider they are, the more is right by luck, so
+    that is given too: what the same count gives for any day at that time of year.
+
+    Returns {(km, hours): {hazard: {days ahead: {"right" or "caught": (share, low, high, storms, by luck)}}}}.
     """
     found = {}
-    said = past.said_so(a.said)
-    print("right = happened when said; caught = said when it happened; then airport-days and storms behind each")
-    for hazard, name in HAZARDS.items():
-        out, found[hazard] = [], {}
-        for k in (0, 1, 2, 3):
-            known = np.isfinite(a.happened[hazard])
-            s, h = said[hazard][k] & known, (a.happened[hazard] == 1) & known
-            count = lambda x: past.separate(np.argwhere(x)[:, 0]).max() + 1 if x.any() else 0  # noqa: E731
-            r, c = interval(h[s].astype(float), np.argwhere(s)[:, 0]), interval(s[h].astype(float), np.argwhere(h)[:, 0])
-            out.append(f"{a.ahead[k]}: right {h[s].mean():.0%} ({r[0]:.0%}-{r[1]:.0%}; {s.sum()}/{count(s)}) caught {s[h].mean():.0%} ({c[0]:.0%}-{c[1]:.0%}; {h.sum()}/{count(h)})")
-            found[hazard][a.ahead[k]] = {"right": (h[s].mean(), *r, count(s)), "caught": (s[h].mean(), *c, count(h))}
-        print(f"{name:24s}", " | ".join(out))
+    said, count = past.said_so(a.said), lambda x: int(past.separate(np.argwhere(x)[:, 0]).max()) + 1 if x.any() else 0
+    print("right = happened when said; caught = said when it happened; then airport-days and storms behind each, and by luck")
+    for km, hours in WIDER if a.near else WIDER[:1]:
+        print(f"\nWithin {km} km and {hours} hours" if km else "\nExactly there and that day")
+        here = found[km, hours] = {}
+        for hazard, name in HAZARDS.items():
+            out, here[hazard] = [], {}
+            seen = a.nearby("seen", hazard, km, hours) if km else a.exactly[hazard]
+            for k, ahead in enumerate(a.ahead):
+                told = a.nearby("said", hazard, km, hours)[k] if km else said[hazard][k].astype(float)
+                s = said[hazard][k] & np.isfinite(seen) & np.isfinite(a.said["gust"][k])
+                h = (a.exactly[hazard] == 1) & np.isfinite(told)
+                line = here[hazard][ahead] = {}
+                for what, value, cases in (("right", seen, s), ("caught", told, h)):
+                    low, high = interval(value[cases].astype(float), np.argwhere(cases)[:, 0])
+                    line[what] = (float(value[cases].mean()), low, high, count(cases), float(by_luck(value, a)[cases].mean()))
+                    out.append(f"{ahead if what == 'right' else ''}{': ' if what == 'right' else ''}{what} {line[what][0]:.0%} ({low:.0%}-{high:.0%}; {cases.sum()}/{count(cases)}; luck {line[what][4]:.0%})")
+            print(f"{name:24s}", " | ".join(" ".join(out[n : n + 2]) for n in range(0, len(out), 2)))
     return found
 
 

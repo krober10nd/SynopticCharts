@@ -110,13 +110,15 @@ NAMES = {"snow": "Snow, 1 in or more", "ice": "Freezing rain or sleet", "wind": 
          "downpour": "Rain, 1 in or more", "storm": "Thunderstorms", "cold": "Dangerous cold", "hot": "Dangerous heat"}
 
 
-def draw_days(theme, a, rates):
-    top, row = 146, 44
+def draw_days(theme, a, rates, within=(40, 6)):
+    top, row = 166, 44
     bottom = top + row * len(NAMES)
-    d = Drawing(theme, bottom + 40, "What the GFS day said, against what 20 Northeast airports saw",
-                f"Every day from {spoken(a.first)} to {spoken(a.last)}: {a.days:,} days. Lines: 90% ranges, by storm.")
+    d = Drawing(theme, bottom + 40, f"GFS days against airports, within {within[0]} km and {within[1]} hours",
+                f"Every day from {spoken(a.first)} to {spoken(a.last)}: {a.days:,} days, 20 Northeast airports.\nLines: 90% ranges, by storm.")
     blue = d.c["hues"][0]
-    d.legend(16, 92, [("1 day ahead", blue, "dot"), ("4 days ahead", blue, "hollow")])
+    d.legend(16, 112, [("1 day ahead", blue, "dot"), ("4 days ahead", blue, "hollow")])
+    d.line([(284, 101), (284, 113)], d.c["soft"], 2)
+    d.text(294, 112, "Exactly there, that day")
     for n, (kind, words) in enumerate((("right", "Happened, when said"), ("caught", "Said, when it happened"))):
         left = 196 + 286 * n
         p = Panel(d, (left, top, left + 200, bottom), (0, 1), (0, 1), xticks=(0, 0.25, 0.5, 0.75, 1), xwords=percent)
@@ -125,22 +127,43 @@ def draw_days(theme, a, rates):
         for r, hazard in enumerate(NAMES):
             middle = top + row * (r + 0.5)
             for ahead, off, hollow in ((1, -8, False), (4, 8, True)):
-                share, low, high, _ = rates[hazard][ahead][kind]
+                share, low, high, *_ = rates[within][hazard][ahead][kind]
+                exact = p.x(rates[0, 0][hazard][ahead][kind][0])
+                d.line([(exact, middle + off - 5), (exact, middle + off + 5)], d.c["soft"], 2)
                 d.line([(p.x(low), middle + off), (p.x(high), middle + off)], blue, 2)
                 d.dot(p.x(share), middle + off, blue, hollow, r=4, ring=blue)
-            d.text(left + 260, middle + 5, f"{rates[hazard][1][kind][3]}", at="end")
+            d.text(left + 260, middle + 5, f"{rates[within][hazard][1][kind][3]}", at="end")
             if n == 0:
                 d.text(16, middle + 5, NAMES[hazard])
     return d
 
 
+def draw_wider(theme, rates):
+    size, gap, left, first = 134, 48, 54, 162
+    d = Drawing(theme, first + 2 * size + 112, "How much a wider net changes the score, 1 day ahead",
+                "Dashed: what luck alone would give at that time of year. The gap between is what the forecast adds.")
+    colors = {"right": d.c["hues"][0], "caught": d.c["hues"][1]}
+    d.legend(16, 82, [("Happened, when said", colors["right"], "line"), ("Said, when it happened", colors["caught"], "line"), ("By luck", d.c["soft"], "dash")])
+    d.text(16, 106, "Exact, then within " + ", then ".join(f"{km} km and {hours} hours" for km, hours in list(rates)[1:]) + ".", soft=True)
+    for n, hazard in enumerate(NAMES):
+        x, y = left + (size + gap) * (n % 4), first + (size + 74) * (n // 4)
+        p = Panel(d, (x, y, x + size, y + size), (-0.15, len(rates) - 0.85), (0, 1), xticks=range(len(rates)), yticks=(0, 0.5, 1),
+                  xwords=lambda v: "Exact" if v == 0 else f"{list(rates)[v][0]} km", ywords=percent)
+        d.text(x, y - 12, NAMES[hazard], weight=600)
+        for what, color in colors.items():
+            found = [r[hazard][1][what] for r in rates.values()]
+            p.curve([(k, f[4]) for k, f in enumerate(found)], color, dots=False, width=1.5, dash="5 4")
+            p.curve([(k, f[0]) for k, f in enumerate(found)], color)
+    return d
+
+
 def draw_similar(theme, a, tested):
     shown = [h for h in NAMES if h != "gale" and tested.get(h, {}).get("bands")]
-    size, gap, left, first = 134, 48, 54, 150
+    size, gap, left, first = 134, 48, 54, 170
     d = Drawing(theme, first + 2 * size + 134, "Rates from similar past forecasts, against how often it then happened",
-                f"Forecasts from January 2025 to {a.last:%B %Y}, compared only with forecasts from before 2025.")
+                f"Forecasts from January 2025 to {a.last:%B %Y}, compared only with forecasts from before 2025.\nHappened: within 40 km and 6 hours.")
     blue = d.c["hues"][0]
-    d.legend(16, 82, [("10 storms or more, with 90% range", blue, "dot"), ("Fewer", blue, "hollow"), ("Perfect", d.c["soft"], "dash")])
+    d.legend(16, 102, [("10 storms or more, with 90% range", blue, "dot"), ("Fewer", blue, "hollow"), ("Perfect", d.c["soft"], "dash")])
     for n, hazard in enumerate(shown):
         x, y = left + (size + gap) * (n % 4), first + (size + 92) * (n // 4)
         p = Panel(d, (x, y, x + size, y + size), (0, 1), (0, 1), xticks=(0, 0.5, 1), yticks=(0, 0.5, 1), xwords=percent, ywords=percent)
@@ -164,7 +187,7 @@ def record(folder, added=None):
 
     a = Archive(added=added)
     rates, tested = similar.rates(a), similar.test(a)
-    write(folder, {"days": lambda t: draw_days(t, a, rates), "similar": lambda t: draw_similar(t, a, tested)})
+    write(folder, {"days": lambda t: draw_days(t, a, rates), "wider": lambda t: draw_wider(t, rates), "similar": lambda t: draw_similar(t, a, tested)})
 
 
 # ---------------------------------------------------------------- from printed scores

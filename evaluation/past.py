@@ -136,8 +136,13 @@ def wanted() -> str:
             r"|(?:UGRD|VGRD):10 m above ground):\d+ (?:hour|day) fcst|:APCP:surface:0-")
 
 
-def at_stations(data: bytes) -> dict:
-    """{(short name, level, steps): value at each airport's nearest grid point}."""
+def nearest(places) -> tuple:
+    """Row and column of the quarter-degree grid point nearest each place."""
+    return tuple(np.array([[round((90 - lat) * 4), round((lon % 360) * 4) % 1440] for lat, lon in places]).T)
+
+
+def at_points(data: bytes, points: tuple) -> dict:
+    """{(short name, level, steps): value at each grid point}."""
     import eccodes as ec
 
     from synoptic_charts.data.fields import split_messages
@@ -151,26 +156,26 @@ def at_stations(data: bytes) -> dict:
             assert first == 90 and rows * columns == 721 * 1440 and ec.codes_get(handle, "longitudeOfFirstGridPointInDegrees", float) == 0
             values = ec.codes_get_values(handle).reshape(rows, columns)
             begin, _, end = str(ec.codes_get(handle, "stepRange", str)).partition("-")
-            i = [round((first - lat) / step) for lat, _ in STATIONS.values()]
-            j = [round((lon % 360) / step) for _, lon in STATIONS.values()]
-            out.setdefault((ec.codes_get(handle, "shortName", str), ec.codes_get(handle, "level"), int(begin), int(end or begin)), values[i, j])
+            assert step == 0.25
+            out.setdefault((ec.codes_get(handle, "shortName", str), ec.codes_get(handle, "level"), int(begin), int(end or begin)), values[points])
         finally:
             ec.codes_release(handle)
     return out
 
 
-def read_time(cycle: datetime, lead: int, search: str) -> dict:
+def read_time(cycle: datetime, lead: int, search: str, points: tuple = None) -> dict:
+    """The fields asked for at one time, at the airports unless points are given."""
     url = f"{BUCKET}/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos/gfs.t{cycle:%H}z.pgrb2.0p25.f{lead:03d}"
     index = get(url + ".idx")
     if index is None:
         return None
     with ThreadPoolExecutor(8) as pool:
         parts = list(pool.map(lambda s: get(url, {"Range": f"bytes={s[0]}-{'' if s[1] is None else s[1]}"}), spans(index.decode(), search)))
-    return at_stations(b"".join(parts))
+    return at_points(b"".join(parts), nearest(STATIONS.values()) if points is None else points)
 
 
 def ground(found: dict, lead: int, before) -> list:
-    """What ``daily.at_the_ground`` makes of one time, for each airport."""
+    """What ``daily.at_the_ground`` makes of one time, for each point."""
     from synoptic_charts.daily import at_the_ground
     from synoptic_charts.mixing import KNOTS, LEVELS, make_columns, mix
 
@@ -179,11 +184,12 @@ def ground(found: dict, lead: int, before) -> list:
     aloft = [np.stack([at[name, p] for p in levels])[:, None] for name in ("t", "q", "u", "v")]
     near = {k: at[name, level][None] for k, name, level in (
         ("pressure", "sp", 0), ("temperature", "2t", 2), ("q", "2sh", 2), ("u", "10u", 10), ("v", "10v", 10), ("gust", "gust", 0), ("cape", "cape", 0))}
+    many = aloft[0].shape[-1]
     # Heights are worked out from pressure and temperature, so the ones given here are not used.
-    c = make_columns([0.0], np.arange(len(STATIONS)), levels, np.zeros_like(aloft[0]), *aloft, near)
+    c = make_columns([0.0], np.arange(many), levels, np.zeros_like(aloft[0]), *aloft, near)
     mixed = mix(c)
     out = []
-    for n in range(len(STATIONS)):
+    for n in range(many):
         column = {k: getattr(c, k)[:, 0, n] for k in ("height", "theta_v", "humidity", "u", "v")}
         rain = max(float(found["tp", 0, 0, lead][n] - before[n]), 0.0)
         out.append(at_the_ground("GFS", column, near["gust"][0, n], near["cape"][0, n], rain,
@@ -343,7 +349,9 @@ def collect(wanted: list) -> tuple:
         count = sum(r["day"] == d.isoformat() for r in seen)
         if 2 * count < len(STATIONS):
             raise SystemExit(f"Only {count} airports have a full day of reports on {d}, so nothing was added.")
-    return together(forecasts, seen, wanted)
+    import nearby
+
+    return nearby.add(*together(forecasts, seen, wanted), nearby.lately(wanted))
 
 
 def update(path: str, today: date = None) -> int:
@@ -355,6 +363,8 @@ def update(path: str, today: date = None) -> int:
 
     shipped = past.Archive().last
     old = past.read(path) if Path(path).exists() else None
+    if old and set(old[1]) != set(past.read(past.FILE)[1]):
+        old = None  # from before the archive held more; all of it is collected again
     ends = max(shipped, past.Archive(added=path).last) if old else shipped
     until = (today or datetime.now(timezone.utc).date()) - timedelta(days=WAIT)
     if until <= ends:

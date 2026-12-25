@@ -5,6 +5,9 @@ said 1 to 4 days before, and what the airport then saw (``evaluation/past.py``).
 A new forecast is compared with past *forecasts*, never with past weather, because
 only that says how often such a forecast comes true, false alarms included.
 
+A forecast came true if the hazard happened within ``WITHIN`` of the place and the day: 40 km and 6 hours.
+Nobody can expect a storm to match at one airport to the minute. Exact matches are kept as well.
+
 Four rules keep the claims honest:
 
 * **Count storms, not reports.** Twenty airports in one storm are not twenty cases.
@@ -41,6 +44,7 @@ FILE = Path(__file__).parent / "archive" / "northeast-gfs.npz"
 ADDED = "https://raw.githubusercontent.com/krober10nd/SynopticCharts/record/added.npz"  # the days since
 GAP = -32768
 FEWEST = 10  # storms; below this no rate is given
+WITHIN = (40, 6)  # km and hours in which a hazard counts; ``evaluation/nearby.py`` has what else was collected
 NEAR_KM = 150.0  # a place farther than this from every airport is not covered
 
 # The largest difference that still counts as similar, for each number matched on.
@@ -107,14 +111,16 @@ class Archive:
         if added is not None:
             self.about, whole = join((self.about, whole), read(added))
         steps = self.about["steps"]
-        arrays = {k: np.where(v == GAP, np.nan, v * steps[k]).astype(np.float32) for k, v in whole.items()}
         self.first = date.fromisoformat(self.about["first"])
         self.ahead = list(self.about["ahead"])
+        self.near = {k: whole.pop(k) for k in list(whole) if "/near " in k}
+        arrays = {k: np.where(v == GAP, np.nan, v * steps[k]).astype(np.float32) for k, v in whole.items()}
         self.said = complete({k[5:]: v for k, v in arrays.items() if k.startswith("said/")})
         self.seen = {k[5:]: v for k, v in arrays.items() if k.startswith("seen/")}
         self.days, self.airports = self.seen["gust"].shape
         self.season = np.array([(self.first + timedelta(days=d)).timetuple().tm_yday for d in range(self.days)], dtype=np.float32)
-        self.happened = happened(self.seen)
+        self.exactly = happened(self.seen)
+        self.happened = {h: self.nearby("seen", h, *WITHIN) for h in HAZARDS} if self.near else self.exactly
         self.places = np.array(list(self.about["stations"].values()))
 
     def date(self, day: int) -> date:
@@ -123,6 +129,12 @@ class Archive:
     @property
     def last(self) -> date:
         return self.date(self.days - 1)
+
+    def nearby(self, kind: str, hazard: str, km: int, hours: int) -> np.ndarray:
+        """Whether a hazard was "said" or "seen" within a distance and time: 1, 0, or NaN where unknown."""
+        radii, slack = self.about["near"]["km"], self.about["near"]["hours"]
+        bits = self.near[f"{kind}/near {hazard}"]
+        return np.where(bits == GAP, np.nan, bits >> (radii.index(km) * len(slack) + slack.index(hours)) & 1).astype(np.float32)
 
     def covers(self, lat: float, lon: float) -> bool:
         from .explain import _distance_km
@@ -382,6 +394,7 @@ def _count(n: int, word: str) -> str:
 
 def words(a: Archive, match: Match, ahead: int, metric: bool = False) -> Tuple[str, str]:
     """What followed, always with how many cases it rests on; and which cases those were."""
+    within = f" within {f'{WITHIN[0]} km' if metric else f'{WITHIN[0] / 1.609:.0f} miles'} and {WITHIN[1]} hours" if a.near else ""
     name, since = HAZARDS[match.hazard], f"since {a.first:%B %Y}"
     when = f"{_count(ahead, 'day')} ahead"
     if not match.storms:
@@ -394,14 +407,14 @@ def words(a: Archive, match: Match, ahead: int, metric: bool = False) -> Tuple[s
         rows = match.rows
         hit = len(set(separate(rows[:, 0])[a.happened[match.hazard][rows[:, 0], rows[:, 1]] > 0]))
         return (f"Only {_count(match.storms, 'separate storm')} {since} had a forecast like this {when}, too few for a rate. "
-                f"{name[0].upper()}{name[1:]} followed in {hit} of them.{beyond}", basis)
-    text = (f"{name[0].upper()}{name[1:]} followed {match.rate:.0%} of similar forecasts (likely range {match.low:.0%} to {match.high:.0%}), "
+                f"{name[0].upper()}{name[1:]} followed{within} in {hit} of them.{beyond}", basis)
+    text = (f"{name[0].upper()}{name[1:]} followed{within} after {match.rate:.0%} of similar forecasts (likely range {match.low:.0%} to {match.high:.0%}), "
             f"from {_count(match.storms, 'separate storm')} and {_count(match.reports, 'airport-day')} {since}.{beyond}")
     if match.hazard in LIKELY:
         quantity, noun = LIKELY[match.hazard]
         low, high = match.spread(a, quantity)
         if np.isfinite(low):
-            text += f" In 8 of 10, observed {noun} {'were' if noun == 'peaks' else 'was'} {_range(quantity, low, high, metric)}."
+            text += f" At the airport itself, {noun} {'were' if noun == 'peaks' else 'was'} {_range(quantity, low, high, metric)} in 8 of 10."
     return text, basis
 
 

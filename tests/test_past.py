@@ -259,8 +259,9 @@ def test_charts_show_the_scores(tmp_path):
     assert charts.read_trends(text["trends"])["z500", "extended", "ECMWF"][0] == (24, -34.16, -36.45, -31.95)
     assert charts.read_storms(text["storms"])["NEW, all"] == (489, 7.9, 9.2, 8.6)
     a = past.Archive()
-    hazard = {1: {"right": (0.5, 0.4, 0.6, 1234), "caught": (0.5, 0.4, 0.6, 12)}}
-    d = charts.draw_days("light", a, dict.fromkeys(charts.NAMES, {**hazard, 4: hazard[1]}))
-    d.save(tmp_path, "days", "light")
+    hazard = {1: {"right": (0.5, 0.4, 0.6, 1234, 0.1), "caught": (0.5, 0.4, 0.6, 12, 0.1)}}
+    rates = dict.fromkeys([(0, 0), (40, 6), (80, 12)], dict.fromkeys(charts.NAMES, {**hazard, 4: hazard[1]}))
+    charts.draw_days("light", a, rates).save(tmp_path, "days", "light")
+    charts.draw_wider("light", rates).save(tmp_path, "wider", "light")
     words = "".join(ElementTree.parse(tmp_path / "days-light.svg").getroot().itertext())
     assert "1234" in words and "22 December 2026: 2,096 days" in words
