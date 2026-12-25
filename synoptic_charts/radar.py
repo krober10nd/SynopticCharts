@@ -35,7 +35,7 @@ import numpy as np
 from scipy.special import expit
 from scipy.ndimage import gaussian_filter, label, map_coordinates, maximum_filter, minimum_filter
 
-from .below import COOLED, KINDS, Column, kinds, least_echo, turns_to_ice
+from .below import COOLED, KINDS, Column, chance_of_ice, kinds, least_echo, shifted
 from .data.mrms import CLEAR, UNSEEN
 from .dynamics import SphereGrid
 from .dynamics.sphere import EARTH_RADIUS_M
@@ -644,6 +644,38 @@ class Below:
     run: datetime
     times: List[datetime]
     columns: List[Column]
+    # How much warmer airports have the air and its wet bulb at 2 m, C, (2, lat, lon); None without them.
+    off: Optional[np.ndarray] = None
+    airports: Optional[Tuple[int, datetime]] = None  # how many, and the newest reading
+
+    def airports_say(self, minutes: float) -> Optional[np.ndarray]:
+        """``off`` so far ahead of the readings: as it is for 6 hours, over which it was tested, and gone after 12."""
+        return None if self.off is None else self.off * float(np.interp(minutes, (360, 720), (1, 0)))
+
+    def judged_by(self, readings) -> "Below":
+        """The same air, with what airports say of it."""
+        from .data import airports
+
+        off, good = airports.errors(readings, *self.at_airports(readings))
+        if good.sum() < 50:
+            return self
+        lat, lon = np.meshgrid(CHANCE_LAT, CHANCE_LON, indexing="ij")
+        spread = airports.spread(readings.lat[good], readings.lon[good], off[good], lat, lon)
+        newest = datetime.fromisoformat(str(readings.time[good].max()))
+        return Below(self.run, self.times, self.columns, np.moveaxis(spread, -1, 0).astype(np.float32), (int(good.sum()), newest))
+
+    def at_airports(self, readings) -> np.ndarray:
+        """Temperature and wet bulb at 2 m in the model, C, where and when airports reported; NaN outside the map."""
+        i, j = (np.rint((v - axis[0]) / CHANCE_STEP).astype(int) for v, axis in ((readings.lat, CHANCE_LAT), (readings.lon, CHANCE_LON)))
+        inside = (i >= 0) & (j >= 0) & (i < CHANCE_LAT.size) & (j < CHANCE_LON.size)
+        i, j = np.where(inside, i, 0), np.where(inside, j, 0)
+        hours = [(t - self.times[0]).total_seconds() / 3600 for t in self.times]
+        when = (readings.time - np.datetime64(self.times[0], "s")).astype(float) / 3600
+        x = np.interp(when, hours, np.arange(len(hours)))
+        k = np.minimum(x.astype(int), len(hours) - 2)
+        series = np.stack([[c.now[3][i, j], c.cooled[3][i, j]] for c in self.columns])  # (time, 2, airport)
+        each = np.arange(len(i))
+        return np.where(inside, series[k, :, each].T * (1 - x + k) + series[k + 1, :, each].T * (x - k), np.nan)
 
     def at(self, when: datetime) -> Column:
         """Straight lines in time; before the first and after the last, that one."""
@@ -683,10 +715,11 @@ class Ground:
     run: datetime
     lands: np.ndarray  # (frame, lat, lon): chance that it reaches the ground, percent, 255 unknown
     kind: np.ndarray  # as an index into below.KINDS, 255 unknown
-    ice: np.ndarray  # whether evaporation could turn rain to ice there, near echoes
+    ice: np.ndarray  # near echoes: chance that rain beginning then brings snow, sleet or freezing rain within 3 hours, percent, 0 where none would begin as rain
     minutes: List[int]  # from now, of what follows
-    # (time, 5, lat, lon), tenths: temperature and wet bulb at 2 m, C; demand, mm; the weakest echo that lands, dBZ; whether rain could turn to ice
+    # (time, 5, lat, lon), tenths: temperature and wet bulb at 2 m, C; demand, mm; the weakest echo that lands, dBZ; and the chance of ice, percent, or -1
     air: np.ndarray
+    airports: Optional[Tuple[int, datetime]] = None
 
 
 def under(scene: "Scene", n: int, fading: np.ndarray, below: Below) -> Tuple[Column, np.ndarray, np.ndarray, np.ndarray]:
@@ -718,14 +751,21 @@ def judge(scene: "Scene", lowest: Sequence[Optional[np.ndarray]], below: Below) 
         column, echo, margin, fades = under(scene, n, fading[min(n, 0) - 1], below)
         p = chance_to_land(echo, margin, fades, scene.minutes[n - 1] / 60 if n > 0 else 0)
         known = np.isfinite(p)
-        return (np.where(known, np.rint(np.nan_to_num(p) * 100), 255).astype(np.uint8), np.where(known, kinds(column, COOLED), 255).astype(np.uint8),
-                turns_to_ice(column) & (maximum_filter(np.nan_to_num(echo), 7) >= 10))
+        off = below.airports_say(scene.minutes[n - 1] if n > 0 else 0)
+        kind = kinds(column if off is None else shifted(column, *off), COOLED)
+        ice = np.where(maximum_filter(np.nan_to_num(echo), 7) >= 10, np.nan_to_num(chance_of_ice(column, off)), 0)
+        return (np.where(known, np.rint(np.nan_to_num(p) * 100), 255).astype(np.uint8), np.where(known, kind, 255).astype(np.uint8),
+                np.rint(100 * ice).astype(np.uint8))
 
     with ThreadPoolExecutor(3) as pool:
         lands, kind, ice = zip(*pool.map(one, range(1 - len(scene.images), len(scene.minutes) + 1)))
-    air = [np.stack([c.now[3], c.cooled[3], c.demand, least_echo(c), turns_to_ice(c)]) for c in below.columns]
-    return Ground(below.run, np.stack(lands), np.stack(kind), np.stack(ice), [round((t - scene.time).total_seconds() / 60) for t in below.times],
-                  np.clip(np.nan_to_num(np.rint(np.stack(air) * 10), nan=-32768), -32768, 32767).astype(np.int16))
+    minutes, air = [round((t - scene.time).total_seconds() / 60) for t in below.times], []
+    for c, m in zip(below.columns, minutes):
+        off = below.airports_say(m)
+        ours, chance = c if off is None else shifted(c, *off), chance_of_ice(c, off)
+        air.append(np.stack([ours.now[3], ours.cooled[3], c.demand, least_echo(c), np.where(np.isfinite(c.now[3]), np.nan_to_num(100 * chance, nan=-1), np.nan)]))
+    return Ground(below.run, np.stack(lands), np.stack(kind), np.stack(ice), minutes,
+                  np.clip(np.nan_to_num(np.rint(np.stack(air) * 10), nan=-32768), -32768, 32767).astype(np.int16), below.airports)
 
 
 # ---- One analysis: the last hour, now, and the next twelve
@@ -852,7 +892,7 @@ def make_scene(cache_dir, config, now: Optional[datetime] = None, archived: bool
     """
     from pathlib import Path
 
-    from .data import mrms
+    from .data import airports, mrms
     from .exceptions import DataFetchError
 
     clock = datetime.now(timezone.utc).replace(tzinfo=None)
@@ -888,6 +928,10 @@ def make_scene(cache_dir, config, now: Optional[datetime] = None, archived: bool
     lowest = [None] * (BEFORE + 1)
     try:
         below = fetch_below(times[-BEFORE - 1], times[-1] if archived else clock, models)
+        try:
+            below = below.judged_by(airports.past(times[-1]) if archived else airports.newest(clock))
+        except DataFetchError as error:
+            logger.warning(f"The air near the ground is the model's alone: {error}")
         beams = Path(cache_dir) / "lowest"
         beams.mkdir(parents=True, exist_ok=True)
         listed = mrms.available(marks[-BEFORE - 1] - mrms.APART, marks[-1] + mrms.APART, mrms.LOWEST)
@@ -913,7 +957,8 @@ def save_scene(scene: Scene, path) -> None:
     if scene.model:
         arrays["model"], arrays["curves"] = scene.model.images, scene.curves
     if scene.ground:
-        about["ground"] = [scene.ground.run.isoformat(), scene.ground.minutes]
+        count, newest = scene.ground.airports or (0, scene.ground.run)
+        about["ground"] = [scene.ground.run.isoformat(), scene.ground.minutes, count, newest.isoformat()]
         arrays.update({f"ground/{k}": getattr(scene.ground, k) for k in ("lands", "kind", "ice", "air")})
     with open(path, "wb") as file:
         np.savez_compressed(file, about=json.dumps(about), **arrays)
@@ -927,7 +972,8 @@ def load_scene(path) -> Scene:
     part = lambda name: {k[len(name) + 1 :]: v for k, v in a.items() if k.startswith(name + "/")}  # noqa: E731
     flow = Flow([when(t) for t in about["flow"]], *a["wind"].astype(float))
     run, *hours = [when(t) for t in about["hrrr"] or [about["time"]]]
-    ground = about.get("ground") and Ground(when(about["ground"][0]), minutes=about["ground"][1], **part("ground"))
+    ground = about.get("ground") and Ground(when(about["ground"][0]), minutes=about["ground"][1], **part("ground"),
+                                              airports=(about["ground"][2], when(about["ground"][3])) if about["ground"][2] else None)
     return Scene(when(about["time"]), [when(t) for t in about["times"]], a["images"], tuple(a["motion"].astype(float)), a["trust"],
                  about["minutes"], a["back"], {int(k): v for k, v in part("chance").items()}, Surroundings(when(about["cycle"]), flow, part("lift")),
                  Model(run, hours, a["model"]) if hours else None, a.get("curves"), a.get("hindsight"), ground)
@@ -1029,14 +1075,15 @@ def describe_under(scene: Scene, echo: Echo) -> str:
     return f"At the ground, by area: {words}" + (f". About {lost}% probably evaporates first." if lost else ".")
 
 
-# Airports where precipitation began and the RAP had it as ``turns_to_ice``: how many, on how many dates, and the share that had snow, sleet or freezing rain within 3 hours; then the same where it saw rain either way (evaluation/ground.py).
-ICE_AFTER = (1233, 273, 45)
-RAIN_EITHER_WAY = 22
+# How chances of ice did on winter dates since July 2024, kept for testing: from, to, onsets of precipitation, dates, and the share
+# that had snow, sleet or freezing rain within 3 hours, percent (evaluation/ground.py).
+ICE_RECORD = ((0, 10, 10877, 154, 2), (10, 20, 1429, 142, 13), (20, 30, 682, 131, 23), (30, 40, 422, 112, 30), (40, 50, 293, 107, 43), (50, 60, 243, 95, 60), (60, 100, 326, 105, 71))
+ICE_SHOWN = 30  # percent: from here a chance of ice is outlined and spoken of
 
 
 def degrees(tenths) -> str:
     c = tenths / 10
-    return f"{c * 1.8 + 32:.0f}°F ({c:.0f}°C)".replace("-", "−")
+    return f"{round(c * 1.8 + 32)}°F ({round(c)}°C)".replace("-", "−")
 
 
 def describe_place(scene: Scene, i: int, j: int) -> Optional[dict]:
@@ -1046,10 +1093,10 @@ def describe_place(scene: Scene, i: int, j: int) -> Optional[dict]:
     g = scene.ground
     air = g.air[:, :, i, j]
     dry = [{"minutes": m, "air": degrees(a[0]), "wet": degrees(a[1]), "demand": round(a[2] / 10, 1), "weakest": round(a[3] / 10),
-            "cools": a[4] > 0} for m, a in zip(g.minutes, air.astype(int).tolist())]
+            "ice": None if a[4] < 0 else round(a[4] / 10)} for m, a in zip(g.minutes, air.astype(int).tolist())]
     clean = lambda v: [None if p == 255 else int(p) for p in v]  # noqa: E731
     return {"lands": clean(g.lands[:, i, j]), "kind": clean(g.kind[:, i, j]), "ice": g.ice[:, i, j].tolist(), "air": dry,
-            "past": list(ICE_AFTER), "usual": RAIN_EITHER_WAY}
+            "record": [list(r) for r in ICE_RECORD], "shown": ICE_SHOWN}
 
 
 FADES, HOLDS = 0.37, 0.83  # expected growth in 2 hours, the lowest and highest fifths of past cases
@@ -1169,17 +1216,18 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
     moments = [m for m in (-60, 0, 60, 120, 180, 270, 360, 450, 540, 630, 720) if m <= scene.minutes[-1]]
     lift = {name: [pack(scene.lift(name, m) * (10 if name == "ascent" else 1)) for m in moments] for name in scene.around.lift}
 
-    ground, limit = None, 100  # percent
+    ground = None
     if scene.ground:
         g, cut = scene.ground, np.s_[:, ci, cj]
         thinned = lambda a: a[cut][:, ::thin, ::thin]  # noqa: E731
-        # Smoothed for one calm outline around each group of echoes.
-        share = [gaussian_filter(m.astype(np.float32), 2) * limit for m in g.ice[cut]]
+        # Smoothed for calm outlines.
+        share = [gaussian_filter(m.astype(np.float32), 2) for m in g.ice[cut]]
         weakest = [np.where(a == -32768, UNSEEN, np.clip(np.rint(a / 10), -20, 60)) for a in g.air[:, 3][cut][:, ::thin, ::thin]]
         ground = {"run": g.run.isoformat() + "Z", "grid": chance_grid,
                   "lands": [_bytes(np.where(q == 255, UNSEEN, q.astype(int))) for q in thinned(g.lands)],
                   "kind": [_bytes(np.where(q == 255, UNSEEN, q.astype(int))) for q in thinned(g.kind)],
-                  "ice": [_bytes(np.rint(m[::thin, ::thin])) if m.max() >= limit / 2 else None for m in share],
+                  "ice": [_bytes(np.rint(m[::thin, ::thin])) if m.max() >= ICE_SHOWN else None for m in share], "ice_shown": ICE_SHOWN,
+                  "airports": g.airports and [g.airports[0], g.airports[1].isoformat() + "Z"],
                   "weakest": {"minutes": g.minutes, "fields": [_bytes(w) for w in weakest]},
                   "palettes": PALETTES, "levels": GROUND_LEVELS, "lost": LOST, "kinds": list(KINDS)}
 

@@ -281,6 +281,39 @@ def landing(column: Column, dbz) -> Tuple[np.ndarray, np.ndarray]:
     return aloft, left_over(left_over(aloft, column.drying_snow, SNOW), column.drying_rain, RAIN)
 
 
-def turns_to_ice(column: Column) -> np.ndarray:
-    """Where it would begin as rain in air above freezing, and evaporation could cool that air to freezing."""
-    return (kinds(column, 0) == RAIN_KIND) & (column.now[3] > 0) & (column.cooled[3] <= 0) & (kinds(column) != RAIN_KIND)
+def shifted(column: Column, celsius, wet) -> Column:
+    """With the temperature and the wet bulb at 2 m moved by so many C, as airports suggest. The air above stays as it was."""
+    now, cooled = column.now.copy(), column.cooled.copy()
+    now[3] += celsius
+    cooled[3] = np.minimum(cooled[3] + wet, now[3])
+    return Column(column.drying_snow, column.drying_rain, column.demand, now, cooled)
+
+
+# Chance that rain beginning in air above freezing brings snow, sleet or freezing rain within 3 hours, fitted on winter dates
+# before July 2024 (evaluation/ground.py): a constant, then weights of the wet bulb at 2 m (C), of the logs of 1 + the energy
+# of all warm air (J/kg) once it has cooled and as it is, and of how much warmer than the model airports around have the air and
+# its wet bulb (C); then the same without airports.
+ICE_WITH_AIRPORTS = (2.155, -0.267, -0.350, -0.390, -0.301, -0.444)
+ICE_WITHOUT = (1.933, -0.245, -0.339, -0.396)
+
+
+def would_rain(column: Column) -> np.ndarray:
+    """Where it would fall as rain, in air above freezing, if evaporation did not cool it."""
+    return (kinds(column, 0) == RAIN_KIND) & (column.now[3] > 0)
+
+
+def ice_signs(column: Column) -> np.ndarray:
+    """What the chance of ice goes by, (sign, ...), for the model's own air."""
+    return np.stack([column.cooled[3], np.log1p(column.cooled[0] + column.cooled[2]), np.log1p(column.now[0] + column.now[2])])
+
+
+def chance_of_ice(column: Column, off=None) -> np.ndarray:
+    """0 to 1; NaN where the model would not have rain to begin with, or its air is unknown.
+
+    Args:
+        off: How much warmer airports have the air and its wet bulb at 2 m, C, (2, ...); None without airports.
+    """
+    signs = ice_signs(column)
+    weights = ICE_WITHOUT if off is None else ICE_WITH_AIRPORTS
+    total = weights[0] + sum(w * s for w, s in zip(weights[1:], signs if off is None else [*signs, *off]))
+    return np.where(would_rain(column) & np.isfinite(total), 1 / (1 + np.exp(-np.clip(total, -40, 40))), np.nan)

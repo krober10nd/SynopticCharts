@@ -88,10 +88,10 @@ def test_what_lands_grows_with_the_echo_and_falls_where_the_lowest_beam_sees_non
 
 def test_ice_is_warned_of_only_near_echoes_and_only_if_the_air_can_cool_to_freezing(series, scene, grounded):
     echo = R.echo_around(R.coarser(grounded.images[-1]))
-    assert grounded.ground.ice[6][np.nan_to_num(echo) >= 10].all() and not grounded.ground.ice[6].all()
+    assert (grounded.ground.ice[6][np.nan_to_num(echo) >= 10] >= 15).all() and not grounded.ground.ice[6].all()
     images, times, _ = series
     mild = R.work_out(images[6:13], times[6:13], scene.around, scene.model, uniform_air(6, 4, 95))
-    assert not mild.ground.ice.any() and set(np.unique(mild.ground.kind)) <= {below.RAIN_KIND, 255}
+    assert mild.ground.ice.max() < 10 and set(np.unique(mild.ground.kind)) <= {below.RAIN_KIND, 255}
 
 
 def test_the_chance_to_land():
@@ -113,8 +113,22 @@ def test_the_ground_survives_storage_and_reaches_the_page(grounded, tmp_path):
     g = found["ground"]
     assert len(g["lands"]) == len(g["kind"]) == len(g["ice"]) == len(found["frames"]) and len(g["weakest"]["fields"]) == len(g["weakest"]["minutes"])
     place = found["place"]["ground"]
-    assert len(place["lands"]) == len(found["frames"]) and place["air"][0]["cools"] and "°F" in place["air"][0]["air"]
+    assert len(place["lands"]) == len(found["frames"]) and 15 <= place["air"][0]["ice"] < 40 and "°F" in place["air"][0]["air"]
     assert any("freezing rain" in e["ground"] or "evaporates" in e["ground"] for e in found["echoes"])
+
+
+def test_airports_are_named_on_the_page_and_change_the_ice(series, scene, tmp_path):
+    images, times, _ = series
+    air = uniform_air(1.5, -6)
+    off = np.full((2, R.CHANCE_LAT.size, R.CHANCE_LON.size), 3.0, np.float32)
+    told = R.work_out(images[6:13], times[6:13], scene.around, scene.model, R.Below(air.run, air.times, air.columns, off, (2214, NOW)))
+    alone = R.work_out(images[6:13], times[6:13], scene.around, scene.model, air)
+    assert told.ground.ice[6].max() < alone.ground.ice[6].max()
+    np.testing.assert_array_equal(told.ground.lands, alone.ground.lands)  # what lands was fitted without them
+    R.save_scene(told, tmp_path / "scene.npz")
+    found = R.view(R.load_scene(tmp_path / "scene.npz"), place_region(41.0, -88.0, 400))
+    assert found["ground"]["airports"][0] == 2214 and R.view(alone, place_region(41.0, -88.0, 400))["ground"]["airports"] is None
+    assert found["place"]["ground"]["air"][1]["air"] == "40°F (4°C)"
 
 
 def test_without_profiles_nothing_is_said_of_the_ground(scene):

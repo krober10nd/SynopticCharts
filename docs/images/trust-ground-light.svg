@@ -26,15 +26,15 @@
 <text x="322.0" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">6</text>
 <text x="194.0" y="382.0" font-size="13" font-weight="400" text-anchor="middle" fill="#5c5c5c">Hours ahead</text>
 <polyline points="66.0,256.0 108.7,264.0 151.3,276.0 194.0,280.0 322.0,296.0" fill="none" stroke="#f47230" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
-<polyline points="66.0,196.0 108.7,180.0 151.3,184.0 194.0,188.0 322.0,208.0" fill="none" stroke="#f47230" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="66.0" cy="196.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
+<polyline points="66.0,180.0 108.7,180.0 151.3,184.0 194.0,188.0 322.0,208.0" fill="none" stroke="#f47230" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="66.0" cy="180.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
 <circle cx="108.7" cy="180.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
 <circle cx="151.3" cy="184.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
 <circle cx="194.0" cy="188.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
 <circle cx="322.0" cy="208.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"/>
 <polyline points="66.0,212.0 108.7,232.0 151.3,244.0 194.0,248.0 322.0,264.0" fill="none" stroke="#257de0" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
-<polyline points="66.0,164.0 108.7,156.0 151.3,160.0 194.0,164.0 322.0,180.0" fill="none" stroke="#257de0" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="66.0" cy="164.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<polyline points="66.0,156.0 108.7,156.0 151.3,160.0 194.0,164.0 322.0,180.0" fill="none" stroke="#257de0" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="66.0" cy="156.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
 <circle cx="108.7" cy="156.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
 <circle cx="151.3" cy="160.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
 <circle cx="194.0" cy="164.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
@@ -62,5 +62,5 @@
 <polyline points="484.0,344.0 684.0,144.0" fill="none" stroke="#5c5c5c" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
 <polyline points="492.0,336.0 512.0,314.0 532.0,296.0 552.0,268.0 572.0,250.0 594.0,236.0 614.0,222.0 634.0,196.0 654.0,172.0 674.0,160.0" fill="none" stroke="#84b9f3" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="498.0,334.0 512.0,314.0 532.0,294.0 552.0,274.0 572.0,254.0 592.0,236.0 614.0,216.0 632.0,186.0 648.0,174.0" fill="none" stroke="#257de0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="500.0,330.0 514.0,306.0 532.0,290.0 552.0,270.0 572.0,256.0 594.0,244.0 616.0,214.0 628.0,192.0" fill="none" stroke="#0e3d7e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="500.0,330.0 514.0,306.0 532.0,290.0 552.0,270.0 572.0,256.0 594.0,244.0 616.0,214.0 628.0,194.0" fill="none" stroke="#0e3d7e" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
 </svg>
