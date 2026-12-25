@@ -419,3 +419,60 @@ def test_trend_page(config):
     rain = [r.fields["precip"][-1].mean() for r in found]
     print("TREND rain", np.round(rain, 2))
     assert max(rain) < 1.8 * min(rain)
+
+
+def test_the_hrrr_grid_is_where_it_is_said_to_be():
+    """The nearest-point lookup against the positions in a real file."""
+    from datetime import timedelta, timezone
+
+    import eccodes as ec
+    from herbie import Herbie
+
+    from synoptic_charts import radar as R
+    from synoptic_charts.data.fields import _ranges, split_messages
+
+    run = (datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=3)).replace(minute=0, second=0, microsecond=0)
+    data = _ranges(Herbie(run, model="hrrr", product="sfc", fxx=1, verbose=False), ":REFC:entire atmosphere")
+    handle = ec.codes_new_from_message(next(split_messages(data)))
+    lat, lon = (ec.codes_get_array(handle, k).reshape(1059, 1799) for k in ("latitudes", "longitudes"))
+    i, j = R._hrrr_cells()
+    a, b = np.meshgrid(R.FINE_LAT, R.FINE_LON, indexing="ij")
+    inside = i >= 0
+    apart = R._distance_km(a[inside], b[inside], lat[i, j][inside], lon[i, j][inside])
+    print("RADAR HRRR grid: farthest nearest point", apart.max().round(2), "km")
+    assert apart.max() < 2.2
+
+
+@pytest.mark.parametrize("when", [None, datetime(2023, 7, 26, 0, 3)])
+def test_radar(config, when):
+    """The newest radar, and an evening of summer storms."""
+    import json
+    import time
+
+    from synoptic_charts import radar as R
+    from synoptic_charts.constants import REGIONS
+    from synoptic_charts.explain import place_region
+
+    begun = time.time()
+    scene = R.make_scene(config.cache_dir / "radar", config, when, archived=when is not None)
+    print("RADAR", scene.time, "GFS", scene.around.cycle, "HRRR", scene.model and scene.model.run, "echo cover", (scene.images[-1] >= 20).mean().round(4), round(time.time() - begun), "s")
+    begun = time.time()
+    R.make_scene(config.cache_dir / "radar", config, when, archived=when is not None)
+    print("RADAR again, with the downloads kept:", round(time.time() - begun), "s")
+    assert scene.hindsight is not None and scene.model is not None and scene.minutes == R.MINUTES
+    seen = (scene.images[-1] > R.UNSEEN).mean()
+    print("RADAR covered", seen.round(2), "motion decided by radar over", (scene.trust > 0.5).mean().round(2))
+    assert 0.4 < seen < 0.95 and np.hypot(*scene.motion).max() < 90
+    for name, region in (("CONUS", REGIONS["CONUS"]), ("NORTHEAST", REGIONS["NORTHEAST"]), ("Glen Cove", place_region(40.89, -73.65, 400))):
+        begun = time.time()
+        found = R.view(scene, region)
+        text = json.dumps(found, allow_nan=False)
+        print("RADAR", name, round(time.time() - begun, 1), "s", round(len(text) / 1e6, 1), "MB, check", found["check"], "place", found["place"])
+        for e in found["echoes"]:
+            print("RADAR  ", e["name"], e["strongest"], "dBZ", e["km2"], "km2:", e["text"], e["growth"], e["ratio"])
+    whole = R.view(scene, REGIONS["CONUS"])
+    if whole["check"] and when:  # quiet weather proves little
+        assert whole["check"]["forecast"] > whole["check"]["still"]
+    out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"radar_{'past' if when else 'now'}.html")
+    R.create_radar_page(out, REGIONS["CONUS"], config, now=when)
+    assert os.path.getsize(out) > 1e6

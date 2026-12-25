@@ -15,6 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        system: [GFS, ECMWF]
         part: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v4
@@ -22,11 +23,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install .
-      - run: python evaluation/trends.py run ${{ matrix.part }} 8 results
+      - run: python evaluation/trends.py run ${{ matrix.system }} ${{ matrix.part }} 8 results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: trends-${{ matrix.part }}
+          name: trends-${{ matrix.system }}-${{ matrix.part }}
           path: results/*.json
   score:
     needs: part

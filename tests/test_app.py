@@ -271,7 +271,7 @@ def test_opening_page_and_choices(server):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")
-@pytest.mark.parametrize("page", ["app.html", "viewer.html", "trend.html", "ask.html"])
+@pytest.mark.parametrize("page", ["app.html", "viewer.html", "trend.html", "ask.html", "radar.html"])
 def test_page_scripts_can_be_read(page, tmp_path):
     """One name used twice stops a whole page from working."""
     text = (Path(application.__file__).parent / page).read_text(encoding="utf-8")
@@ -279,7 +279,7 @@ def test_page_scripts_can_be_read(page, tmp_path):
     assert scripts
     for script in scripts:
         # The pages are templates: $$ stands for $, and $name for data.
-        script = script if page == "app.html" else re.sub(r"\$(data|page|band)\b", "null", script.replace("$$", "\0")).replace("\0", "$")
+        script = script if page == "app.html" else re.sub(r"\$(data|page|band|card)\b", "null", script.replace("$$", "\0")).replace("\0", "$")
         (tmp_path / "page.js").write_text(script, encoding="utf-8")
         done = subprocess.run(["node", "--check", str(tmp_path / "page.js")], capture_output=True, text=True)
         assert done.returncode == 0, done.stderr
@@ -361,3 +361,81 @@ def test_latest_run_is_one_that_is_out():
     assert recent_cycles("GFS", now)[0] == datetime(2026, 12, 21, 18)
     assert recent_cycles("GFS", datetime(2026, 12, 22, 5))[0] == datetime(2026, 12, 22, 0)
     assert options(now)["models"]["ECMWF"][-1] == 120
+
+
+# ---- Radar
+
+def make_desk(tmp_path):
+    from synoptic_charts.app import RadarDesk
+
+    jobs = []
+
+    class Hand:
+        def submit(self, builder, folder, cache_dir):
+            jobs.append(Future())
+            return jobs[-1]
+
+    return RadarDesk(tmp_path / "radar", tmp_path, Hand()), jobs
+
+
+def test_radar_is_made_when_looked_at_and_again_when_newer_is_out(tmp_path, monkeypatch):
+    desk, jobs = make_desk(tmp_path)
+    assert not jobs  # nothing until somebody looks
+    now = datetime(2026, 12, 24, 12, 5)
+    assert desk.look(now)["key"] is None and desk.look(now)["working"] and len(jobs) == 1
+    (tmp_path / "radar" / "radar-20261224120039.npz").write_text("x")
+    jobs[0].set_result("done")
+    seen = desk.look(now)
+    assert seen["key"] == "radar-20261224120039" and seen["age"] == 4 and not seen["working"] and len(jobs) == 1
+    desk.look(datetime(2026, 12, 24, 12, 14))
+    assert len(jobs) == 1  # out, but the last one has only just been made
+    later = time.time() + 200
+    monkeypatch.setattr(application.time, "time", lambda: later)
+    assert desk.look(datetime(2026, 12, 24, 12, 14))["key"] == "radar-20261224120039" and len(jobs) == 2
+    for minute in (10, 20):
+        (tmp_path / "radar" / f"radar-2026122412{minute}39.npz").write_text("x")
+    jobs[1].set_result("done")
+    assert sorted(p.name for p in (tmp_path / "radar").iterdir()) == ["radar-20261224121039.npz", "radar-20261224122039.npz"]
+
+
+def test_a_radar_failure_is_told_and_tried_again(tmp_path, monkeypatch):
+    desk, jobs = make_desk(tmp_path)
+    now = datetime(2026, 12, 24, 12, 5)
+    desk.look(now)
+    jobs[0].set_exception(RuntimeError("The service may be down."))
+    assert desk.look(now)["message"] == "The service may be down." and len(jobs) == 1
+    later = time.time() + 70
+    monkeypatch.setattr(application.time, "time", lambda: later)
+    assert desk.look(now)["working"] and len(jobs) == 2
+
+
+def test_radar_over_the_web(tmp_path, monkeypatch):
+    import gzip
+
+    from synoptic_charts import radar
+
+    desk, jobs = make_desk(tmp_path)
+    (desk.folder / "radar-20261224120039.npz").write_text("x")
+    monkeypatch.setattr(application, "_load_radar", lambda path: "scene")
+    monkeypatch.setattr(radar, "view", lambda scene, region: {"scene": scene, "extent": region["extent"]})
+    web = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Library(tmp_path / "library", tmp_path, ByHand()), desk))
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+
+    def get(path):
+        connection = HTTPConnection("127.0.0.1", web.server_address[1])
+        connection.request("GET", path)
+        reply = connection.getresponse()
+        return reply.status, reply.read()
+
+    try:
+        status, page = get("/radar")
+        assert status == 200 and b"const page = null;" in page and b"ChartMap" in page
+        assert json.loads(get("/radar/status")[1])["key"] == "radar-20261224120039"
+        status, body = get("/radar/radar-20261224120039?lat=40.9&lon=-73.6&km=400")
+        assert status == 200 and json.loads(gzip.decompress(body))["scene"] == "scene"
+        assert get("/radar/radar-20261224120039?lat=40.9&lon=-73.6&km=7")[0] == 400
+        assert get("/radar/radar-20261224130039?region=NORTHEAST")[0] == 404
+        assert get("/radar/../library?region=NORTHEAST")[0] == 404
+    finally:
+        web.shutdown()
+        web.server_close()

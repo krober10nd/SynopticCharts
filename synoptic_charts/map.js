@@ -8,7 +8,9 @@ function unpack(field) {
   if (field.raw) return field;
   const text = atob(field.data), bytes = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-  field.raw = new Int16Array(bytes.buffer); field.data = null;
+  // One byte a number for radar, two for everything else.
+  field.raw = field.bytes === 1 ? Int16Array.from(new Int8Array(bytes.buffer), v => v === -128 ? GAP : v) : new Int16Array(bytes.buffer);
+  field.data = null;
   return field;
 }
 
@@ -102,6 +104,9 @@ function contours(raw, columns, rows, levels) {
   });
 }
 
+// How much a color is washed out when it is this many percent sure. Even the least sure stays visible.
+const veiled = sure => 0.8 * (1 - Math.max(0, Math.min(1, (sure - 5) / 80)));
+
 class ChartMap {
   constructor(box, events) {
     this.box = box; this.events = events || {};
@@ -135,7 +140,7 @@ class ChartMap {
 
   // What to show: a panel from the server, one of its views, and the outlined example. Null leaves the base map alone.
   show(data, view, outline) {
-    if (this.data !== data) { this.data = data; if (data) Object.values(data.fields).forEach(unpack); }
+    if (this.data !== data) { this.data = data; if (data) Object.values(data.fields).forEach(unpack); if (data && data.arrows) { unpack(data.arrows.east); unpack(data.arrows.north); } }
     this.chosen = view; this.outline = outline || [];
     this.draw();
   }
@@ -147,8 +152,8 @@ class ChartMap {
   get scale() { return this.view.kilometers / this.width / this.k; }  // km per pixel
 
   cell(lat, lon, g) { return [(lon - g.west) / g.step[1], (lat - g.south) / g.step[0]]; }
-  sample(field, lat, lon) {
-    const g = this.data.grid, [x, y] = this.cell(lat, lon, g), i = Math.floor(x), j = Math.floor(y), raw = field.raw;
+  sample(field, lat, lon, g = this.data.grid) {
+    const [x, y] = this.cell(lat, lon, g), i = Math.floor(x), j = Math.floor(y), raw = field.raw;
     if (i < 0 || j < 0 || i >= g.columns - 1 || j >= g.rows - 1) return NaN;
     const p = j * g.columns + i, a = raw[p], b = raw[p + 1], c = raw[p + g.columns], d = raw[p + g.columns + 1], s = x - i, t = y - j;
     if (a === GAP || b === GAP || c === GAP || d === GAP) return NaN;
@@ -213,14 +218,33 @@ class ChartMap {
     pen.putImageData(image, 0, 0);
   }
 
+  // Washes the colors toward the color of nothing where they are doubtful: {data, grid}, percent sure.
+  // Empty areas already have that color, so only what is drawn there grows pale.
+  paintVeil(pen) {
+    const {data, grid} = this.data.veil, w = Math.max(2, Math.round(this.width / 4)), h = Math.max(2, Math.round(this.height / 4));
+    unpack(data);
+    this.veil = this.veil || document.createElement("canvas");
+    this.veil.width = w; this.veil.height = h;
+    const c = this.data.colors[0], brush = this.veil.getContext("2d"), image = brush.createImageData(w, h), out = image.data;
+    const rgb = [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
+    for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p += 4) {
+      const [lat, lon] = this.ground((x + 0.5) * this.width / w, (y + 0.5) * this.height / h), sure = this.sample(data, lat, lon, grid);
+      out[p] = rgb[0]; out[p + 1] = rgb[1]; out[p + 2] = rgb[2];
+      out[p + 3] = Number.isFinite(sure) ? 255 * veiled(sure) : 0;
+    }
+    brush.putImageData(image, 0, 0);
+    pen.drawImage(this.veil, 0, 0, this.width, this.height);
+  }
+
   // Contours in 0..1, kept with the data so that zooming only moves them.
   traced(line) {
     if (line.traced) return line.traced;
-    const d = this.data, g = d.grid, f = d.fields[line.field];
+    // A line may bring its own numbers and grid, and the values to draw.
+    const d = this.data, g = line.grid || d.grid, f = line.data ? unpack(line.data) : d.fields[line.field];
     let low = Infinity, high = -Infinity;
     for (const v of f.raw) if (v !== GAP) { if (v < low) low = v; if (v > high) high = v; }
     const real = [], first = Math.ceil((low * f.scale + f.offset) / line.step), last = Math.floor((high * f.scale + f.offset) / line.step);
-    for (let v = first; v <= last; v++) real.push(v * line.step);
+    if (line.values) real.push(...line.values); else for (let v = first; v <= last; v++) real.push(v * line.step);
     // A hair off whole numbers, so that no grid point sits exactly on a line.
     const found = contours(f.raw, g.columns, g.rows, real.map(v => (v - f.offset) / f.scale + 1e-3));
     return line.traced = real.map((value, n) => ({value, lines: found[n].map(l => {
@@ -244,6 +268,7 @@ class ChartMap {
     }
     this.paintFill();
     pen.imageSmoothingEnabled = true; pen.drawImage(this.fill, 0, 0, W, H);
+    if (this.data.veil) this.paintVeil(pen);
     pen.lineJoin = "round"; pen.lineCap = "butt";
     this.paintGrid(pen); this.paintBase(pen);
     const taken = [];
@@ -406,12 +431,12 @@ class ChartMap {
   }
 
   paintVectors(pen) {
-    const d = this.data, longest = d.views[this.chosen].vectors;
+    const d = this.data, longest = d.views[this.chosen].vectors, {east, north, grid} = d.arrows || {...d.fields, grid: d.grid};
     if (!longest) return;
-    const gap = Math.max(26, this.width / 28), g = d.grid;
+    const gap = Math.max(26, this.width / 28);
     pen.strokeStyle = pen.fillStyle = "rgba(11,11,11,.8)"; pen.lineWidth = 1.2;
     for (let y = gap / 2; y < this.height; y += gap) for (let x = gap / 2; x < this.width; x += gap) {
-      const [lat, lon] = this.ground(x, y), e = this.sample(d.fields.east, lat, lon), n = this.sample(d.fields.north, lat, lon);
+      const [lat, lon] = this.ground(x, y), e = this.sample(east, lat, lon, grid), n = this.sample(north, lat, lon, grid);
       if (!(Number.isFinite(e) && Number.isFinite(n))) continue;
       const t = this.view.turn(lon), s = gap * 1.15 / longest, dx = (e * Math.cos(t) - n * Math.sin(t)) * s, dy = -(e * Math.sin(t) + n * Math.cos(t)) * s, size = Math.hypot(dx, dy);
       if (size < 2) continue;
@@ -504,6 +529,6 @@ class ChartMap {
   }
 }
 
-const api = {ChartMap, contours, fit, lambert, unpack};
+const api = {ChartMap, contours, fit, lambert, unpack, veiled};
 if (typeof module !== "undefined") module.exports = api; else root.Charts = api;
 })(this);

@@ -60,7 +60,7 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
 6. **Trend: d(prog)/dt.** Successive runs at one valid time, split into timing, track and
    strength, set against the ensemble spread and the other model, and followed back toward
    the analysis. Scored on past forecasts with `evaluation/trends.py`: extending a
-   trend makes the forecast worse, but jumpiness hints at error. Later: scores for the European model.
+   trend makes the forecast worse, but jumpiness hints at error. Later: scores for wind, temperature and precipitation at the ground.
 7. **Impacts.** Where and when a forecast reaches levels that affect people, for each hazard above,
    how many ensemble members agree, and which feature is behind it. Now: each day
    at a place, with an icon, a blurb, the chart behind it, official warnings and how many ensemble
@@ -70,7 +70,11 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    model and places outside the Northeast in that record, rare storms before 2021, maps of precipitation type, and wind shear with instability for severe thunderstorms.
 8. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
-9. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
-   maps, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
+9. **Radar.** The latest echoes, carried ahead by their measured motion and the changing steering wind, and handed over to
+   the HRRR out to 12 hours. Doubtful echoes fade. Scored on past dates with `evaluation/radar.py`: the blend beats both
+   of its parts to 6 hours. Growth and decay are the main error left. Later: echo tops and lightning for growth, and
+   precipitation type.
+10. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
+   maps, radar, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
    zoom over a base map, and maps centered on a place. To come: the discussion reader and
    feature tracks inside it.

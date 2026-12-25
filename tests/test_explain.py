@@ -59,7 +59,7 @@ def panel(result, key):
 
 
 def test_every_diagnostic_has_a_reminder():
-    assert {"surface", "mixing", "trend"} | {s.key for s in SPECS} == set(REMINDERS)
+    assert {"surface", "mixing", "trend", "radar"} | {s.key for s in SPECS} == set(REMINDERS)
 
 
 @pytest.mark.parametrize("key, trough", [("waves", -80), ("ascent", -77), ("q_vector", -77),
