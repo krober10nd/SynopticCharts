@@ -1,0 +1,42 @@
+# Every Monday: adds the days since to the record of past forecasts, and redraws the README's charts from it.
+# Results go to the branch "record", as a single commit, so main and its history stay as they are.
+# The app looks there once a day. Days missed because a run failed are picked up by the next one.
+name: weekly-record
+on:
+  schedule:
+    - cron: "23 10 * * 1"
+  workflow_dispatch:
+concurrency: record
+permissions:
+  contents: write
+jobs:
+  grow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Fetch what was added before
+        run: |
+          mkdir record
+          if git ls-remote --exit-code origin refs/heads/record; then
+            git fetch --depth 1 origin record
+            git show FETCH_HEAD:added.npz > record/added.npz
+          fi
+      - run: python evaluation/past.py update record/added.npz
+      - run: python docs/make_charts.py record record record/added.npz | tee record/scores.txt
+      - name: Save to the record branch
+        run: |
+          cp docs/record.md record/README.md
+          cd record
+          git init -q -b record
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Record of past forecasts, $(date -u +%F)"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)" push -q --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" record
+        env:
+          TOKEN: ${{ github.token }}

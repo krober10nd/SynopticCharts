@@ -5,6 +5,9 @@
     python evaluation/similar.py rates     # plain hit rates over every day
     python evaluation/similar.py swings    # how much rates stray from year to year
 
+Add the name of a file of later days (``past.py update``) to take those in too. ``docs/make_charts.py``
+draws ``rates`` and ``test`` for the README every week.
+
 Settled before any result was seen:
 
 * CHOICES in ``synoptic_charts/past.py`` come from ``choose``, by the Brier score, each
@@ -13,6 +16,8 @@ Settled before any result was seen:
 * Only forecasts where the hazard was IN PLAY count; calling a calm day calm is easy.
 * Two rivals: how often the hazard happens at that time of year, and the plain hit
   rate ("when the GFS says 40 kt, it happens this often"), which ignores by how much.
+* A hazard counts if it happened within 40 km and 6 hours (``past.WITHIN``). The first test, in December 2026,
+  asked for an exact match; the matching was not chosen again when that changed.
 * Ranges here come from resampling storms, since airports and days in one are not independent.
 """
 
@@ -42,6 +47,7 @@ TRIED = {
     "hot": [("felt high",), ("felt high", "season"), ("felt high", "high")],
 }
 STORMS = [15, 30, 60, 120]
+WIDER = [(0, 0), (40, 6), (80, 12)]  # km and hours
 
 
 def cases(a, hazard: str, begin: int, end: int, most: int, seed=0) -> np.ndarray:
@@ -95,19 +101,44 @@ def logit(p):
     return np.log(p / (1 - p))
 
 
-def rates(a) -> None:
-    """How often it happened when said, and was said when it happened, over every day."""
-    said = past.said_so(a.said)
-    print("right = happened when said; caught = said when it happened; then airport-days and storms behind each")
-    for hazard, name in HAZARDS.items():
-        out = []
-        for k in (0, 1, 2, 3):
-            known = np.isfinite(a.happened[hazard])
-            s, h = said[hazard][k] & known, (a.happened[hazard] == 1) & known
-            count = lambda x: past.separate(np.argwhere(x)[:, 0]).max() + 1 if x.any() else 0  # noqa: E731
-            r, c = interval(h[s].astype(float), np.argwhere(s)[:, 0]), interval(s[h].astype(float), np.argwhere(h)[:, 0])
-            out.append(f"{a.ahead[k]}: right {h[s].mean():.0%} ({r[0]:.0%}-{r[1]:.0%}; {s.sum()}/{count(s)}) caught {s[h].mean():.0%} ({c[0]:.0%}-{c[1]:.0%}; {h.sum()}/{count(h)})")
-        print(f"{name:24s}", " | ".join(out))
+def by_luck(happens: np.ndarray, a) -> np.ndarray:
+    """(day, airport): how often something happens there within 30 days of that time of year."""
+    apart = np.abs(np.arange(1, 367)[:, None] - a.season[None])
+    near = np.minimum(apart, 365.25 - apart) <= 30
+    known = np.isfinite(happens)
+    often = (near @ np.nan_to_num(happens)) / np.maximum(near @ known.astype(float), 1)
+    return often[a.season.astype(int) - 1]
+
+
+def rates(a) -> dict:
+    """How often it happened when said, and was said when it happened, over every day.
+
+    A forecast at an airport is right if it happened within the distance and time. What happened at an
+    airport is caught if it was said within them. The wider they are, the more is right by luck, so
+    that is given too: what the same count gives for any day at that time of year.
+
+    Returns {(km, hours): {hazard: {days ahead: {"right" or "caught": (share, low, high, storms, by luck)}}}}.
+    """
+    found = {}
+    said, count = past.said_so(a.said), lambda x: int(past.separate(np.argwhere(x)[:, 0]).max()) + 1 if x.any() else 0
+    print("right = happened when said; caught = said when it happened; then airport-days and storms behind each, and by luck")
+    for km, hours in WIDER if a.near else WIDER[:1]:
+        print(f"\nWithin {km} km and {hours} hours" if km else "\nExactly there and that day")
+        here = found[km, hours] = {}
+        for hazard, name in HAZARDS.items():
+            out, here[hazard] = [], {}
+            seen = a.nearby("seen", hazard, km, hours) if km else a.exactly[hazard]
+            for k, ahead in enumerate(a.ahead):
+                told = a.nearby("said", hazard, km, hours)[k] if km else said[hazard][k].astype(float)
+                s = said[hazard][k] & np.isfinite(seen) & np.isfinite(a.said["gust"][k])
+                h = (a.exactly[hazard] == 1) & np.isfinite(told)
+                line = here[hazard][ahead] = {}
+                for what, value, cases in (("right", seen, s), ("caught", told, h)):
+                    low, high = interval(value[cases].astype(float), np.argwhere(cases)[:, 0])
+                    line[what] = (float(value[cases].mean()), low, high, count(cases), float(by_luck(value, a)[cases].mean()))
+                    out.append(f"{ahead if what == 'right' else ''}{': ' if what == 'right' else ''}{what} {line[what][0]:.0%} ({low:.0%}-{high:.0%}; {cases.sum()}/{count(cases)}; luck {line[what][4]:.0%})")
+            print(f"{name:24s}", " | ".join(" ".join(out[n : n + 2]) for n in range(0, len(out), 2)))
+    return found
 
 
 def swings(a, years, show=True, most=900) -> dict:
@@ -136,7 +167,9 @@ def swings(a, years, show=True, most=900) -> dict:
     return out
 
 
-def test(a, most=4000) -> None:
+def test(a, most=4000) -> dict:
+    """Returns for each hazard its storms and, for each band of rates, (said, happened, low, high, storms)."""
+    found = {}
     split = (SPLIT - a.first).days
     past.SWINGS.update(swings(a, [2021, 2022, 2023, 2024], show=False))
     print("Swings before 2025:", {k: round(v, 2) for k, v in past.SWINGS.items()})
@@ -171,6 +204,7 @@ def test(a, most=4000) -> None:
         for k in ("hit rate", "season"):
             low, high = interval(miss[k] - miss["similar"], days)
             print(f"    better than {k} by {(miss[k] - miss['similar']).mean():+.4f} ({low:+.4f} to {high:+.4f})")
+        found[hazard] = {"storms": int(past.separate(rows[:, 1]).max()) + 1, "bands": []}
         print("  said > happened:")
         for low, high in ((0, .1), (.1, .3), (.3, .5), (.5, .7), (.7, .9), (.9, 1.01)):
             i = (q >= low) & (q < high)
@@ -179,21 +213,17 @@ def test(a, most=4000) -> None:
                 band = np.mean([[x.low, x.high] for x, e in zip(m, enough) if e and low <= x.rate < high], axis=0)
                 print(f"    {q[i].mean():4.0%} (range given {band[0]:.0%} to {band[1]:.0%}) > {t[i].mean():4.0%} ({r[0]:.0%} to {r[1]:.0%})"
                       f"  n={i.sum()}, {past.separate(days[i]).max() + 1} storms")
+                found[hazard]["bands"].append((q[i].mean(), t[i].mean(), *r, int(past.separate(days[i]).max()) + 1))
         if hazard in ("wind", "snow", "downpour"):
             quantity = {"wind": "gust", "snow": "snowfall", "downpour": "rain"}[hazard]
             inside = [(lambda s: s[0] <= a.seen[quantity][d, n] <= s[1])(x.spread(a, quantity)) for x, e, (_, d, n) in zip(m, enough, rows)
                       if e and np.isfinite(a.seen[quantity][d, n])]
             print(f"  observed {quantity} inside the 8 in 10 range: {np.mean(inside):.0%} of {len(inside)}")
+    return found
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["choose"]:
-        choose(past.archive())
-    elif sys.argv[1:] == ["rates"]:
-        rates(past.archive())
-    elif sys.argv[1:] == ["swings"]:
-        swings(past.archive(), range(2021, 2027))
-    elif sys.argv[1:] == ["test"]:
-        test(past.archive())
-    else:
+    acts = {"choose": choose, "rates": rates, "test": test, "swings": lambda a: swings(a, range(2021, a.last.year + 1))}
+    if len(sys.argv) not in (2, 3) or sys.argv[1] not in acts:
         sys.exit(__doc__)
+    acts[sys.argv[1]](past.Archive(added=sys.argv[2] if len(sys.argv) == 3 else None))
