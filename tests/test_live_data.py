@@ -412,11 +412,11 @@ def test_radar(config, when):
 
     begun = time.time()
     scene = R.make_scene(config.cache_dir / "radar", config, when, archived=when is not None)
-    print("RADAR", scene.time, "GFS", scene.around.cycle, "HRRR", scene.hrrr, "echo cover", (scene.images[-1] >= 20).mean().round(4), round(time.time() - begun), "s")
+    print("RADAR", scene.time, "GFS", scene.around.cycle, "HRRR", scene.model and scene.model.run, "echo cover", (scene.images[-1] >= 20).mean().round(4), round(time.time() - begun), "s")
     begun = time.time()
     R.make_scene(config.cache_dir / "radar", config, when, archived=when is not None)
-    print("RADAR again, with the mosaics kept:", round(time.time() - begun), "s")
-    assert scene.hindsight is not None and scene.hrrr is not None
+    print("RADAR again, with the downloads kept:", round(time.time() - begun), "s")
+    assert scene.hindsight is not None and scene.model is not None and scene.minutes == R.MINUTES
     seen = (scene.images[-1] > R.UNSEEN).mean()
     print("RADAR covered", seen.round(2), "motion decided by radar over", (scene.trust > 0.5).mean().round(2))
     assert 0.4 < seen < 0.95 and np.hypot(*scene.motion).max() < 90

@@ -104,6 +104,9 @@ function contours(raw, columns, rows, levels) {
   });
 }
 
+// How much a color is washed out when it is this many percent sure. Even the least sure stays visible.
+const veiled = sure => 0.8 * (1 - Math.max(0, Math.min(1, (sure - 5) / 80)));
+
 class ChartMap {
   constructor(box, events) {
     this.box = box; this.events = events || {};
@@ -215,6 +218,24 @@ class ChartMap {
     pen.putImageData(image, 0, 0);
   }
 
+  // Washes the colors toward the color of nothing where they are doubtful: {data, grid}, percent sure.
+  // Empty areas already have that color, so only what is drawn there grows pale.
+  paintVeil(pen) {
+    const {data, grid} = this.data.veil, w = Math.max(2, Math.round(this.width / 4)), h = Math.max(2, Math.round(this.height / 4));
+    unpack(data);
+    this.veil = this.veil || document.createElement("canvas");
+    this.veil.width = w; this.veil.height = h;
+    const c = this.data.colors[0], brush = this.veil.getContext("2d"), image = brush.createImageData(w, h), out = image.data;
+    const rgb = [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
+    for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p += 4) {
+      const [lat, lon] = this.ground((x + 0.5) * this.width / w, (y + 0.5) * this.height / h), sure = this.sample(data, lat, lon, grid);
+      out[p] = rgb[0]; out[p + 1] = rgb[1]; out[p + 2] = rgb[2];
+      out[p + 3] = Number.isFinite(sure) ? 255 * veiled(sure) : 0;
+    }
+    brush.putImageData(image, 0, 0);
+    pen.drawImage(this.veil, 0, 0, this.width, this.height);
+  }
+
   // Contours in 0..1, kept with the data so that zooming only moves them.
   traced(line) {
     if (line.traced) return line.traced;
@@ -247,6 +268,7 @@ class ChartMap {
     }
     this.paintFill();
     pen.imageSmoothingEnabled = true; pen.drawImage(this.fill, 0, 0, W, H);
+    if (this.data.veil) this.paintVeil(pen);
     pen.lineJoin = "round"; pen.lineCap = "butt";
     this.paintGrid(pen); this.paintBase(pen);
     const taken = [];
@@ -507,6 +529,6 @@ class ChartMap {
   }
 }
 
-const api = {ChartMap, contours, fit, lambert, unpack};
+const api = {ChartMap, contours, fit, lambert, unpack, veiled};
 if (typeof module !== "undefined") module.exports = api; else root.Charts = api;
 })(this);

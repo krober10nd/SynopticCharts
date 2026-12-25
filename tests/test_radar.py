@@ -46,7 +46,9 @@ def scene(series):
     images, times, flow = series
     shape = (len(flow.times), *R.LATS.shape)
     around = R.Surroundings(NOW - timedelta(hours=6), flow, {k: np.full(shape, 0.2) for k in ("ascent", "q_vector", "frontogenesis")})
-    model = (NOW - timedelta(hours=1), [NOW + timedelta(hours=n) for n in range(5)], [R.as_dbz(R.coarser(images[12 + 6 * min(n, 3)])) for n in range(5)])
+    # A model that is right for 3 hours, and then has the echoes stay.
+    hourly = np.stack([R.coarser(images[12 + 6 * min(n, 3)]).astype(np.int8) for n in range(14)])
+    model = R.Model(NOW - timedelta(hours=1), [NOW + timedelta(hours=n) for n in range(14)], hourly)
     return R.work_out(images[:13], times[:13], around, model)
 
 
@@ -69,7 +71,7 @@ def test_a_changing_flow_beats_a_fixed_one_and_both_beat_standing_still(series, 
     images, _, flow = series
     truth = R.coarser(images[30])  # 3 hours ahead
     fixed = R.trace_back(scene.motion, flow, NOW, 18, evolve=False)[-1]
-    carried, held = (R.look_up(images[12], b, LAT, LON, STEP) for b in (scene.back[-1], fixed))
+    carried, held = (R.look_up(images[12], b, LAT, LON, STEP) for b in (scene.back[17], fixed))
     inside = np.s_[175:700, 375:1375]
     scores = [R.overlap(R.coarser(m.astype(np.int8))[inside], truth[inside]) for m in (carried, held, images[12])]
     assert scores[0] > 0.6 and scores[0] > scores[1] + 0.15 and scores[1] > scores[2]
@@ -111,13 +113,13 @@ def test_paths_are_second_order_on_the_sphere():
 def test_forward_paths_undo_backward_ones(scene):
     lat, lon = np.array([36.0, 41.0, 44.0]), np.array([-100.0, -88.0, -80.0])
     there = R.trace_forward(lat, lon, scene.motion, scene.around.flow, NOW, 18)[-1]
-    i, j = (R.sample(b, there[:, 0], there[:, 1]) for b in scene.back[-1])
+    i, j = (R.sample(b, there[:, 0], there[:, 1]) for b in scene.back[17])
     assert np.abs(R._distance_km(lat, lon, there[:, 0] + i, there[:, 1] + j)).max() < 6
     assert R._distance_km(lat, lon, there[:, 0], there[:, 1]).min() > 150
 
 
 def test_what_comes_from_outside_is_unknown(scene, series):
-    late = R.look_up(series[0][12], scene.back[-1], LAT, LON, STEP)
+    late = R.look_up(series[0][12], scene.back[17], LAT, LON, STEP)
     assert (late[600:1200, :50] == UNSEEN).all()  # the wind is from the west
     assert not (late[600:1200, 1500:2000] == UNSEEN).any()
 
@@ -136,21 +138,71 @@ def test_chances(level):
     image = np.full((875, 1750), float(CLEAR), np.float32)
     image[300:500, 600:900] = 50
     image[:, 1500:] = np.nan
-    share = R.share_nearby(image, level, 40)
-    for hours in (1, 2, 3):
+    model = np.where(np.isnan(image), 50, image)
+    for hours in (1, 2, 3, 6, 12):
+        share = R.share_nearby(model, level, R.model_spread_km(hours))
         p = R.chance(image, share, level, hours)
         alone = R.chance(image, None, level, hours)
-        middle = sum(np.interp(hours, R.HOURS, w) for w in R.BLEND[level][:2])
-        assert p[400, 750] == pytest.approx(min(middle, 1), abs=0.01) and p[100, 200] == 0
-        assert np.isnan(p[400, 1600]) and 0 < p[400, 903] < p[400, 890]
-        assert alone[400, 750] < p[400, 750]  # less sure without the second opinion
+        at = lambda w: float(np.interp(hours, R.HOURS, w))  # noqa: E731, B023
+        assert p[200, 375] == pytest.approx(sum(at(w) for w in R.BLEND[level]["both"]), abs=0.02) and p[50, 100] < 1e-3
+        assert alone[200, 375] == pytest.approx(at(R.BLEND[level]["carried"]), abs=0.02) and alone[200, 375] < p[200, 375]
+        # Where carried echoes would come from out of view there is only the model, and without it nothing.
+        assert p[200, 850] == pytest.approx(at(R.BLEND[level]["model"]), abs=0.03) and np.isnan(alone[200, 850])
+        assert 0 < p[200, 451] < p[200, 440]
 
 
-def test_a_missing_model_is_said_and_survived(series, scene):
+def test_weights_hand_over_without_jumps():
+    for w in R.BLEND.values():
+        own, theirs = w["both"]
+        assert len(own) == len(theirs) == len(w["carried"]) == len(w["model"]) == len(R.HOURS) == len(R.SPREAD_KM)
+        assert all(np.diff(own) <= 0) and own[-1] < 0.2 < 0.5 < theirs[-1]
+    assert all(np.diff(R.IN_PICTURE[1]) < 0) and R.IN_PICTURE[1][-1] == 0
+    assert R.MINUTES[: R.AHEAD] == list(range(10, 181, 10)) and all(np.diff(R.MINUTES) > 0)
+
+
+def test_the_picture_goes_from_radar_to_the_model(series, scene):
+    images, _, _ = series
+    axes = R.FINE_LAT, R.FINE_LON
+    inside = np.s_[175:700, 375:1375]
+    carried, first = R.look_up(R.coarser(images[12]), scene.back[0], *axes, R.FINE), scene.picture(0, *axes)
+    assert R.overlap(first[inside], carried[inside]) > 0.9
+    last = scene.picture(len(scene.minutes) - 1, *axes)
+    np.testing.assert_allclose(last[inside], scene.model.images[12][inside], atol=1)
+
+
+def test_a_blend_keeps_the_strengths_of_its_parts():
+    y, x = np.mgrid[0:875, 0:1750]
+    storm = lambda j: np.where(np.hypot(y - 400, x - j) < 60, 60 - np.hypot(y - 400, x - j), CLEAR).astype(np.int8)  # noqa: E731
+    parts = [(0.5, storm(800)), (0.5, storm(850))]
+    mean = R.average(parts)
+    curve = R.strengths(parts)
+    shown = np.interp(mean, R.CURVE, curve)
+    for level in (20, 35, 45):
+        real = (parts[0][1] >= level).sum()
+        assert (shown >= level).sum() == pytest.approx(real, rel=0.08)
+    assert (mean >= 45).sum() < 0.4 * (parts[0][1] >= 45).sum()  # what plain averaging would do
+    assert (np.diff(curve) >= 0).all()
+
+
+def test_hours_of_the_model_are_moved_to_the_time_between_them(series, scene):
+    """Halfway between two hours, both are carried to the same place."""
+    images, _, flow = series
+    hourly = np.stack([R.coarser(images[12 + 6 * n]).astype(np.int8) for n in range(4)])
+    model = R.Model(NOW, [NOW + timedelta(hours=n) for n in range(4)], hourly)
+    truth = R.coarser(images[21])[175:700, 375:1375]  # 90 minutes ahead
+    parts = R.model_parts(model, flow, NOW + timedelta(minutes=90), R.FINE_LAT, R.FINE_LON)
+    assert [w for w, _ in parts] == [0.5, 0.5]
+    for _, image in parts:
+        # The model's wind alone, so its propagation (28 km an hour here) is missed by half an hour's worth.
+        assert R.overlap(image[175:700, 375:1375], truth) > R.overlap(hourly[1][175:700, 375:1375], truth)
+
+
+def test_without_the_model_it_stops_at_three_hours(series, scene):
     images, times, _ = series
     alone = R.work_out(images[6:13], times[6:13], scene.around)
-    assert alone.hrrr is None and alone.hindsight is None
-    assert R.view(alone, place_region(41, -90, 250))["check"] is None
+    assert alone.model is None and alone.hindsight is None and alone.minutes == list(range(10, 181, 10))
+    found = R.view(alone, place_region(41, -90, 250))
+    assert found["check"] is None and found["hrrr"] is None and len(found["frames"]) == 25
 
 
 def test_echo_areas_are_found_and_bands_divided():
@@ -189,7 +241,10 @@ def test_growth_follows_its_signs():
 def test_a_scene_survives_storage(scene, tmp_path):
     R.save_scene(scene, tmp_path / "scene.npz")
     again = R.load_scene(tmp_path / "scene.npz")
-    assert (again.time, again.times, again.hrrr, again.around.cycle) == (scene.time, scene.times, scene.hrrr, scene.around.cycle)
+    assert (again.time, again.times, again.minutes, again.around.cycle) == (scene.time, scene.times, scene.minutes, scene.around.cycle)
+    assert (again.model.run, again.model.times) == (scene.model.run, scene.model.times)
+    np.testing.assert_array_equal(again.model.images, scene.model.images)
+    np.testing.assert_array_equal(again.picture(20, R.FINE_LAT, R.FINE_LON), scene.picture(20, R.FINE_LAT, R.FINE_LON))
     for name in ("images", "back", "hindsight"):
         np.testing.assert_array_equal(getattr(again, name), getattr(scene, name))
     np.testing.assert_allclose(again.motion, scene.motion, atol=1e-4)
@@ -200,10 +255,10 @@ def test_what_the_page_gets(scene, series):
     found = R.view(scene, place_region(41.0, -88.0, 400))
     json.dumps(found, allow_nan=False)
     minutes = [f["minutes"] for f in found["frames"]]
-    assert minutes == list(range(-60, 181, 10))
+    assert minutes == list(range(-60, 1, 10)) + R.MINUTES
     cells = found["grid"]["rows"] * found["grid"]["columns"]
-    assert cells <= 1.1 * R.MOST_CELLS and len(found["chances"]["20"]) == 18
-    assert len(found["place"]["dbz"]) == 25 and len(found["place"]["chance20"]) == 18
+    assert cells <= 1.1 * R.MOST_CELLS and len(found["chances"]["20"]) == 30
+    assert len(found["place"]["dbz"]) == 37 and len(found["place"]["chance20"]) == 30
     assert found["check"]["forecast"] > found["check"]["still"]
     assert found["echoes"]
     for e in found["echoes"]:
