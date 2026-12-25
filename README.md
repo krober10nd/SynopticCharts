@@ -77,21 +77,23 @@ words are assembled from the same numbers the charts draw; no language model is 
 
 ![Wind mixing centered on Montauk, with the low-level temperature and wind profile there](docs/images/place.png)
 
-**Radar.** The last hour of radar over the lower 48, and the same echoes carried ahead 3 hours.
+**Radar.** The last hour of radar over the lower 48, then a forecast for 12 hours: the same echoes carried ahead, handed over
+gradually to the High-Resolution Rapid Refresh (HRRR), NOAA's hourly 3 km model. It is half and half at 3 hours, and the HRRR alone from 8.
 
 - Echo motion is measured from the radar and split in two: the model's steering wind, and
   propagation. The steering changes along the way; the propagation goes with the echo.
 - Each main echo area says what moves it, how that will change, and whether past areas like it grew or faded.
-- With a place chosen, it says when echoes would arrive or clear, with a chance every 10 minutes. The chances also
-  use the High-Resolution Rapid Refresh (HRRR), NOAA's hourly 3 km model.
+- Echoes fade where they are unlikely to be there, so the picture grows paler with time. One soft cone shows how far off the
+  chosen echo area may be. "Fade what is doubtful" turns the fading off.
+- With a place chosen, it says when echoes would arrive or clear, with the chances over the 12 hours.
 - Draw the echo motion, steering wind or propagation as arrows, and rising air, Q-vector forcing or
   frontogenesis as lines.
 - "An hour ago" shows how well the method did here in the last hour, against leaving the echoes in place.
 
-It updates every 10 minutes while you look at it, and downloads nothing otherwise: about 30 MB at first, then
-about 10 MB each time.
+It updates every 10 minutes while you look at it, and downloads nothing otherwise: about 50 MB at first, then
+a few MB each time, and about 20 MB when a new HRRR run is out.
 
-![Radar over the Northeast on Christmas Eve 2026, with numbered echo areas, their paths over 3 hours, and the chances at Glen Cove.](docs/images/radar.jpg)
+![Radar over the Northeast on Christmas Eve 2026, with numbered echo areas, their paths over 3 hours, and the chances at Glen Cove, 3 hours ahead.](docs/images/radar.jpg)
 
 **Trend.** d(prog)/dt: the last nine runs of the American and European models and the American
 ensemble mean, all valid at one time. The maps show the change since the previous or first run,
@@ -118,7 +120,7 @@ it says so.
 | European Centre (ECMWF), open data | Maps, Trend, charts, videos | 240 hours (120 in the app) |
 | Global Ensemble Forecast System (GEFS), 31 members | Ask, Trend | 120 hours |
 | Multi-Radar Multi-Sensor mosaics (MRMS) | Radar | The last 2 hours |
-| High-Resolution Rapid Refresh (HRRR) | Chances in Radar | 3 hours |
+| High-Resolution Rapid Refresh (HRRR) | Radar | 12 hours |
 
 Regions: `CONUS` (the lower 48), `NORTHEAST`, `SOUTHEAST`, `MIDWEST`, `SOUTH_CENTRAL`, `WEST`.
 
@@ -136,7 +138,7 @@ synoptic-charts ask --cycle 2026122200 --max-lead 84 --output ask.html
 # Successive runs compared at one time
 synoptic-charts trend --cycle 2026122200 --lead-time 60 --output trend.html
 
-# The last hour of radar and the next three hours; add --time 202307260003 for a past case
+# The last hour of radar and the next twelve hours; add --time 202307260003 for a past case
 synoptic-charts radar --place "Glen Cove, NY" --radius 400 --output radar.html
 
 # Wind mixing against observed gusts, after a storm
@@ -168,11 +170,12 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
 
 ## How far to trust it
 
-- **Radar.** On 96 past dates kept for testing, carried echoes beat the HRRR out to 3 hours (overlap 0.45, 0.33
-  and 0.25 at 1, 2 and 3 hours, against 0.24, 0.23 and 0.22) and lost to it at 4, so the forecast stops at 3. Letting the
-  flow change helped only slightly; most of the error is echoes growing, fading and forming. Chances of 20 dBZ came true as
-  often as said. Chances of 35 dBZ above one half are too high beyond an hour. Composite reflectivity
-  aloft does not always reach the ground. Scores are in [evaluation/radar.py](evaluation/radar.py).
+- **Radar.** On 96 past dates kept for testing, the blend beat both carried echoes and the HRRR out to 6 hours. Its overlap
+  with what radar then showed was 0.46, 0.35, 0.29 and 0.25 at 1 to 4 hours, against 0.45, 0.33, 0.25 and 0.21 for
+  carried echoes and 0.25, 0.23, 0.22 and 0.22 for the HRRR. Letting the flow change on the way helped only
+  slightly. Chances of 20 dBZ came true about as often as said to 4 hours; after that, those above one half were 5 to
+  15 points too high. Chances of 35 dBZ above one half are too high from 2 hours on. Composite reflectivity aloft does not always reach the
+  ground. Scores are in [evaluation/radar.py](evaluation/radar.py).
 - **Dynamics.** Written here in NumPy and SciPy, and tested for second-order accuracy against
   exact solutions on the sphere.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a

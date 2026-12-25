@@ -73,3 +73,9 @@ def test_a_saddle_does_not_cross():
     (lines,) = trace((x - 10.3) * (y - 9.7) * 50, [0.5])
     points = np.concatenate([np.reshape(line, (-1, 2)) for line in lines])
     assert len(lines) == 2 and len(points) > 30
+
+
+def test_the_less_sure_the_paler():
+    washed = node("console.log(JSON.stringify(D.map(M.veiled)))", [0, 10, 30, 50, 70, 90, 100])
+    assert washed == sorted(washed, reverse=True) and washed[-1] == 0 and washed[-2] == 0
+    assert 0.6 < washed[0] <= 0.8  # even the least sure can still be seen

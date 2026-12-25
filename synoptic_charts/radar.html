@@ -17,6 +17,7 @@ label { display:grid; gap:2px; font-size:.85rem; color:var(--soft); }
 select, button { font:inherit; color:var(--ink); background:#fff; border:1px solid #8c8b86; border-radius:6px; padding:6px 12px; min-height:44px; cursor:pointer; }
 button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
 :is(select, button, input, summary):focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+.tick { display:flex; align-items:center; gap:8px; min-height:44px; font-size:1rem; color:var(--ink); cursor:pointer; } .tick input { width:20px; height:20px; accent-color:var(--ink); }
 .time { display:grid; grid-template-columns:44px 230px 1fr; gap:0 14px; align-items:center; margin-bottom:10px; }
 #play { padding:0; } #when { font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; } #when small { display:block; font-weight:400; color:var(--soft); font-size:.85rem; }
 .track { position:relative; padding-bottom:20px; } input[type=range] { width:100%; margin:0; min-height:36px; accent-color:var(--ink); display:block; }
@@ -53,6 +54,7 @@ summary { cursor:pointer; font-weight:600; padding:10px 0; min-height:44px; } dl
 <div class="group" role="group" aria-label="Map" id="kinds"></div>
 <label>Arrows<select id="arrows"><option value="">None</option><option value="motion">Echo motion</option><option value="steering">Steering wind</option><option value="propagation">Propagation</option></select></label>
 <label>Lines<select id="lines"><option value="">None</option><option value="ascent">Rising and sinking air, 700 mb</option><option value="q_vector">Q-vector forcing, 700 mb</option><option value="frontogenesis">Frontogenesis, 850 mb</option></select></label>
+<label class="tick"><input id="fade" type="checkbox"> Fade what is doubtful</label>
 </div>
 <div class="time"><button id="play" type="button" aria-label="Play">▶</button><div id="when" aria-live="off"></div><div class="track"><input id="step" type="range" min="0" step="1" aria-label="Time"><div id="ticks"></div></div></div>
 <div class="layout">
@@ -84,7 +86,7 @@ const svg = (tag, at, text) => { const n = document.createElementNS("http://www.
 const inApp = window.parent !== window;
 if (inApp) document.body.className = "inside";
 let data = null, place = null, chosen = 0, at = 0, playing = 0, now = 0;
-const state = {kind: "radar", arrows: "", lines: ""};
+const state = {kind: "radar", arrows: "", lines: "", fade: true};
 try { Object.assign(state, JSON.parse(localStorage.getItem("radar"))); } catch (e) { /* nothing kept */ }
 const keep = () => { try { localStorage.setItem("radar", JSON.stringify(state)); } catch (e) { /* not kept */ } };
 const clock = t => new Date(t).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}), utc = t => new Date(t).toISOString().slice(11, 16) + " UTC";
@@ -105,9 +107,12 @@ const chart = new Charts.ChartMap(el("map"), {
 });
 // Chances are only for later; the past was seen.
 const showing = () => ahead() ? state.kind : "radar";
+// Single echo areas are followed for 3 hours; after that they have changed too much to be the same ones.
+const FOLLOWED = 180, step = () => Math.min(18, Math.max(0, Math.round(frame().minutes / 10))), followed = () => frame().minutes >= 0 && frame().minutes <= FOLLOWED;
+const hours = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60 ? m % 60 + " min" : "");
 
 function sheet() {
-  const kind = showing(), f = frame(), chance = kind !== "radar", n = f.minutes / 10 - 1;
+  const kind = showing(), f = frame(), chance = kind !== "radar", n = at - now - 1;
   const lines = [];
   if (state.lines) {
     const lift = data.lift, k = lift.minutes.reduce((best, m, i) => Math.abs(m - f.minutes) < Math.abs(lift.minutes[best] - f.minutes) ? i : best, 0), field = lift[state.lines][k], step = LIFT[state.lines][3];
@@ -118,17 +123,19 @@ function sheet() {
     lines.push(...made);
   }
   const arrows = state.arrows && data.arrows[state.arrows];
-  return {title: "Radar", grid: chance ? data.chance_grid : data.grid, fields: {shown: chance ? data.chances[kind][n] : f},
+  // Pale where the chance of 20 dBZ is small. The chances themselves are not faded.
+  const veil = state.fade && ahead() && !chance ? {data: data.chances["20"][n], grid: data.chance_grid} : null;
+  return {title: "Radar", veil, grid: chance ? data.chance_grid : data.grid, fields: {shown: chance ? data.chances[kind][n] : f},
     views: [{field: "shown", vectors: arrows ? {motion: 50, steering: 50, propagation: 30}[state.arrows] : 0}], arrows,
     lines, levels: chance ? data.chance_levels : data.levels, colors: chance ? BLUES : data.colors};
 }
 
 function draw() {
   const f = frame(), kind = showing(), chance = kind !== "radar";
-  chart.avoid = data.echoes.map(e => e.path[Math.max(0, f.minutes / 10)]).filter(Boolean).concat(place ? [[place.lat, place.lon]] : []);
+  chart.avoid = (followed() ? data.echoes.map(e => e.path[step()]) : []).concat(place ? [[place.lat, place.lon]] : []);
   chart.show(sheet(), 0, []);
   el("step").value = at; el("step").setAttribute("aria-valuetext", clock(f.at) + (ahead() ? ", forecast" : ", observed"));
-  const note = make("small", (ahead() ? "Forecast, " + (f.minutes >= 60 ? Math.floor(f.minutes / 60) + " h " : "") + (f.minutes % 60 ? f.minutes % 60 + " min" : "") + " ahead" : f.minutes === 0 ? "Observed, the latest" : "Observed") + " · " + utc(f.at));
+  const note = make("small", (ahead() ? "Forecast, " + hours(f.minutes).trim() + " ahead" : f.minutes === 0 ? "Observed, the latest" : "Observed") + " · " + utc(f.at));
   el("when").replaceChildren(clock(f.at), note);
   el("stamp").textContent = (ahead() ? "Forecast for " : "Observed ") + clock(f.at); el("stamp").classList.toggle("ahead", ahead());
   chart.canvas.setAttribute("aria-label", "Map of radar echoes, " + (ahead() ? "forecast for " : "observed at ") + clock(f.at) + ". " + data.echoes.map(e => e.name + ". " + e.text).join(" "));
@@ -143,29 +150,43 @@ function draw() {
   el("key").replaceChildren(...key);
   el("caption").textContent = (chance ? "Chance of " + kind + " dBZ or more at each point at this time, from the carried echoes" + (data.hrrr ? " and the HRRR model" : " alone, as the HRRR could not be reached") + ". "
     : state.kind !== "radar" ? "Chances are shown for times ahead. This is what radar saw. "
-    : ahead() ? "Echoes now on radar, carried along. They keep their strength here; real ones grow and fade, and new ones form. " : "Strongest echo in each column. ")
-    + "Gray: no radar coverage" + (ahead() && !chance ? ", or echo that would come from outside it" : "") + "." + (data.echoes.length ? " Lines: paths over 3 hours, with a dot each hour. Dashed: the brighter part of the chosen area. Dotted circle: how far off to allow." : "");
+    : !ahead() ? "Strongest echo in each column. "
+    : !data.hrrr ? "Echoes now on radar, carried along. They keep their strength here; real ones grow and fade, and new ones form. "
+    : f.minutes < 480 ? "Echoes now on radar, carried along and blended into the HRRR model: " + mostly(f.minutes) + ". " : "From the HRRR model. ")
+    + (kind === "radar" && state.fade && ahead() ? "The paler an echo, the less sure it is to be there. " : "") + "Gray: not known."
+    + (data.echoes.length && followed() ? " Lines: paths over 3 hours, with a dot each hour. Shaded: how far off the chosen one may be. Dashed: its brighter part." : "");
   strip(); overlay();
 }
 
+const mostly = m => { const own = [[0, 1], [60, 0.85], [120, 0.65], [180, 0.5], [240, 0.4], [300, 0.3], [360, 0.2], [480, 0]], k = own.findIndex(p => p[0] >= m), [a, b] = [own[Math.max(0, k - 1)], own[k]], w = a === b ? a[1] : a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]); return Math.round(w * 20) * 5 + "% radar here"; };
 // Paths, outlines and pins, which follow the map as it moves.
 function overlay() {
   if (!data || !chart.width) return;
   const held = [...document.querySelectorAll(".pin")].indexOf(document.activeElement);
   document.querySelectorAll(".pin, .here").forEach(n => n.remove());
   el("fit").hidden = chart.k <= 1.001;
-  const layer = el("over"), parts = [], n = Math.max(0, frame().minutes / 10), past = frame().minutes < 0;
+  const layer = el("over"), parts = [], n = step(), past = frame().minutes < 0;
   layer.setAttribute("viewBox", "0 0 " + chart.width + " " + chart.height);
   const points = list => list.map(([lat, lon]) => chart.screen(lat, lon).map(v => v.toFixed(1)).join(",")).join(" ");
   const twice = (tag, shape, width, dash) => { for (const [w, c] of [[width + 2.5, "#fff"], [width, "#0b0b0b"]]) parts.push(svg(tag, {...shape, fill: "none", stroke: c, "stroke-width": w, "stroke-linejoin": "round", ...(dash ? {"stroke-dasharray": dash} : {})})); };
   const put = (node, lat, lon) => { const [x, y] = chart.screen(lat, lon); if (x < 0 || y < 0 || x > chart.width || y > chart.height) return; node.style.left = x + "px"; node.style.top = y + "px"; el("map").append(node); };
-  data.echoes.forEach((e, i) => {
+  // One soft cone, for the chosen area: how far off it may be, wider the farther ahead.
+  const picked = data.echoes[chosen];
+  if (picked && frame().minutes <= FOLLOWED) {
+    const at = picked.path.map(([lat, lon]) => chart.screen(lat, lon)), left = [], right = [], wide = k => Math.max(k ? 6 : 0, data.spread[k] / chart.scale);
+    at.forEach(([x, y], k) => {
+      const [a, b] = [at[Math.max(0, k - 1)], at[Math.min(at.length - 1, k + 1)]], long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / long, dy = (b[1] - a[1]) / long, r = wide(k);
+      left.push([x + dy * r, y - dx * r]); right.unshift([x - dy * r, y + dx * r]);
+    });
+    const r = wide(at.length - 1).toFixed(1), text = l => l.map(q => q.map(v => v.toFixed(1)).join(" ")).join(" L ");
+    parts.push(svg("path", {d: "M " + text(left) + " A " + r + " " + r + " 0 0 1 " + right[0].map(v => v.toFixed(1)).join(" ") + " L " + text(right) + " Z", fill: "rgba(11,11,11,.2)", stroke: "rgba(255,255,255,.8)", "stroke-width": 1.2}));
+  }
+  if (frame().minutes <= FOLLOWED) data.echoes.forEach((e, i) => {
     const mine = i === chosen;
     twice("polyline", {points: points(e.path)}, mine ? 2.2 : 1.2);
     for (const h of [6, 12, 18]) { const [x, y] = chart.screen(...e.path[h]); parts.push(svg("circle", {cx: x, cy: y, r: mine ? 4 : 3, fill: "#0b0b0b", stroke: "#fff", "stroke-width": 1.5})); }
     if (mine && !past) {
       for (const l of e.outlines[n]) { const list = []; for (let k = 0; k < l.length; k += 2) list.push([l[k + 1], l[k]]); twice("polyline", {points: points(list)}, 2, "7 4"); }
-      if (n) { const [x, y] = chart.screen(...e.path[n]); twice("circle", {cx: x, cy: y, r: Math.max(19, data.spread[n] / chart.scale)}, 1.4, "2 4"); }
     }
     if (!past) {
       const pin = make("button", null, "pin"); pin.type = "button"; pin.setAttribute("aria-pressed", mine); pin.setAttribute("aria-label", "Echo area " + (i + 1) + ", " + e.name); pin.append(make("span", i + 1));
@@ -178,7 +199,7 @@ function overlay() {
 }
 
 function list() {
-  el("heading").textContent = data.echoes.length ? "Main echo areas" : "No echo area larger than 500 km² here";
+  el("heading").textContent = data.echoes.length ? "Main echo areas now" : "No echo area larger than 500 km² here";
   el("echoes").replaceChildren(...data.echoes.map((e, i) => {
     const box = make("div", null, "echo"), b = make("button", (i + 1) + ". " + e.name); b.type = "button"; b.setAttribute("aria-pressed", i === chosen);
     b.onclick = () => { chosen = i; list(); draw(); el("echoes").children[i].firstChild.focus(); };
@@ -190,34 +211,40 @@ function list() {
 
 // ---- The place
 function told() {
-  const p = data.place, name = place.name || "this place", t = n => clock(data.frames[now + n].at), later = p.dbz.slice(now), wet = later.map(v => v !== null && v >= 20);
-  const unknown = later.findIndex(v => v === null), edge = unknown > 0 ? " After " + t(unknown - 1) + ", what arrives is still outside radar coverage." : "";
+  const p = data.place, name = place.name || "this place", when = data.frames.slice(now), later = p.dbz.slice(now), wet = later.map(v => v !== null && v >= 20);
+  // Times are looser the farther ahead.
+  const t = n => { const d = new Date(when[n].at), loose = when[n].minutes > FOLLOWED ? 30 : 10; return clock(Math.round(d / (loose * 6e4)) * loose * 6e4); };
+  const unknown = later.findIndex(v => v === null), last = unknown > 0 ? unknown - 1 : later.length - 1, edge = unknown > 0 ? " After " + t(last) + ", what arrives is still outside radar coverage." : "";
   if (later[0] === null) return "Radar does not cover " + name + " well.";
+  const reach = hours(when[last].minutes).trim(), source = n => when[n].minutes > FOLLOWED ? "The HRRR model " : "The forecast ";
+  // Over once it stays dry for half an hour.
+  const dry = from => wet.findIndex((w, i) => i >= from && !w && i < last && wet.slice(i, i + 3).every((v, k) => !v && i + k <= last && later[i + k] !== null));
   if (wet[0]) {
-    // Over once it stays dry for half an hour.
-    const end = wet.findIndex((w, i) => i + 2 < wet.length && [0, 1, 2].every(k => !wet[i + k] && later[i + k] !== null));
-    return "Echoes of " + later[0] + " dBZ are over " + name + " now. " + (end > 0 ? "They would clear about " + t(end) + "." : "They would last to " + t(unknown > 0 ? unknown - 1 : wet.length - 1) + " or later.") + (end > 0 ? "" : edge);
+    const end = dry(1), again = end > 0 ? wet.findIndex((w, i) => w && i > end) : -1;
+    return "Echoes of " + later[0] + " dBZ are over " + name + " now. " + (end > 0 ? "They would clear about " + t(end) + (again > 0 ? ". " + source(again) + "brings more about " + t(again) : "") + "." : "They would go on, perhaps with breaks, for the next " + reach + "." + edge);
   }
   const first = wet.indexOf(true);
-  if (first < 0) return "Nothing now on radar would pass over " + name + " in the next 3 hours." + edge;
-  return "Echoes now on radar would reach " + name + " about " + t(first) + ", up to " + Math.max(...later.filter(v => v !== null)) + " dBZ.";
+  if (first < 0) return "No echoes would reach " + name + " in the next " + reach + "." + edge;
+  const end = dry(first + 1), strongest = Math.max(...later.slice(first, end > 0 ? end : undefined).filter(v => v !== null));
+  return (when[first].minutes > FOLLOWED ? "Nothing now on radar would reach " + name + " in the next 3 hours. The HRRR model brings echoes about " : "Echoes would reach " + name + " about ") + t(first) + ", up to " + strongest + " dBZ" + (end > 0 ? ", and clear about " + t(end) : "") + ".";
 }
+// Chances against time: light for 20 dBZ, dark for 35.
 function strip() {
   el("place").hidden = !(data.place && place); if (!data.place || !place) return;
-  const p = data.place, n = p.chance20.length, W = 360, L = 42, H = 78, T = 12, w = (W - L) / n, Y = v => T + H * (1 - v / 100), parts = [];
+  const p = data.place, W = 360, L = 42, H = 78, T = 12, when = data.frames.slice(now + 1), most = when[when.length - 1].minutes, X = m => L + (W - L - 16) * m / most, Y = v => T + H * (1 - v / 100), parts = [];
   el("where").textContent = place.name || "This place"; el("arrival").textContent = told();
   for (const v of [0, 50, 100]) { parts.push(svg("line", {x1: L, x2: W, y1: Y(v), y2: Y(v), stroke: "#d5d4cf"})); parts.push(svg("text", {x: L - 5, y: Y(v) + 4, "text-anchor": "end"}, v + "%")); }
-  for (let i = 0; i < n; i++) {
-    const x = L + i * w;
-    if (at === now + 1 + i) parts.push(svg("rect", {x, y: T, width: w, height: H, fill: "#e4e3dd"}));
-    if (p.chance20[i] !== null) parts.push(svg("rect", {x: x + 1, y: Y(p.chance20[i]), width: w - 2, height: H * p.chance20[i] / 100, fill: "#86b6ef"}));
-    if (p.chance35[i] !== null) parts.push(svg("rect", {x: x + 1, y: Y(p.chance35[i]), width: w - 2, height: H * p.chance35[i] / 100, fill: "#1c5099"}));
-    if (i % 6 === 5) parts.push(svg("text", {x: x + w, y: T + H + 16, "text-anchor": i === n - 1 ? "end" : "middle"}, clock(data.frames[now + 1 + i].at)));
-    const hit = svg("rect", {x, y: T, width: w, height: H, fill: "transparent", "data-n": i}); hit.append(svg("title", {}, clock(data.frames[now + 1 + i].at) + ": " + p.chance20[i] + "% for 20 dBZ, " + p.chance35[i] + "% for 35 dBZ")); hit.onclick = () => { stop(); at = now + 1 + i; draw(); }; parts.push(hit);
+  for (const [name, color] of [["chance20", "#a4c7f0"], ["chance35", "#1c5099"]]) {
+    const known = when.map((f, i) => [X(f.minutes), p[name][i]]).filter(q => q[1] !== null);
+    if (known.length > 1) parts.push(svg("polygon", {points: [[known[0][0], 0], ...known, [known[known.length - 1][0], 0]].map(([x, v]) => x.toFixed(1) + "," + Y(v).toFixed(1)).join(" "), fill: color}));
   }
-  el("strip").replaceChildren(...parts);
+  for (let h = most > 200 ? 3 : 1; h * 60 <= most; h += most > 200 ? 3 : 1) parts.push(svg("text", {x: X(h * 60), y: T + H + 16, "text-anchor": h * 60 === most ? "end" : "middle"}, clock(Date.parse(data.time) + h * 36e5)));
+  if (ahead()) parts.push(svg("line", {x1: X(frame().minutes), x2: X(frame().minutes), y1: T, y2: T + H, stroke: "#0b0b0b", "stroke-width": 1.5}));
+  const hit = svg("rect", {x: L, y: T, width: W - L, height: H, fill: "transparent"}); hit.style.cursor = "pointer";
+  hit.onclick = e => { const b = el("strip").getBoundingClientRect(), m = ((e.clientX - b.left) / b.width * W - L) / (W - L - 16) * most; stop(); go(now + 1 + when.reduce((best, f, i) => Math.abs(f.minutes - m) < Math.abs(when[best].minutes - m) ? i : best, 0)); };
+  parts.push(hit); el("strip").replaceChildren(...parts);
   const best = Math.max(...p.chance20.filter(v => v !== null)), k = p.chance20.indexOf(best), much = Math.max(...p.chance35.filter(v => v !== null));
-  const said = Number.isFinite(best) ? "Chance of 20 dBZ or more (light blue) is highest at " + best + "%, about " + clock(data.frames[now + 1 + k].at) + ". For 35 dBZ (dark blue), " + much + "%." : "";
+  const said = Number.isFinite(best) ? "Chance of 20 dBZ or more (light blue) is highest at " + best + "%, about " + clock(when[k].at) + ". For 35 dBZ (dark blue), " + much + "%." : "";
   el("peak").textContent = said; el("strip").setAttribute("aria-label", said);
 }
 
@@ -229,7 +256,7 @@ el("play").onclick = () => {
   if (playing) { stop(); return; }
   el("play").textContent = "❚❚"; el("play").setAttribute("aria-label", "Pause");
   // A pause at the last observed image and at the end.
-  playing = setInterval(() => { if (wait-- > 0) return; go(at === data.frames.length - 1 ? 0 : at + 1); wait = at === now || at === data.frames.length - 1 ? 3 : 0; }, 260);
+  playing = setInterval(() => { if (wait-- > 0) return; go(at === data.frames.length - 1 ? 0 : at + 1); wait = at === now || at === data.frames.length - 1 ? 3 : frame().minutes > FOLLOWED ? 1 : 0; }, 260);
 };
 el("step").oninput = () => { stop(); go(+el("step").value); };
 document.addEventListener("keydown", e => {
@@ -239,6 +266,7 @@ document.addEventListener("keydown", e => {
 el("arrows").onchange = () => { state.arrows = el("arrows").value; keep(); draw(); };
 el("lines").onchange = () => { state.lines = el("lines").value; keep(); draw(); };
 el("kinds").append(...KINDS.map(([kind, name]) => { const b = make("button", name); b.type = "button"; b.dataset.kind = kind; b.onclick = () => { state.kind = kind; keep(); if (kind !== "radar" && !ahead()) go(now + 6); else draw(); }; return b; }));
+el("fade").onchange = () => { state.fade = el("fade").checked; keep(); draw(); };
 el("in").onclick = () => chart.zoom(1.6); el("out").onclick = () => chart.zoom(1 / 1.6); el("fit").onclick = () => chart.fit();
 el("card").replaceChildren(...Object.entries(CARD).flatMap(([k, t]) => [make("dt", k), make("dd", t)]));
 
@@ -247,12 +275,12 @@ function use(found, projection, where, same) {
   data = found; place = where; chart.named = where; now = data.frames.findIndex(f => f.minutes === 0);
   for (const f of data.frames) f.minutes = Math.round(f.minutes / 10) * 10;
   at = Math.max(0, data.frames.findIndex(f => f.minutes === minutes)); if (!same) chosen = 0; chosen = Math.min(chosen, Math.max(0, data.echoes.length - 1));
-  el("shown").hidden = false; el("arrows").value = state.arrows; el("lines").value = state.lines;
+  el("shown").hidden = false; el("arrows").value = state.arrows; el("lines").value = state.lines; el("fade").checked = state.fade;
   if (!same) { document.documentElement.style.setProperty("--aspect", projection.width / projection.height); chart.region(projection); }
   const last = data.frames.length - 1; el("step").max = last;
-  el("ticks").replaceChildren(...data.frames.map((f, i) => [f, i]).filter(([f]) => f.minutes % 60 === 0).map(([f, i]) => { const s = make("span", f.minutes ? (f.minutes > 0 ? "+" : "−") + Math.abs(f.minutes) / 60 + " h" : "Now", f.minutes ? "" : "now"); s.style.left = "calc(" + 100 * i / last + "% + " + (8 - 16 * i / last) + "px)"; return s; }));
+  el("ticks").replaceChildren(...data.frames.map((f, i) => [f, i]).filter(([f]) => data.hrrr ? [-60, 0, 60, 120, 180, 360, 720].includes(f.minutes) : f.minutes % 60 === 0).map(([f, i]) => { const s = make("span", f.minutes ? (f.minutes > 0 ? "+" : "−") + Math.abs(f.minutes) / 60 + " h" : "Now", f.minutes ? "" : "now"); s.style.left = "calc(" + 100 * i / last + "% + " + (8 - 16 * i / last) + "px)"; return s; }));
   el("checked").hidden = !data.check;
-  if (data.check) el("check").textContent = "This method, given only the radar up to an hour ago, has " + data.check.forecast + "% overlap with what radar shows here now. Leaving the echoes where they were has " + data.check.still + "%.";
+  if (data.check) el("check").textContent = "Echoes carried from an hour ago, with only what was known then, have " + data.check.forecast + "% overlap with what radar shows here now. Leaving the echoes where they were has " + data.check.still + "%. The HRRR is not part of this check.";
   const run = data.cycle;
   el("source").textContent = "Radar from " + clock(data.time) + " (" + utc(data.time) + "). Wind from the GFS run of " + run.slice(8) + " UTC. " + (data.hrrr ? "HRRR run of " + utc(data.hrrr) + "." : "");
   list(); draw();

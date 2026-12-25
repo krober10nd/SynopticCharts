@@ -98,13 +98,14 @@ REMINDERS = {
         "falls, so its lows deepen and its winds rise even without a real trend.",
     ),
     "radar": Reminder(
-        "The last hour of radar, and the same echoes carried ahead 3 hours with a flow that changes on the way.",
+        "The last hour of radar, then the same echoes carried ahead with a flow that changes on the way, and blended into "
+        "the HRRR, NOAA's hourly 3 km model: half and half at 3 hours, the HRRR alone from 8.",
         "Echo motion = steering wind (850-300 mb mean) + propagation. The radar gives the sum and the model "
         "the first part; the propagation is then carried along with the echo",
         "Propagation toward the low-level inflow: new cells form there, so a system can turn or slow against the "
         "steering wind. The same direction as the steering means it runs ahead of the mean flow, as bowing lines do.",
-        "Growth and decay are the main error, not motion. On past dates this beat the HRRR model out to 3 hours and "
-        "lost to it at 4. Q-vector forcing and frontogenesis said little about which echoes would grow over "
+        "Growth and decay are the main error, not motion. On past dates carried echoes beat the HRRR out to 3 hours and "
+        "lost to it at 4; the blend beat both. Q-vector forcing and frontogenesis said little about which echoes would grow over "
         "3 hours; the last half hour's trend said most, then the model's own ascent.",
     ),
 }

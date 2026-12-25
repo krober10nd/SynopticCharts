@@ -420,7 +420,7 @@ async function lookRadar() {
     if (mine !== turn || view !== "radar") return;
     if (!s.key) {
       if (s.message && !s.working) tell("The radar could not be prepared.", s.message + " It will be tried again within a minute.", false, false);
-      else tell("Preparing the radar", "Two hours of radar over the lower 48, the wind that steers it, and the latest HRRR run. This takes one to two minutes the first time, then under a minute for each update." + (s.seconds > 5 ? " " + s.seconds + " seconds so far." : ""), true, false);
+      else tell("Preparing the radar", "Two hours of radar over the lower 48, the wind that steers it, and twelve hours of the HRRR, NOAA's hourly model. This takes one to two minutes the first time, then under a minute for each update." + (s.seconds > 5 ? " " + s.seconds + " seconds so far." : ""), true, false);
     } else if (frame.contentWindow.Radar) {
       const q = query(), projection = await (await fetch("/region?" + q)).json();
       if (mine !== turn || view !== "radar") return;
