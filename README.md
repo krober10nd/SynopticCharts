@@ -151,10 +151,11 @@ See the [configuration guide](docs/configuration.md) for settings and custom reg
   exact solutions on the sphere.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a
   straight-line estimate. The share explained is tested on members left out of the search.
-- **Trends.** Not a correction to the newest run. On 141 past dates, extending the last change made
-  the GFS worse at every range, by 10 to 28%. From three days out, a sixth to a third of the last
-  change was undone by the outcome, even after a steady trend. Forecasts that jumped more did tend
-  to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).
+- **Trends.** Not a correction to the newest run. On 136 past dates, extending the last 6-hour
+  change made both models worse at every range scored: by 10 to 29% for the American model (to 120
+  hours) and 19 to 34% for the European (to 72). From three days out, up to about a third of the
+  last change was undone by the outcome, even after a steady trend. Forecasts that jumped more did
+  tend to have larger errors. Scores are in [evaluation/trends.py](evaluation/trends.py).
 - **Days.** Precipitation type comes from the wet-bulb profile (Bourgouin 2000), which has few levels
   in the European model. Snow depth assumes 10 to 1. Levels
   for wind, cold and heat are general ones, not the local National Weather Service criteria.
