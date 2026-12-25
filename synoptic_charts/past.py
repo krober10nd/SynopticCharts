@@ -54,8 +54,9 @@ class Choice:
 
 
 CHOICES: Dict[str, Choice] = {
-    "ice": Choice(("ice",)), "storm": Choice(("wet cape",)), "snow": Choice(("snow",)), "wind": Choice(("gust",)),
-    "gale": Choice(("gust",)), "downpour": Choice(("rain",)), "cold": Choice(("felt low",)), "hot": Choice(("felt high",)),
+    "ice": Choice(("ice",), 30), "storm": Choice(("cape", "burst"), 120), "snow": Choice(("snow", "high"), 30),
+    "wind": Choice(("gust", "jet"), 120), "gale": Choice(("gust", "jet"), 120), "downpour": Choice(("rain", "cape"), 120),
+    "cold": Choice(("felt low", "season"), 60), "hot": Choice(("felt high", "season"), 15),
 }
 
 
