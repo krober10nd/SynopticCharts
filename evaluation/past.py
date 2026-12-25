@@ -1,0 +1,220 @@
+"""Every day since March 2021 in the Northeast: what the GFS said, and what airports then saw.
+
+    python evaluation/past.py observe 2021 results/      # airport reports, one year
+    python evaluation/past.py forecast 0 16 results/     # forecasts, the first of 16 shares of the days
+
+``days.py`` scores a few days, partly picked by hand. This takes them all, so that
+false alarms and misses are both counted fairly and similar forecasts can be found.
+
+Settled before any result was seen:
+
+* Every day from START to END. START is six days after version 16 of the GFS began,
+  so that every forecast here comes from the version still in use.
+* The 12 UTC run 1, 2, 3 and 4 days before, at the airports of ``days.py``, read
+  by the app's own ``daily.at_the_ground`` and judged by its own ``daily.impacts``.
+* Observations are read by ``days.observed_day``, whose rules are already settled.
+"""
+
+import json
+import re
+import sys
+import time
+import traceback
+from bisect import bisect_left
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from days import STATIONS, ZONE, _get, _number, OFFICIAL, fetch_reports, observed_day  # noqa: E402
+
+START, END = date(2021, 3, 28), date(2026, 12, 22)
+DAYS = [START + timedelta(days=k) for k in range((END - START).days + 1)]
+AHEAD = [1, 2, 3, 4]
+BUCKET = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"
+NUMBERS = ["temperature", "feels", "wind", "gust", "jet", "cape", "precipitation"]
+
+# ---------------------------------------------------------------- what was observed
+
+
+def observe(year: int, folder: str) -> None:
+    out = Path(folder)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for station in STATIONS:
+        reports = fetch_reports(datetime(year, 1, 1), datetime(year + 1, 1, 2), [station]).get(station, [])
+        times = [r["time"] for r in reports]
+        found = json.loads(_get(f"{OFFICIAL}?station=K{station}&year={year}"))["results"]
+        official = {r["valid"]: {k: _number(r.get(k)) for k in ("high", "low", "precip", "snow")} for r in found}
+        count = 0
+        for day in DAYS:
+            if day.year != year:
+                continue
+            begin = datetime(day.year, day.month, day.day)
+            part = reports[bisect_left(times, begin) : bisect_left(times, begin + timedelta(hours=33))]
+            seen = observed_day(part, day, official.get(day.isoformat(), {}))
+            if seen:
+                rows.append({"day": day.isoformat(), "station": station, **seen})
+                count += 1
+        print(year, station, len(reports), "reports,", count, "days", flush=True)
+        time.sleep(1)
+    (out / f"observed-{year}.json").write_text(json.dumps(rows))
+
+
+# ---------------------------------------------------------------- what was forecast
+
+_session = None
+
+
+def get(url: str, headers=None) -> bytes:
+    """Fetch, keeping connections open. None if there is no such file."""
+    global _session
+    import requests
+
+    if _session is None:
+        _session = requests.Session()
+        _session.mount("https://", requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=16))
+    for wait in (1, 4, 15, 40, None):
+        try:
+            reply = _session.get(url, headers=headers, timeout=60)
+            if reply.status_code in (403, 404):
+                return None
+            if reply.status_code in (200, 206):
+                return reply.content
+            problem = reply.status_code
+        except requests.RequestException as error:
+            problem = repr(error)[:100]
+        if wait is None:
+            raise OSError(f"{url}: {problem}")
+        time.sleep(wait)
+
+
+def spans(index: str, wanted: str, gap: int = 100_000) -> list:
+    """Byte ranges of the records that match, neighbors joined."""
+    lines = [line.split(":", 2) for line in index.splitlines() if line]
+    out = []
+    for n, (_, start, about) in enumerate(lines):
+        if re.search(wanted, ":" + about):
+            start, end = int(start), int(lines[n + 1][1]) - 1 if n + 1 < len(lines) else None
+            if out and out[-1][1] is not None and start - out[-1][1] < gap:
+                out[-1][1] = end
+            else:
+                out.append([start, end])
+    return out
+
+
+def wanted() -> str:
+    from synoptic_charts.mixing import LEVELS
+
+    levels = "|".join(map(str, LEVELS["GFS"]))
+    return (rf":(?:(?:TMP|SPFH|UGRD|VGRD):(?:{levels}) mb|(?:PRES|GUST|CAPE):surface|(?:TMP|SPFH):2 m above ground"
+            r"|(?:UGRD|VGRD):10 m above ground):\d+ (?:hour|day) fcst|:APCP:surface:0-")
+
+
+def at_stations(data: bytes) -> dict:
+    """{(short name, level, steps): value at each airport's nearest grid point}."""
+    import eccodes as ec
+
+    from synoptic_charts.data.fields import split_messages
+
+    out = {}
+    for message in split_messages(data):
+        handle = ec.codes_new_from_message(message)
+        try:
+            rows, columns = ec.codes_get(handle, "Nj"), ec.codes_get(handle, "Ni")
+            first, step = ec.codes_get(handle, "latitudeOfFirstGridPointInDegrees", float), ec.codes_get(handle, "jDirectionIncrementInDegrees", float)
+            assert first == 90 and rows * columns == 721 * 1440 and ec.codes_get(handle, "longitudeOfFirstGridPointInDegrees", float) == 0
+            values = ec.codes_get_values(handle).reshape(rows, columns)
+            begin, _, end = str(ec.codes_get(handle, "stepRange", str)).partition("-")
+            i = [round((first - lat) / step) for lat, _ in STATIONS.values()]
+            j = [round((lon % 360) / step) for _, lon in STATIONS.values()]
+            out.setdefault((ec.codes_get(handle, "shortName", str), ec.codes_get(handle, "level"), int(begin), int(end or begin)), values[i, j])
+        finally:
+            ec.codes_release(handle)
+    return out
+
+
+def read_time(cycle: datetime, lead: int, search: str) -> dict:
+    url = f"{BUCKET}/gfs.{cycle:%Y%m%d}/{cycle:%H}/atmos/gfs.t{cycle:%H}z.pgrb2.0p25.f{lead:03d}"
+    index = get(url + ".idx")
+    if index is None:
+        return None
+    with ThreadPoolExecutor(8) as pool:
+        parts = list(pool.map(lambda s: get(url, {"Range": f"bytes={s[0]}-{'' if s[1] is None else s[1]}"}), spans(index.decode(), search)))
+    return at_stations(b"".join(parts))
+
+
+def ground(found: dict, lead: int, before) -> list:
+    """What ``daily.at_the_ground`` makes of one time, for each airport."""
+    from synoptic_charts.daily import at_the_ground
+    from synoptic_charts.mixing import KNOTS, LEVELS, make_columns, mix
+
+    at = {(name, level): v for (name, level, begin, end), v in found.items() if begin == end}
+    levels = LEVELS["GFS"]
+    aloft = [np.stack([at[name, p] for p in levels])[:, None] for name in ("t", "q", "u", "v")]
+    near = {k: at[name, level][None] for k, name, level in (
+        ("pressure", "sp", 0), ("temperature", "2t", 2), ("q", "2sh", 2), ("u", "10u", 10), ("v", "10v", 10), ("gust", "gust", 0), ("cape", "cape", 0))}
+    # Heights are worked out from pressure and temperature, so the ones given here are not used.
+    c = make_columns([0.0], np.arange(len(STATIONS)), levels, np.zeros_like(aloft[0]), *aloft, near)
+    mixed = mix(c)
+    out = []
+    for n in range(len(STATIONS)):
+        column = {k: getattr(c, k)[:, 0, n] for k in ("height", "theta_v", "humidity", "u", "v")}
+        rain = max(float(found["tp", 0, 0, lead][n] - before[n]), 0.0)
+        out.append(at_the_ground("GFS", column, near["gust"][0, n], near["cape"][0, n], rain,
+                                 float(mixed.wind[0, n]) * KNOTS, float(mixed.jet[0, n]) * KNOTS))
+    return out
+
+
+def one(task) -> list:
+    """One day from one run: rows of [day, ahead, station, times]."""
+    name, ahead = task
+    day = date.fromisoformat(name)
+    cycle = datetime(day.year, day.month, day.day, 12) - timedelta(days=ahead)
+    leads = [t for t in range(3, 121, 3) if (cycle + timedelta(hours=t, minutes=-1)).replace(
+        tzinfo=timezone.utc).astimezone(ZONE).date() == day]
+    try:
+        first = read_time(cycle, leads[0] - 3, ":APCP:surface:0-")
+        if first is None:
+            return [name, ahead, "missing", None]
+        total, times = first["tp", 0, 0, leads[0] - 3], []
+        for lead in leads:
+            found = read_time(cycle, lead, wanted())
+            if found is None:
+                return [name, ahead, "missing", None]
+            times.append(ground(found, lead, total))
+            total = found["tp", 0, 0, lead]
+    except Exception as error:  # noqa: BLE001
+        traceback.print_exc()
+        return [name, ahead, repr(error)[:200], None]
+    return [name, ahead, "", {s: [{k: t[n][k] if k == "kind" else round(t[n][k], 2) for k in [*NUMBERS, "kind"]} for t in times]
+                              for n, s in enumerate(STATIONS)}]
+
+
+def forecast(share: int, shares: int, folder: str, only=None) -> None:
+    out = Path(folder)
+    out.mkdir(parents=True, exist_ok=True)
+    tasks = [(d.isoformat(), a) for d in (only or DAYS[share::shares]) for a in AHEAD]
+    begun, rows = time.time(), []
+    with ProcessPoolExecutor(5) as pool:
+        for n, row in enumerate(pool.map(one, tasks), 1):
+            rows.append(row)
+            if row[2]:
+                print("PROBLEM", *row[:3], flush=True)
+            if n % 20 == 0:
+                print(n, "of", len(tasks), f"{(time.time() - begun) / n:.1f} s each", flush=True)
+    (out / f"forecast-{share:02d}.json").write_text(json.dumps(rows))
+    print("DONE", len(rows), "with problems:", sum(bool(r[2]) for r in rows), f"{time.time() - begun:.0f} s")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "observe":
+        observe(int(sys.argv[2]), sys.argv[3])
+    elif len(sys.argv) == 5 and sys.argv[1] == "forecast":
+        forecast(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4])
+    elif len(sys.argv) == 4 and sys.argv[1] == "try":  # the days that days.py has already scored, to compare
+        forecast(99, 100, sys.argv[3], [date.fromisoformat(d) for d in sys.argv[2].split(",")])
+    else:
+        sys.exit(__doc__)

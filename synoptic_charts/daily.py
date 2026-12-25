@@ -138,6 +138,29 @@ def bearing(lat1, lon1, lat2, lon2) -> float:
     return float(np.degrees(np.arctan2(np.sin(d) * np.cos(b), np.cos(a) * np.sin(b) - np.sin(a) * np.cos(b) * np.cos(d))) % 360)
 
 
+def at_the_ground(model: str, column: Dict[str, np.ndarray], gust, cape, rain, mixed: float, jet: float) -> dict:
+    """The parts of a ``Moment`` that people feel, from one profile. Past forecasts are read by this too.
+
+    Args:
+        column: "height", "theta_v", "humidity", "u" and "v", surface first.
+        gust: The model's own, m/s, or None.
+        rain: mm, or None.
+        mixed, jet: kt.
+    """
+    kelvin, _ = profile_temperature(model, column["height"], column["theta_v"], column["humidity"])
+    celsius = kelvin - FREEZING
+    wind = float(np.hypot(column["u"][0], column["v"][0])) * KNOTS
+    own = None if gust is None or not np.isfinite(gust) else float(gust) * KNOTS
+    return {
+        "temperature": float(celsius[0]), "wind": wind, "jet": jet,
+        "feels": float(feels_like(float(celsius[0]), wind, float(column["humidity"][0]))),
+        "gust": max(wind, mixed if own is None or jet >= MIXING_JET_KT else own),
+        "cape": 0.0 if cape is None or not np.isfinite(cape) else float(cape),
+        "precipitation": 0.0 if rain is None or not np.isfinite(rain) else float(rain),
+        "kind": precipitation_kind(column["height"], wet_bulb(celsius, column["humidity"])),
+    }
+
+
 @lru_cache(maxsize=2000)
 def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
     """Read one stored time at a place. Only what is needed is unpacked."""
@@ -188,23 +211,15 @@ def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
             if km <= SYSTEM_KM[letter]:
                 systems.append((letter, km, bearing(lat, lon, y[a], x[b]), float(pressure[a, b])))
 
-    kelvin, _ = profile_temperature(about["model"], column["height"], column["theta_v"], column["humidity"])
-    celsius = kelvin - FREEZING
-    wind = float(np.hypot(column["u"][0], column["v"][0])) * KNOTS
+    ground = at_the_ground(about["model"], column, gust, cape, rain, mixed, jet)
     if cloud is None or not np.isfinite(cloud):
         # Estimate it from humidity, which misses anything above the profile.
         part = 1 - np.sqrt(np.clip((100 - column["humidity"][1:]) / 20, 0, 1))
         cloud = 100 * (1 - np.nanprod(np.where(np.isfinite(part), 1 - part, 1)))
-    own = None if gust is None or not np.isfinite(gust) else float(gust) * KNOTS
     return Moment(
-        about["lead"], datetime.fromisoformat(about["cycle"]) + timedelta(hours=about["lead"]),
-        float(celsius[0]), float(feels_like(float(celsius[0]), wind, float(column["humidity"][0]))), wind,
-        max(wind, mixed if own is None or jet >= MIXING_JET_KT else own), jet,
-        float(cloud) / 100,
-        0.0 if cape is None or not np.isfinite(cape) else float(cape),
-        0.0 if rain is None or not np.isfinite(rain) else float(rain), about["hours"],
-        precipitation_kind(column["height"], wet_bulb(celsius, column["humidity"])), advection, dynamics, sinking, parts, systems,
-    )
+        lead=about["lead"], valid=datetime.fromisoformat(about["cycle"]) + timedelta(hours=about["lead"]),
+        cloud=float(cloud) / 100, hours=about["hours"], advection=advection, dynamics=dynamics, sinking=sinking,
+        parts=parts, systems=systems, **ground)
 
 
 # ---------------------------------------------------------------- days

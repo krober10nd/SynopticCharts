@@ -1,0 +1,38 @@
+# Collects every day since March 2021: forecasts and airport reports. Takes a while, so only when asked or when this changes.
+name: past-days-all
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/past.yml
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: python evaluation/past.py try 2021-09-01,2022-02-04,2024-12-11,2025-01-25,2025-06-24,2026-02-23 results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: try
+          path: results/*.json
+  observe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: for y in 2021 2022 2023 2024 2025 2026; do python evaluation/past.py observe $y results; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: observed
+          path: results/*.json
