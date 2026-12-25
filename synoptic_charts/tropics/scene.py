@@ -21,7 +21,7 @@ from . import environment as around
 from . import intensity as fast
 from . import vortex
 from .environment import Center, Grid
-from .storms import Fix, Storm, Track, fetch_file, find_active, join, make_track, read_storm
+from .storms import TRACKLESS, Fix, Storm, Track, fetch_file, find_active, join, make_track, read_storm
 
 logger = logging.getLogger("synoptic_charts.tropics.scene")
 
@@ -220,7 +220,7 @@ def tell(result: dict) -> List[str]:
     else:
         said.append(f"The intensity model has the storm at its strongest now, at {now:.0f} kt, and {winds[-1]:.0f} kt by {hours[-1] - hours[0]:.0f} hours from now.")
     gaps = []
-    for key in ("official", "GFS", "ECMWF", "HAFS-A", "HAFS-B"):
+    for key in ("official", "CHIPS", "GFS", "ECMWF", "HAFS-A", "HAFS-B"):
         s = result["series"].get(key)
         if not s:
             continue
@@ -230,7 +230,7 @@ def tell(result: dict) -> List[str]:
             gaps.append((key, h, w, float(np.interp(h, hours, winds)) - w))
     if gaps:
         official = [g for g in gaps if g[0] == "official"]
-        key, h, w, gap = (official or sorted(gaps, key=lambda g: -abs(g[3])))[0]
+        key, h, w, gap = (official or [g for g in gaps if g[0] == "CHIPS"] or sorted(gaps, key=lambda g: -abs(g[3])))[0]
         name = "European model" if key == "ECMWF" else result["series"][key]["label"]
         if abs(gap) < 10:
             said.append(f"It stays within 10 kt of the {name} forecast through 4 days.")
@@ -240,6 +240,8 @@ def tell(result: dict) -> List[str]:
         if coarse:
             said.append("The " + " and the ".join({"ECMWF": "European model"}.get(g[0], g[0]) for g in coarse) + (" is" if len(coarse) == 1 else " are") + " weaker, partly because a global grid "
                         "cannot hold the wind of a small, strong core.")
+    if "official" not in result["series"]:
+        said.append("There is no official forecast in the public files for this storm. See the warning center for its ocean.")
     what = result["budget"]
     if what["hours"]:
         k = min(range(len(what["hours"])), key=lambda n: abs(what["hours"][n] - hours[0] - 24))
@@ -324,8 +326,7 @@ def work_out(storm: Storm, fields: Fields) -> dict:
             t = make_track(storm.models[name], base, now.lon)
         else:
             continue
-        # The statistical models have no track of their own.
-        series[name] = {"label": name, "hours": _list(t.hours, 2), "wind": _list(t.wind * KNOTS), **({} if name in ("SHIPS with land", "LGEM") else {"lat": _list(t.lat, 2), "lon": _list(t.lon, 2)})}
+        series[name] = {"label": name, "hours": _list(t.hours, 2), "wind": _list(t.wind * KNOTS), **({} if name in TRACKLESS else {"lat": _list(t.lat, 2), "lon": _list(t.lon, 2)})}
     plume = None
     if len(spread) >= 10:
         every = np.arange(run.hours[0], max(r.hours[-1] for r, _ in spread) + 0.1, 6.0)
@@ -345,17 +346,22 @@ def work_out(storm: Storm, fields: Fields) -> dict:
                 "toward": [compass(d) for d in sampled.shear_toward[mine]], "sea": _list(sampled.sea[mine] - 273.15), "humidity": _list(100 * sampled.humidity[mine], 0),
                 "outflow": _list(sampled.outflow[mine] - 273.15, 0)}
 
-    # The wind: as strong as the official forecast says where there is one.
+    # The wind: as strong as the official forecast says where there is one, then as CHIPS does, which has been used in
+    # forecasting for years. The model here comes last, since it has not been scored.
     hours = [h for h in range(0, LAST + 1, EVERY) if start <= h <= track.hours[-1]]
     if not hours or hours[0] > start:
         hours = [round(start, 2), *hours]
-    said = np.isfinite(track.wind)
-    ends = track.hours[said][-1] if said.any() else -np.inf
-    winds = [float(np.interp(h, track.hours[said], track.wind[said])) if h <= ends else float(np.interp(h, run.hours, strongest)) for h in hours]
-    if who == "GFS" or not said.any():  # a global model's own wind is too weak for this
-        winds = [float(np.interp(h, run.hours, strongest)) for h in hours]
+    guide, name = (storm.official[1], who) if storm.official[1] and who == storm.official[0] else (storm.models.get("CHIPS", []), "CHIPS")
+    guide = [f for f in guide if f.wind and f.time > now.time]
+    own = lambda h: float(np.interp(h, run.hours, strongest))  # noqa: E731
+    if guide:
+        t, w = np.array([start, *map(hour, guide)]), np.array([now.wind or own(start), *(f.wind for f in guide)])
+        # Beyond its last hour, the tendency of the model here from there on.
+        winds = [float(np.interp(h, t, w)) if h <= t[-1] else max(float(w[-1]) + own(h) - own(t[-1]), fast.WEAKEST) for h in hours]
+    else:
+        winds, name = [own(h) for h in hours], "the intensity model"
     shapes = wind_profiles(storm, track, hours, winds, storm.official[1], base)
-    vortices = {"hours": hours, "distances": _list(DISTANCES), "from": who if who != "GFS" else "the intensity model",
+    vortices = {"hours": hours, "distances": _list(DISTANCES), "from": name,
                 **{k: [round(s[k], 3) for s in shapes] for k in ("lat", "lon", "peak", "edge")}, "motion": [[round(c, 2) for c in s["motion"]] for s in shapes],
                 "radius": {k: [round(s["radius"][k], 1) for s in shapes] for k in ("holland", "quadrants", "complete")},
                 "holland": [_list(s["holland"] * KNOTS) for s in shapes], "complete": [_list(s["complete"] * KNOTS) for s in shapes],

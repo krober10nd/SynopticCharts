@@ -26,12 +26,15 @@ MILE = 1.852  # km in a nautical mile
 RECENT = timedelta(hours=30)  # a storm without a newer position is over
 BASINS = {"AL": "North Atlantic", "EP": "Eastern Pacific", "CP": "Central Pacific", "WP": "Western Pacific",
           "IO": "North Indian Ocean", "SH": "Southern Hemisphere", "SL": "South Atlantic"}
-# The official forecast first, then what the page can name. The other lines are not used.
+# The official forecast first, then what the page can name. The other lines are not used. The Joint Typhoon Warning
+# Center's forecasts are not in the public files, so outside American waters there is usually no official one.
 OFFICIAL = {"OFCL": "National Hurricane Center", "JTWC": "Joint Typhoon Warning Center"}
 MODELS = {
-    "GFS": ("AVNO", "GFSO", "AVNI"), "ECMWF": ("ECMO", "ECMF", "EMX", "EMXI"), "HAFS-A": ("HFSA", "HFAI"), "HAFS-B": ("HFSB", "HFBI"),
+    "CHIPS": ("CHIP",), "GFS": ("AVNO", "AVNX", "GFSO", "AVNI"), "ECMWF": ("ECMO", "ECMF", "EMX", "EMXI"), "HAFS-A": ("HFSA", "HFAI"), "HAFS-B": ("HFSB", "HFBI"),
     "COAMPS-TC": ("CTCX", "COTC", "CTCI"), "SHIPS with land": ("DSHP",), "LGEM": ("LGEM",), "UK Met Office": ("EGRR", "UKX", "UKM"),
+    "Canadian": ("CMC",),
 }
+TRACKLESS = ("CHIPS", "SHIPS with land", "LGEM")  # these forecast strength along a track that they are given
 MEMBERS = ["AC00"] + [f"AP{n:02d}" for n in range(1, 31)]
 OLD = timedelta(hours=18)  # forecasts older than this against the newest are left out
 

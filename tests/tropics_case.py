@@ -30,7 +30,7 @@ def at(truth, hour):
     return tuple(float(np.interp(hour, h, v)) for v in (lat, lon, wind))
 
 
-def lines(code, truth, name="MADEUP", official="JTWC", members=20):
+def lines(code, truth, name="MADEUP", official="JTWC", members=20, chips=True):
     """A forecast file as the centers write it."""
     basin, number = code[:2], code[2:4]
     out = []
@@ -51,6 +51,8 @@ def lines(code, truth, name="MADEUP", official="JTWC", members=20):
     for tau in (0, 12, 24, 36, 48, 72, 96, 120):
         lat, lon, wind = at(truth, tau)
         add(CYCLE, official, tau, lat, lon, wind)
+        if chips:
+            add(CYCLE, "CHIP", tau, lat, lon, 0.95 * wind, radii=False)
         add(CYCLE, "AVNO", tau, lat + 0.004 * tau, lon + 0.006 * tau, 0.75 * wind, radii=False)
         add(CYCLE, "HFSA", tau, lat - 0.003 * tau, lon - 0.004 * tau, min(1.05 * wind + 0.1 * tau, 150), radii=False)
         add(CYCLE, "DSHP", tau, lat, lon, wind + 0.05 * tau, radii=False)

@@ -38,14 +38,18 @@ def show(title, result):
     print("  matters", result["matters"]["inputs"])
 
 
-def sources(code, when):
-    """Every source in a file near a time, with how far ahead it goes and how many of its times have wind radii."""
-    found = {}
-    for (run, name, tau), fix in storms.read_lines(storms.fetch_file(code, when)).items():
-        if timedelta(0) <= when - run <= timedelta(hours=18):
-            old = found.get(name, (run, 0, 0))
-            found[name] = (max(run, old[0]), max(tau, old[1]), old[2] + bool(fix.radii))
-    print("SOURCES", code, when, " ".join(f"{n}@{r:%d%H}+{t}r{k}" for n, (r, t, k) in sorted(found.items())))
+def against_what_happened(code, result):
+    """How far off each forecast was, from the positions analyzed later. One storm proves nothing; this is only a look."""
+    base = datetime.strptime(result["cycle"], scene.FULL)
+    later = storms.read_storm(code, storms.fetch_file(code, base)).history
+    hours = [(f.time - base).total_seconds() / 3600 for f in later]
+    marks = [result["start"] + h for h in (12, 24, 36, 48, 72, 96)]
+    seen = {h: later[hours.index(h)].wind * KNOTS for h in marks if h in hours}
+    print("  happened", " ".join(f"+{h - result['start']:.0f}:{w:.0f}" for h, w in seen.items()))
+    for name, s in result["series"].items():
+        known = [(h, w) for h, w in zip(s["hours"], s["wind"]) if w is not None]
+        if name != "past" and known:
+            print(f"  error {name:16}", " ".join(f"+{h - result['start']:.0f}:{np.interp(h, *zip(*known)) - w:+.0f}" for h, w in seen.items() if h <= known[-1][0]))
 
 
 def open_in_a_browser(path):
@@ -86,7 +90,7 @@ def test_a_past_storm(name, config):
     assert not scenes["failed"], scenes["failed"]
     found = scenes["storms"][0]
     show("PAST", found)
-    sources(code, when)
+    against_what_happened(code, found)
     folder = Path(os.environ.get("CHART_DIR", config.output_dir))
     page = folder / f"tropics-{name}.html"
     page.write_text(scene.render_page({**scenes, "storms": [scene.for_page(found)]}), encoding="utf-8")
@@ -118,7 +122,6 @@ def test_storms_now(config):
     assert not scenes["note"]
     for found in scenes["storms"]:
         show("NOW", found)
-        sources(found["code"], now)
         assert now - datetime.strptime(found["now"], scene.FULL) < timedelta(hours=31)
 
 

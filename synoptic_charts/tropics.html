@@ -96,7 +96,7 @@ const svg = (tag, at, text) => { const n = document.createElementNS("http://www.
 if (window.parent !== window) document.body.className = "inside";
 const KNOTS = 1.943844, EVERY = 3;
 const SOURCES = {complete: ["Chavas–Lin–Emanuel", "#2a78d6"], quadrants: ["Holland, fitted to the radii", "#0f8a5f"], holland: ["Holland 1980", "#c98a00"], set: ["Chavas–Lin–Emanuel set into the GFS", "#2a78d6"], GFS: ["GFS model", "#c2410c"], ECMWF: ["European model", "#7b4fc9"]};
-const LINES = {fast: ["#2a78d6", 3.2], official: ["#0b0b0b", 2.4, "7 4"], GFS: ["#c2410c", 2], ECMWF: ["#7b4fc9", 2]};
+const LINES = {fast: ["#2a78d6", 3.2], CHIPS: ["#0f8a5f", 2.6], official: ["#0b0b0b", 2.4, "7 4"], GFS: ["#c2410c", 2], ECMWF: ["#7b4fc9", 2]};
 const WIND = {levels: [20, 34, 50, 64, 83, 96, 113, 137], colors: ["#eceae4", "#fbe3d6", "#f7bfa6", "#ef9478", "#df6358", "#bf3a4d", "#942048", "#651041", "#380735"]};
 const ARRIVAL = {levels: [12, 24, 36, 48, 72, 96, 121], colors: ["#0d366b", "#1c5cab", "#3987e5", "#6ba8ee", "#9cc5f4", "#c3dcf8", "#dfeafa", "#eceae4"]};
 const POTENTIAL = {levels: [40, 60, 80, 100, 120, 140, 160, 180], colors: ["#eceae4", "#fbe3d6", "#f7c9a9", "#f0a878", "#e2854f", "#c9632f", "#a34719", "#782f0e", "#4d1c07"]};
@@ -147,7 +147,7 @@ function drawMap() {
   el("source").disabled = sea;
   const v = storm.vortex, given = winds.sources().includes(state.source) && !storm.models[state.source];
   el("caption").textContent = {
-    now: "Knots, 1-minute wind at 10 m over water." + (given ? " As strong as " + (v.from === "the intensity model" ? v.from + " says" : "the " + v.from + " forecasts") + "." : " As the model has it, on its grid of about 25 km.") + (state.source === "complete" || state.source === "holland" ? " Lines around the storm: reported radii of 34, 50 and 64 kt." : ""),
+    now: "Knots, 1-minute wind at 10 m over water." + (given ? " As strong as " + (v.from === "the intensity model" ? v.from + " says" : (v.from === "CHIPS" ? "" : "the ") + v.from + " forecasts") + "." : " As the model has it, on its grid of about 25 km.") + (state.source === "complete" || state.source === "holland" ? " Lines around the storm: reported radii of 34, 50 and 64 kt." : ""),
     peak: "Knots. Strongest wind at each point over the forecast, hour by hour, with the storm on " + (given ? "the track followed" : "the model's own track") + ".",
     arrival: "Hours from the latest position until 34 kt first comes.",
     potential: "Knots, at 10 m. The strongest wind the sea and air could sustain, by the method of Bister and Emanuel, from the GFS.",
@@ -216,15 +216,15 @@ function drawStrength() {
   const s = storm.series, others = Object.keys(s).filter(n => !(n in LINES) && n !== "past"), all = [], last = Math.min(121, Math.max(...Object.values(s).map(v => v.hours[v.hours.length - 1])));
   for (const n of others) all.push({name: n, color: "#a3a19a", width: 1.4, points: pairs(s[n])});
   all.push({name: "", color: "#0b0b0b", width: 2.4, points: pairs(s.past)});
-  for (const n of ["ECMWF", "GFS", "official", "fast"]) if (s[n]) all.push({name: n === "official" ? "Official" : s[n].label, color: LINES[n][0], width: LINES[n][1], dash: LINES[n][2], points: pairs(s[n])});
+  for (const n of ["ECMWF", "GFS", "CHIPS", "official", "fast"]) if (s[n]) all.push({name: n === "official" ? "Official" : n === "ECMWF" ? "European" : s[n].label, color: LINES[n][0], width: LINES[n][1], dash: LINES[n][2], points: pairs(s[n])});
   if (guess) all.push({name: "What if", color: "#2a78d6", width: 2.4, dash: "3 4", points: guess});
   const most = Math.max(80, ...all.flatMap(q => q.points.map(p => p[1] || 0))), top = Math.ceil(most / 20) * 20, first = Math.max(-48, s.past.hours[0]);
   const p = storm.plume;
   plot(el("strength"), {series: all, x: [first, last], top, unit: "kt", ticks: Array.from({length: Math.floor(top / 20) + 1}, (_, i) => 20 * i).filter(v => top <= 120 || v % 40 === 0), xticks: dayTicks(first, last), bands: CATEGORIES,
     band: p && {color: "#2a78d6", low: p.hours.map((h, i) => [h, p.low[i]]), high: p.hours.map((h, i) => [h, p.high[i]])}, mark: now(), pick: jump, high: 280,
     say: "Strongest wind against time. " + storm.text.join(" ")});
-  key(el("strengthkey"), [["Intensity model", LINES.fast[0]], ...(s.official ? [[s.official.label, "#0b0b0b", true]] : []), ...(s.GFS ? [["GFS", LINES.GFS[0]]] : []), ...(s.ECMWF ? [["European", LINES.ECMWF[0]]] : []), ...(others.length ? [["Others: " + others.join(", "), "#a3a19a"]] : []), ...(p ? [["Intensity model on " + p.members + " ensemble tracks, 10 to 90%", "rgba(42,120,214,.3)", false, true]] : [])]);
-  el("strengthnote").textContent = "Solid black: analyzed. Tap to go to a time." + (p ? " The shading shows only what different tracks would do, not the full uncertainty." : "") + (others.some(n => LONG[n]) ? " " + [...new Set(others.map(n => LONG[n]).filter(Boolean))].join("; ") + "." : "");
+  key(el("strengthkey"), [["Intensity model", LINES.fast[0]], ...(s.official ? [[s.official.label, "#0b0b0b", true]] : []), ...(s.CHIPS ? [["CHIPS, Emanuel's full model", LINES.CHIPS[0]]] : []), ...(s.GFS ? [["GFS", LINES.GFS[0]]] : []), ...(s.ECMWF ? [["European", LINES.ECMWF[0]]] : []), ...(others.length ? [["Others: " + others.join(", "), "#a3a19a"]] : []), ...(p ? [["Intensity model on " + p.members + " ensemble tracks, 10 to 90%", "rgba(42,120,214,.3)", false, true]] : [])]);
+  el("strengthnote").textContent = "Solid black: analyzed. Tap to go to a time." + (p ? " The shading shows only what different tracks would do, not the full uncertainty." : "") + (s.CHIPS ? " CHIPS: Coupled Hurricane Intensity Prediction System, which resolves the storm's rings and the ocean under it." : "") + (others.some(n => LONG[n]) ? " " + [...new Set(others.map(n => LONG[n]).filter(Boolean))].join("; ") + "." : "");
 }
 function drawNumbers() {
   const s = storm.series, names = Object.keys(s).filter(n => n !== "past"), t = make("table"), head = make("tr"); head.append(make("th", "kt"), ...names.map(n => make("th", n === "fast" ? "Intensity model" : n === "official" ? "Official" : n)));

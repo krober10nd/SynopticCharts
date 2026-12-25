@@ -178,7 +178,7 @@ def test_a_forecast_file_is_read(west):
     assert west.now.radii[34] == pytest.approx([140 * 1.852, 130 * 1.852, 98 * 1.852, 120 * 1.852]) and 64 not in west.now.radii
     assert west.now.radius == pytest.approx(25 * 1.852) and west.now.around == 1008
     assert west.official[0] == "Joint Typhoon Warning Center" and len(west.official[1]) == 8
-    assert set(west.models) == {"GFS", "HAFS-A", "SHIPS with land"} and len(west.members) == 20
+    assert set(west.models) == {"CHIPS", "GFS", "HAFS-A", "SHIPS with land"} and len(west.members) == 20
     assert west.official[1][-1].time - case.CYCLE == timedelta(hours=120)
 
 
@@ -229,6 +229,7 @@ def test_active_storms_in_every_basin(monkeypatch):
             raise DataFetchError("down")
         return row.format("al022026", now) if address == storms.AMERICAN else files["wp282026"]
 
+    monkeypatch.setattr(storms, "_over", set())
     monkeypatch.setattr(storms, "_read", american_only)
     found, note = storms.find_active(now)
     assert len(found) == 1 and "Only the Atlantic" in note
@@ -393,6 +394,14 @@ def test_a_storm_nobody_forecasts_follows_the_model():
     assert found["followed"] == "GFS" and "official" not in found["series"] and found["plume"] is None
     assert found["vortex"]["from"] == "the intensity model"
     assert found["vortex"]["strongest"][-1] == pytest.approx(found["series"]["fast"]["wind"][-1], abs=0.5)
+
+
+def test_without_an_official_forecast_the_wind_follows_chips():
+    text = "\n".join(line for line in case.lines("WP99", case.WEST).splitlines() if "JTWC" not in line)
+    found = scene.work_out(storms.read_storm("WP992026", text), case.fields(case.WEST))
+    v = found["vortex"]
+    assert v["from"] == "CHIPS" and v["strongest"][v["hours"].index(72)] == pytest.approx(0.95 * 115, abs=1)
+    assert "lat" not in found["series"]["CHIPS"] and any("no official forecast" in t for t in found["text"])
 
 
 def test_runs_that_should_be_out():
