@@ -6,6 +6,8 @@ on:
   schedule:
     - cron: "23 10 * * 1"
   workflow_dispatch:
+  push:
+    branches: [nearby-build]
 concurrency: record
 permissions:
   contents: write
