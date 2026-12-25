@@ -343,13 +343,13 @@ function side() {
     const net = sets.filter(s => s.key !== "GEFS").map(s => s.points[s.points.length - 1][1] - s.points[0][1]);
     if (net.length === 2 && net.every(v => Math.abs(v) >= Trend.SMALL[field()])) words.push(make("p", net[0] * net[1] > 0 ? "Both models moved the same way." : "The two models moved in opposite directions."));
   }
-  // From evaluation/trends.py: 141 dates, 2023 to 2026, over North America.
+  // From evaluation/trends.py: the same 136 dates for both models, 2024 to 2026, over North America.
   const hours = (T.valid - Math.max(...KEYS.flatMap(k => T.systems[k].runs))) / 3600e3;
-  words.push(make("p", "In 141 past American forecasts at about this range, " + (hours < 36
-    ? "roughly a sixth of the latest change in height and pressure carried on into what happened, and none of it in 850 mb temperature."
-    : hours < 60 ? "the latest change in height and pressure said nothing about how the forecast verified, and a little of the change in 850 mb temperature was undone."
-    : "a sixth to a third of the latest change was undone by what happened, and no less where the trend had been steady.")
-    + " Extending the trend made the forecast worse at every range." + (quantity().ground ? " " + quantity().name[0].toUpperCase() + quantity().name.slice(1) + " has not been scored this way." : ""), "soft"));
+  words.push(make("p", "In 136 past forecasts by each model at about this range, " + (hours < 36
+    ? "roughly a sixth of the American model’s latest change in height and pressure carried on into what happened, but about a tenth of the European model’s was undone. Changes in 850 mb temperature did not carry on in either."
+    : hours < 60 ? "the latest change said little about how either model verified. If anything a little was undone, most of all in 850 mb temperature."
+    : "part of the latest change was undone by what happened in both models, up to about a third, and no less where the trend had been steady.")
+    + " Extending the trend made both models worse at every range." + (quantity().ground ? " " + quantity().name[0].toUpperCase() + quantity().name.slice(1) + " has not been scored this way." : ""), "soft"));
   el("words").replaceChildren(...words);
 }
 const compass = (east, north) => ["east", "northeast", "north", "northwest", "west", "southwest", "south", "southeast"][(Math.round(Math.atan2(north, east) / (Math.PI / 4)) + 8) % 8];

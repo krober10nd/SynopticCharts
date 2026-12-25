@@ -59,7 +59,7 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
 6. **Trend: d(prog)/dt.** Successive runs at one valid time, split into timing, track and
    strength, set against the ensemble spread and the other model, and followed back toward
    the analysis. Scored on past forecasts with `evaluation/trends.py`: extending a
-   trend makes the forecast worse, but jumpiness hints at error. Later: scores for the European model.
+   trend makes the forecast worse, but jumpiness hints at error. Later: scores for wind, temperature and precipitation at the ground.
 7. **Impacts.** Where and when a forecast reaches levels that affect people, for each hazard above,
    how many ensemble members agree, and which feature is behind it. Now: each day
    at a place, with an icon, a blurb, the chart behind it, official warnings and how many ensemble

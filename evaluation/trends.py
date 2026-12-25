@@ -14,7 +14,22 @@ The European runs at 06 and 18 UTC reach only 90 hours. So changes between runs 
 hours apart are scored to 72 hours for that model, and changes between runs 12
 hours apart to 120 hours for both.
 
-Results are pending.
+Results, 136 dates that both models have:
+
+- Extending the last change raised the error for both models, every field and every
+  lead. Between runs 6 hours apart, by 10 to 29% for the American model and 19 to
+  34% for the European; between runs 12 hours apart, by 22 to 41% and 24 to 43%.
+- At 24 h, the American model's last 6-hour change in height and pressure partly
+  carried on (+0.18, +0.19). The European model's was partly undone (-0.09, -0.12).
+- From 72 h, both models' changes were partly undone, by 0.06 to 0.30 of their size,
+  and at least as much where the runs had moved steadily. With runs 12 hours apart
+  the two models could not be told apart from 48 h on.
+- Jumpier forecasts had larger errors with the season removed: correlation 0.30 to
+  0.48 (American) and 0.16 to 0.48 (European), runs 6 hours apart.
+
+Two earlier samples scored the American model alone: 142 dates at 12 UTC and 141
+moving through all four valid hours, from January 2023. They agree, except that the
+changes at 96 h were undone more (0.24 to 0.37, against 0.11 to 0.23 here).
 """
 
 import json
