@@ -476,6 +476,7 @@ def days(library: Library, model: str, cycle: str, lat: float, lon: float, metri
     """Each day of a run at a place, from the times that are ready."""
     from concurrent.futures import ThreadPoolExecutor
 
+    from . import past
     from .daily import days_at, read_moment
 
     if model not in MODELS:
@@ -486,11 +487,17 @@ def days(library: Library, model: str, cycle: str, lat: float, lon: float, metri
     # Unpacking is most of the work, and runs side by side; the results are kept.
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda p: read_moment(p, round(lat, 3), round(lon, 3)), [p for p in paths if p]))
-    found = days_at(paths, leads, datetime.strptime(cycle, "%Y%m%d%H"), lat, lon, metric)
+    covered = past.archive().covers(lat, lon)
+    compare = (lambda day: past.compare(day, past.days_ahead([m.lead for m in day.moments]), metric)) if covered and model == "GFS" else None
+    found = days_at(paths, leads, datetime.strptime(cycle, "%Y%m%d%H"), lat, lon, metric, compare=compare)
     counts = member_counts(library, cycle, lat, lon)
     for day in found:
         day["members"] = counts.get(day["date"])
-    return {"ready": sum(p is not None for p in paths), "days": found}
+    # Say why there is no record, rather than leave it out.
+    unscored = "" if compare else (
+        "No past forecasts have been collected here yet, only in the Northeast, so there is no record of how often this comes true."
+        if not covered else "Past forecasts of the European model have not been collected, so there is no record of how often this comes true.")
+    return {"ready": sum(p is not None for p in paths), "days": found, "unscored": unscored}
 
 
 def member_counts(library: Library, cycle: str, lat: float, lon: float) -> dict:
@@ -679,8 +686,11 @@ def run(port: int = DEFAULT_PORT, open_browser: bool = True, config: Optional[Co
         server.RequestHandlerClass = make_handler(library, radar)
 
         def keep_ready():
+            from . import past
+
             while True:
                 library.plan(datetime.now(timezone.utc).replace(tzinfo=None))
+                past.refresh(config.cache_dir / "record")
                 if stop.wait(60):
                     return
 

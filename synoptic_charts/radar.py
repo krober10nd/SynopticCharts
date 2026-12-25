@@ -997,11 +997,11 @@ def describe_echo(scene: Scene, echo: Echo, bright: np.ndarray, earlier: np.ndar
     ratio = expected_growth(size, before, lift, 2)
     # The two outer fifths of past cases, and those between; outcomes from the dates kept for testing.
     if ratio <= FADES:
-        words += "Of past echo areas like this, nine in ten were smaller 2 hours later, and two in three had lost over half their size."
+        words += "Of 639 past echo areas like this, on up to 96 dates, 89% were smaller 2 hours later, and 68% had lost over half their size."
     elif ratio >= HOLDS:
-        words += "Of past echo areas like this, about half were larger 2 hours later, and few had lost over half their size."
+        words += "Of 771 past echo areas like this, on up to 96 dates, 56% were larger 2 hours later, and 6% had lost over half their size."
     else:
-        words += "Of past echo areas like this, two in three were smaller 2 hours later, usually by less than half."
+        words += "Of 1,920 past echo areas like this, on up to 96 dates, 66% were smaller 2 hours later, usually by less than half."
     return {"text": " ".join(text), "growth": words, "speed": round(speed), "ratio": round(ratio, 2),
             "strongest": int(scene.images[-1][_fine_slice(echo)].max())}
 

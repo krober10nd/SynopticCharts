@@ -41,7 +41,7 @@ def test_python_example_runs(monkeypatch):
 
 
 def test_links_exist():
-    for target in re.findall(r"\]\((?!http)([^)#]+)\)", README) + re.findall(r'(?:src|srcset)="([^"]+)"', README):
+    for target in re.findall(r"\]\((?!http)([^)#]+)\)", README) + re.findall(r'(?:src|srcset)="(?!http)([^"]+)"', README):
         assert (ROOT / target).exists(), target
 
 

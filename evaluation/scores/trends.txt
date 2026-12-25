@@ -1,0 +1,233 @@
+dates of 139 {'GFS': 139, 'ECMWF': 136} and in both 136
+
+#### z500, runs 6 hours apart (90% intervals)
+share of the last change that carries on
+  GFS    24 h  all +0.18 (+0.14 to +0.22)  steady +0.29 (+0.21 to +0.36) [13% of the area]  swinging +0.12 (+0.06 to +0.20) [5%]
+  GFS    48 h  all +0.02 (-0.05 to +0.08)  steady +0.01 (-0.10 to +0.10) [17% of the area]  swinging -0.03 (-0.11 to +0.05) [14%]
+  GFS    72 h  all -0.06 (-0.12 to -0.01)  steady -0.11 (-0.21 to -0.01) [20% of the area]  swinging -0.00 (-0.06 to +0.06) [23%]
+  GFS    96 h  all -0.11 (-0.18 to -0.04)  steady -0.30 (-0.39 to -0.20) [20% of the area]  swinging -0.03 (-0.11 to +0.04) [31%]
+  GFS   120 h  all -0.24 (-0.30 to -0.18)  steady -0.39 (-0.50 to -0.28) [19% of the area]  swinging -0.15 (-0.22 to -0.09) [38%]
+  ECMWF  24 h  all -0.09 (-0.12 to -0.06)  steady +0.09 (+0.04 to +0.15) [7% of the area]  swinging -0.11 (-0.16 to -0.06) [5%]
+  ECMWF  48 h  all -0.08 (-0.13 to -0.03)  steady -0.03 (-0.11 to +0.05) [13% of the area]  swinging -0.12 (-0.18 to -0.05) [14%]
+  ECMWF  72 h  all -0.12 (-0.18 to -0.06)  steady -0.13 (-0.22 to -0.04) [16% of the area]  swinging -0.10 (-0.18 to -0.03) [23%]
+  European minus American, same dates
+         24 h  all -0.27 (-0.32 to -0.22)
+         48 h  all -0.10 (-0.16 to -0.03)
+         72 h  all -0.06 (-0.14 to +0.03)
+percent smaller error than the newest run
+  GFS    24 h  extrapolated -14.68 (-16.77 to -12.54)  mean of 2 -10.07 (-11.07 to -9.13)  mean of 3 -20.53 (-22.08 to -19.05)  mean of 5 -43.19 (-46.15 to -40.36)
+  GFS    48 h  extrapolated -14.61 (-16.72 to -12.65)  mean of 2 -4.20 (-5.27 to -3.15)  mean of 3 -8.61 (-10.18 to -7.01)  mean of 5 -17.51 (-19.84 to -15.17)
+  GFS    72 h  extrapolated -17.58 (-19.70 to -15.62)  mean of 2 -3.09 (-4.09 to -2.11)  mean of 3 -5.92 (-7.41 to -4.36)  mean of 5 -13.55 (-16.00 to -11.07)
+  GFS    96 h  extrapolated -22.26 (-25.19 to -19.43)  mean of 2 -2.82 (-4.25 to -1.43)  mean of 3 -4.65 (-6.63 to -2.71)  mean of 5 -8.49 (-11.38 to -5.79)
+  GFS   120 h  extrapolated -26.98 (-30.28 to -24.00)  mean of 2 -0.27 (-1.54 to +1.05)  mean of 3 -1.86 (-3.81 to +0.11)  mean of 5 -5.02 (-8.00 to -2.01)
+  ECMWF  24 h  extrapolated -34.16 (-36.45 to -31.95)  mean of 2 -5.22 (-6.31 to -4.21)  mean of 3 -13.78 (-15.31 to -12.35)  mean of 5 -31.27 (-33.44 to -29.21)
+  ECMWF  48 h  extrapolated -24.21 (-26.51 to -22.04)  mean of 2 -3.84 (-4.93 to -2.85)  mean of 3 -8.59 (-10.03 to -7.34)  mean of 5 -18.30 (-20.59 to -16.19)
+  ECMWF  72 h  extrapolated -25.71 (-29.00 to -22.75)  mean of 2 -2.94 (-4.29 to -1.55)  mean of 3 -7.14 (-8.94 to -5.31)  mean of 5 -16.61 (-19.35 to -13.95)
+jumpiness against error with the season removed, and error in steady and swinging areas over error everywhere
+  GFS    24 h  link +0.30 (+0.14 to +0.45)  steady +1.37 (+1.33 to +1.42)  swinging +1.60 (+1.55 to +1.66)  typical error 0.50
+  GFS    48 h  link +0.33 (+0.18 to +0.46)  steady +1.23 (+1.20 to +1.26)  swinging +1.44 (+1.40 to +1.48)  typical error 1.09
+  GFS    72 h  link +0.30 (+0.13 to +0.46)  steady +1.14 (+1.10 to +1.18)  swinging +1.25 (+1.22 to +1.28)  typical error 1.74
+  GFS    96 h  link +0.38 (+0.23 to +0.51)  steady +1.06 (+1.03 to +1.09)  swinging +1.14 (+1.12 to +1.17)  typical error 2.65
+  GFS   120 h  link +0.32 (+0.17 to +0.45)  steady +1.07 (+1.01 to +1.13)  swinging +1.08 (+1.05 to +1.11)  typical error 3.71
+  ECMWF  24 h  link +0.35 (+0.22 to +0.47)  steady +1.34 (+1.30 to +1.38)  swinging +1.56 (+1.51 to +1.61)  typical error 0.42
+  ECMWF  48 h  link +0.39 (+0.26 to +0.51)  steady +1.25 (+1.22 to +1.29)  swinging +1.42 (+1.39 to +1.45)  typical error 0.83
+  ECMWF  72 h  link +0.30 (+0.14 to +0.45)  steady +1.18 (+1.14 to +1.21)  swinging +1.27 (+1.25 to +1.30)  typical error 1.38
+
+#### mslp, runs 6 hours apart (90% intervals)
+share of the last change that carries on
+  GFS    24 h  all +0.19 (+0.15 to +0.23)  steady +0.29 (+0.20 to +0.37) [13% of the area]  swinging +0.12 (+0.06 to +0.20) [5%]
+  GFS    48 h  all -0.04 (-0.09 to +0.02)  steady -0.07 (-0.17 to +0.03) [16% of the area]  swinging -0.01 (-0.08 to +0.06) [13%]
+  GFS    72 h  all -0.15 (-0.22 to -0.08)  steady -0.26 (-0.36 to -0.16) [18% of the area]  swinging -0.05 (-0.13 to +0.03) [22%]
+  GFS    96 h  all -0.18 (-0.24 to -0.11)  steady -0.37 (-0.48 to -0.26) [19% of the area]  swinging -0.11 (-0.19 to -0.04) [30%]
+  GFS   120 h  all -0.25 (-0.31 to -0.20)  steady -0.47 (-0.55 to -0.39) [18% of the area]  swinging -0.15 (-0.22 to -0.08) [36%]
+  ECMWF  24 h  all -0.12 (-0.16 to -0.08)  steady +0.04 (-0.05 to +0.12) [8% of the area]  swinging -0.14 (-0.20 to -0.08) [5%]
+  ECMWF  48 h  all -0.10 (-0.16 to -0.05)  steady -0.02 (-0.13 to +0.09) [11% of the area]  swinging -0.14 (-0.20 to -0.08) [13%]
+  ECMWF  72 h  all -0.15 (-0.22 to -0.09)  steady -0.18 (-0.31 to -0.07) [14% of the area]  swinging -0.14 (-0.22 to -0.06) [22%]
+  European minus American, same dates
+         24 h  all -0.31 (-0.36 to -0.26)
+         48 h  all -0.07 (-0.13 to -0.00)
+         72 h  all -0.00 (-0.10 to +0.09)
+percent smaller error than the newest run
+  GFS    24 h  extrapolated -10.08 (-11.44 to -8.67)  mean of 2 -7.29 (-8.03 to -6.61)  mean of 3 -14.71 (-15.91 to -13.54)  mean of 5 -29.45 (-31.70 to -27.17)
+  GFS    48 h  extrapolated -13.68 (-15.14 to -12.14)  mean of 2 -2.87 (-3.65 to -2.10)  mean of 3 -6.04 (-7.25 to -4.81)  mean of 5 -13.43 (-15.10 to -11.76)
+  GFS    72 h  extrapolated -18.21 (-20.44 to -15.95)  mean of 2 -1.53 (-2.56 to -0.49)  mean of 3 -3.98 (-5.41 to -2.46)  mean of 5 -9.64 (-11.77 to -7.55)
+  GFS    96 h  extrapolated -24.54 (-27.37 to -21.85)  mean of 2 -1.50 (-2.90 to -0.13)  mean of 3 -3.05 (-5.16 to -1.05)  mean of 5 -6.88 (-9.62 to -4.33)
+  GFS   120 h  extrapolated -27.70 (-30.72 to -24.86)  mean of 2 -0.03 (-1.17 to +1.13)  mean of 3 -1.38 (-2.94 to +0.26)  mean of 5 -4.22 (-6.54 to -1.86)
+  ECMWF  24 h  extrapolated -22.60 (-24.43 to -20.89)  mean of 2 -2.61 (-3.35 to -1.87)  mean of 3 -8.14 (-9.11 to -7.22)  mean of 5 -19.13 (-20.49 to -17.78)
+  ECMWF  48 h  extrapolated -18.79 (-20.46 to -17.10)  mean of 2 -2.44 (-3.41 to -1.55)  mean of 3 -6.36 (-7.67 to -5.17)  mean of 5 -13.42 (-15.36 to -11.64)
+  ECMWF  72 h  extrapolated -23.48 (-25.77 to -21.24)  mean of 2 -1.98 (-3.32 to -0.63)  mean of 3 -5.39 (-7.22 to -3.49)  mean of 5 -12.81 (-15.40 to -10.21)
+jumpiness against error with the season removed, and error in steady and swinging areas over error everywhere
+  GFS    24 h  link +0.44 (+0.34 to +0.53)  steady +1.40 (+1.35 to +1.45)  swinging +1.64 (+1.58 to +1.70)  typical error 0.66
+  GFS    48 h  link +0.31 (+0.17 to +0.45)  steady +1.25 (+1.22 to +1.29)  swinging +1.42 (+1.39 to +1.46)  typical error 1.18
+  GFS    72 h  link +0.38 (+0.25 to +0.50)  steady +1.16 (+1.13 to +1.19)  swinging +1.29 (+1.26 to +1.31)  typical error 1.75
+  GFS    96 h  link +0.38 (+0.24 to +0.50)  steady +1.10 (+1.06 to +1.14)  swinging +1.19 (+1.16 to +1.22)  typical error 2.50
+  GFS   120 h  link +0.35 (+0.23 to +0.47)  steady +1.10 (+1.06 to +1.13)  swinging +1.13 (+1.11 to +1.15)  typical error 3.40
+  ECMWF  24 h  link +0.44 (+0.32 to +0.55)  steady +1.39 (+1.36 to +1.43)  swinging +1.59 (+1.54 to +1.64)  typical error 0.60
+  ECMWF  48 h  link +0.48 (+0.35 to +0.59)  steady +1.30 (+1.26 to +1.34)  swinging +1.43 (+1.39 to +1.47)  typical error 0.97
+  ECMWF  72 h  link +0.40 (+0.26 to +0.52)  steady +1.24 (+1.20 to +1.28)  swinging +1.28 (+1.25 to +1.31)  typical error 1.44
+
+#### t850, runs 6 hours apart (90% intervals)
+share of the last change that carries on
+  GFS    24 h  all +0.03 (+0.00 to +0.06)  steady +0.09 (+0.05 to +0.13) [15% of the area]  swinging -0.02 (-0.06 to +0.01) [10%]
+  GFS    48 h  all -0.15 (-0.18 to -0.12)  steady -0.19 (-0.26 to -0.13) [15% of the area]  swinging -0.14 (-0.18 to -0.10) [18%]
+  GFS    72 h  all -0.20 (-0.24 to -0.16)  steady -0.34 (-0.40 to -0.29) [17% of the area]  swinging -0.14 (-0.19 to -0.09) [26%]
+  GFS    96 h  all -0.23 (-0.28 to -0.19)  steady -0.39 (-0.49 to -0.30) [17% of the area]  swinging -0.18 (-0.23 to -0.14) [34%]
+  GFS   120 h  all -0.30 (-0.35 to -0.26)  steady -0.46 (-0.54 to -0.38) [17% of the area]  swinging -0.24 (-0.30 to -0.19) [41%]
+  ECMWF  24 h  all -0.09 (-0.12 to -0.07)  steady +0.01 (-0.04 to +0.05) [11% of the area]  swinging -0.16 (-0.19 to -0.12) [12%]
+  ECMWF  48 h  all -0.21 (-0.24 to -0.19)  steady -0.20 (-0.27 to -0.15) [12% of the area]  swinging -0.22 (-0.25 to -0.19) [19%]
+  ECMWF  72 h  all -0.26 (-0.29 to -0.23)  steady -0.32 (-0.39 to -0.26) [14% of the area]  swinging -0.25 (-0.28 to -0.22) [28%]
+  European minus American, same dates
+         24 h  all -0.12 (-0.15 to -0.09)
+         48 h  all -0.06 (-0.10 to -0.03)
+         72 h  all -0.06 (-0.12 to -0.01)
+percent smaller error than the newest run
+  GFS    24 h  extrapolated -16.47 (-17.67 to -15.37)  mean of 2 -5.16 (-5.61 to -4.72)  mean of 3 -10.68 (-11.37 to -9.99)  mean of 5 -21.22 (-22.31 to -20.14)
+  GFS    48 h  extrapolated -16.52 (-17.57 to -15.48)  mean of 2 -1.37 (-1.82 to -0.92)  mean of 3 -3.56 (-4.28 to -2.83)  mean of 5 -8.12 (-9.22 to -7.00)
+  GFS    72 h  extrapolated -19.82 (-21.19 to -18.53)  mean of 2 -0.75 (-1.38 to -0.15)  mean of 3 -2.03 (-2.85 to -1.21)  mean of 5 -5.29 (-6.47 to -4.09)
+  GFS    96 h  extrapolated -25.42 (-27.36 to -23.56)  mean of 2 -0.33 (-1.21 to +0.57)  mean of 3 -0.74 (-2.05 to +0.56)  mean of 5 -2.70 (-4.39 to -1.06)
+  GFS   120 h  extrapolated -29.20 (-31.73 to -26.87)  mean of 2 +1.15 (+0.21 to +2.05)  mean of 3 +0.93 (-0.43 to +2.29)  mean of 5 -0.16 (-2.08 to +1.72)
+  ECMWF  24 h  extrapolated -19.46 (-20.49 to -18.54)  mean of 2 -2.85 (-3.25 to -2.39)  mean of 3 -6.64 (-7.19 to -6.05)  mean of 5 -13.71 (-14.44 to -12.92)
+  ECMWF  48 h  extrapolated -18.94 (-19.85 to -18.06)  mean of 2 -0.52 (-0.90 to -0.14)  mean of 3 -2.32 (-2.85 to -1.80)  mean of 5 -6.08 (-6.81 to -5.34)
+  ECMWF  72 h  extrapolated -23.03 (-24.44 to -21.64)  mean of 2 +0.22 (-0.33 to +0.77)  mean of 3 -1.35 (-2.14 to -0.58)  mean of 5 -5.23 (-6.42 to -4.04)
+jumpiness against error with the season removed, and error in steady and swinging areas over error everywhere
+  GFS    24 h  link +0.48 (+0.36 to +0.59)  steady +1.25 (+1.22 to +1.26)  swinging +1.42 (+1.40 to +1.44)  typical error 0.58
+  GFS    48 h  link +0.30 (+0.17 to +0.41)  steady +1.20 (+1.18 to +1.23)  swinging +1.26 (+1.24 to +1.28)  typical error 0.94
+  GFS    72 h  link +0.32 (+0.18 to +0.46)  steady +1.14 (+1.12 to +1.16)  swinging +1.18 (+1.16 to +1.19)  typical error 1.27
+  GFS    96 h  link +0.40 (+0.28 to +0.51)  steady +1.15 (+1.12 to +1.17)  swinging +1.10 (+1.08 to +1.12)  typical error 1.67
+  GFS   120 h  link +0.30 (+0.17 to +0.44)  steady +1.13 (+1.09 to +1.17)  swinging +1.05 (+1.03 to +1.07)  typical error 2.14
+  ECMWF  24 h  link +0.34 (+0.22 to +0.47)  steady +1.25 (+1.23 to +1.28)  swinging +1.39 (+1.37 to +1.41)  typical error 0.63
+  ECMWF  48 h  link +0.22 (+0.06 to +0.35)  steady +1.17 (+1.15 to +1.19)  swinging +1.27 (+1.26 to +1.29)  typical error 0.91
+  ECMWF  72 h  link +0.16 (+0.02 to +0.30)  steady +1.14 (+1.12 to +1.16)  swinging +1.17 (+1.16 to +1.18)  typical error 1.18
+
+#### z500, runs 12 hours apart (90% intervals)
+share of the last change that carries on
+  GFS    24 h  all +0.14 (+0.11 to +0.17)  steady +0.16 (+0.11 to +0.21) [23% of the area]  swinging +0.13 (+0.09 to +0.16) [14%]
+  GFS    48 h  all +0.00 (-0.04 to +0.05)  steady -0.03 (-0.10 to +0.03) [24% of the area]  swinging +0.03 (-0.02 to +0.08) [23%]
+  GFS    72 h  all -0.10 (-0.15 to -0.06)  steady -0.15 (-0.23 to -0.09) [23% of the area]  swinging -0.07 (-0.12 to -0.02) [32%]
+  GFS    96 h  all -0.16 (-0.21 to -0.11)  steady -0.29 (-0.39 to -0.20) [22% of the area]  swinging -0.13 (-0.19 to -0.07) [38%]
+  GFS   120 h  all -0.21 (-0.26 to -0.16)  steady -0.29 (-0.38 to -0.19) [20% of the area]  swinging -0.19 (-0.24 to -0.14) [44%]
+  ECMWF  24 h  all +0.03 (+0.01 to +0.06)  steady +0.09 (+0.06 to +0.13) [17% of the area]  swinging +0.03 (-0.00 to +0.07) [12%]
+  ECMWF  48 h  all -0.03 (-0.06 to +0.01)  steady -0.03 (-0.08 to +0.02) [22% of the area]  swinging -0.02 (-0.06 to +0.03) [21%]
+  ECMWF  72 h  all -0.07 (-0.12 to -0.03)  steady -0.11 (-0.17 to -0.05) [22% of the area]  swinging -0.06 (-0.11 to -0.02) [29%]
+  ECMWF  96 h  all -0.17 (-0.22 to -0.13)  steady -0.23 (-0.31 to -0.15) [21% of the area]  swinging -0.16 (-0.21 to -0.11) [36%]
+  ECMWF 120 h  all -0.22 (-0.27 to -0.17)  steady -0.33 (-0.46 to -0.22) [20% of the area]  swinging -0.20 (-0.26 to -0.15) [43%]
+  European minus American, same dates
+         24 h  all -0.11 (-0.14 to -0.07)
+         48 h  all -0.03 (-0.08 to +0.03)
+         72 h  all +0.03 (-0.04 to +0.09)
+         96 h  all -0.01 (-0.07 to +0.05)
+        120 h  all -0.01 (-0.08 to +0.06)
+percent smaller error than the newest run
+  GFS    24 h  extrapolated -34.28 (-37.46 to -31.24)  mean of 2 -19.77 (-21.31 to -18.27)  mean of 3 -41.86 (-44.84 to -38.94)  mean of 5 -85.91 (-90.71 to -80.98)
+  GFS    48 h  extrapolated -27.88 (-30.58 to -25.17)  mean of 2 -7.80 (-9.19 to -6.40)  mean of 3 -16.74 (-18.93 to -14.46)  mean of 5 -38.85 (-42.45 to -35.26)
+  GFS    72 h  extrapolated -34.11 (-37.46 to -31.07)  mean of 2 -4.87 (-6.23 to -3.38)  mean of 3 -12.13 (-14.55 to -9.74)  mean of 5 -27.89 (-31.81 to -24.03)
+  GFS    96 h  extrapolated -38.28 (-42.40 to -34.47)  mean of 2 -3.09 (-4.94 to -1.24)  mean of 3 -6.70 (-9.39 to -4.11)  mean of 5 -18.62 (-23.03 to -14.39)
+  GFS   120 h  extrapolated -40.21 (-44.44 to -36.04)  mean of 2 -1.44 (-3.20 to +0.34)  mean of 3 -4.36 (-7.12 to -1.62)  mean of 5 -13.61 (-16.82 to -10.56)
+  ECMWF  24 h  extrapolated -41.44 (-44.52 to -38.57)  mean of 2 -14.07 (-15.45 to -12.73)  mean of 3 -31.36 (-33.45 to -29.38)  mean of 5 -71.63 (-75.23 to -67.90)
+  ECMWF  48 h  extrapolated -32.90 (-35.31 to -30.57)  mean of 2 -7.86 (-9.22 to -6.62)  mean of 3 -17.95 (-20.16 to -15.86)  mean of 5 -46.05 (-50.39 to -42.25)
+  ECMWF  72 h  extrapolated -37.52 (-41.17 to -34.15)  mean of 2 -6.58 (-8.24 to -4.96)  mean of 3 -15.92 (-18.52 to -13.43)  mean of 5 -35.77 (-40.04 to -31.72)
+  ECMWF  96 h  extrapolated -39.83 (-44.25 to -35.82)  mean of 2 -2.82 (-4.37 to -1.20)  mean of 3 -8.16 (-10.82 to -5.56)  mean of 5 -21.53 (-25.91 to -17.44)
+  ECMWF 120 h  extrapolated -42.43 (-46.83 to -38.34)  mean of 2 -1.00 (-2.72 to +0.75)  mean of 3 -4.56 (-7.08 to -2.21)  mean of 5 -13.20 (-17.38 to -9.24)
+jumpiness against error with the season removed, and error in steady and swinging areas over error everywhere
+  GFS    24 h  link +0.31 (+0.16 to +0.44)  steady +1.15 (+1.12 to +1.17)  swinging +1.36 (+1.33 to +1.39)  typical error 0.50
+  GFS    48 h  link +0.18 (+0.02 to +0.32)  steady +1.08 (+1.05 to +1.10)  swinging +1.23 (+1.21 to +1.25)  typical error 1.09
+  GFS    72 h  link +0.21 (+0.05 to +0.36)  steady +1.05 (+1.01 to +1.08)  swinging +1.14 (+1.12 to +1.16)  typical error 1.74
+  GFS    96 h  link +0.26 (+0.13 to +0.39)  steady +1.07 (+1.03 to +1.11)  swinging +1.05 (+1.03 to +1.08)  typical error 2.65
+  GFS   120 h  link +0.46 (+0.31 to +0.59)  steady +0.98 (+0.94 to +1.02)  swinging +1.05 (+1.02 to +1.07)  typical error 3.71
+  ECMWF  24 h  link +0.20 (+0.08 to +0.33)  steady +1.15 (+1.13 to +1.18)  swinging +1.29 (+1.27 to +1.32)  typical error 0.42
+  ECMWF  48 h  link +0.28 (+0.14 to +0.41)  steady +1.09 (+1.06 to +1.11)  swinging +1.27 (+1.24 to +1.29)  typical error 0.83
+  ECMWF  72 h  link +0.14 (-0.02 to +0.29)  steady +1.07 (+1.04 to +1.09)  swinging +1.16 (+1.14 to +1.19)  typical error 1.38
+  ECMWF  96 h  link +0.22 (+0.04 to +0.37)  steady +1.04 (+1.01 to +1.08)  swinging +1.12 (+1.09 to +1.14)  typical error 2.22
+  ECMWF 120 h  link +0.38 (+0.26 to +0.50)  steady +1.03 (+0.99 to +1.08)  swinging +1.07 (+1.04 to +1.09)  typical error 3.20
+
+#### mslp, runs 12 hours apart (90% intervals)
+share of the last change that carries on
+  GFS    24 h  all +0.16 (+0.13 to +0.19)  steady +0.17 (+0.12 to +0.23) [21% of the area]  swinging +0.14 (+0.10 to +0.18) [14%]
+  GFS    48 h  all -0.04 (-0.08 to +0.01)  steady -0.09 (-0.17 to -0.02) [22% of the area]  swinging -0.03 (-0.09 to +0.03) [22%]
+  GFS    72 h  all -0.13 (-0.18 to -0.08)  steady -0.27 (-0.35 to -0.20) [21% of the area]  swinging -0.07 (-0.12 to -0.02) [30%]
+  GFS    96 h  all -0.20 (-0.25 to -0.14)  steady -0.28 (-0.39 to -0.17) [21% of the area]  swinging -0.17 (-0.23 to -0.12) [36%]
+  GFS   120 h  all -0.22 (-0.26 to -0.17)  steady -0.33 (-0.41 to -0.24) [18% of the area]  swinging -0.18 (-0.23 to -0.13) [43%]
+  ECMWF  24 h  all +0.02 (-0.01 to +0.05)  steady +0.10 (+0.06 to +0.15) [17% of the area]  swinging -0.01 (-0.05 to +0.05) [12%]
+  ECMWF  48 h  all -0.01 (-0.05 to +0.03)  steady -0.03 (-0.09 to +0.03) [20% of the area]  swinging +0.03 (-0.01 to +0.08) [20%]
+  ECMWF  72 h  all -0.10 (-0.14 to -0.05)  steady -0.13 (-0.24 to -0.04) [20% of the area]  swinging -0.07 (-0.12 to -0.02) [29%]
+  ECMWF  96 h  all -0.18 (-0.23 to -0.13)  steady -0.24 (-0.31 to -0.18) [20% of the area]  swinging -0.17 (-0.23 to -0.10) [35%]
+  ECMWF 120 h  all -0.23 (-0.28 to -0.19)  steady -0.35 (-0.46 to -0.26) [19% of the area]  swinging -0.20 (-0.26 to -0.15) [41%]
+  European minus American, same dates
+         24 h  all -0.14 (-0.18 to -0.10)
+         48 h  all +0.03 (-0.03 to +0.09)
+         72 h  all +0.03 (-0.04 to +0.10)
+         96 h  all +0.02 (-0.04 to +0.08)
+        120 h  all -0.02 (-0.08 to +0.04)
+percent smaller error than the newest run
+  GFS    24 h  extrapolated -22.51 (-24.76 to -20.22)  mean of 2 -13.86 (-15.06 to -12.68)  mean of 3 -27.87 (-30.01 to -25.66)  mean of 5 -55.71 (-59.08 to -52.24)
+  GFS    48 h  extrapolated -24.96 (-27.46 to -22.66)  mean of 2 -5.44 (-6.57 to -4.30)  mean of 3 -12.90 (-14.55 to -11.28)  mean of 5 -29.16 (-31.78 to -26.51)
+  GFS    72 h  extrapolated -31.36 (-34.57 to -28.24)  mean of 2 -3.55 (-4.94 to -2.14)  mean of 3 -8.68 (-10.70 to -6.60)  mean of 5 -20.74 (-23.80 to -17.72)
+  GFS    96 h  extrapolated -40.47 (-44.07 to -37.00)  mean of 2 -1.86 (-3.72 to -0.05)  mean of 3 -5.06 (-7.43 to -2.79)  mean of 5 -15.29 (-18.86 to -11.87)
+  GFS   120 h  extrapolated -40.75 (-44.44 to -36.93)  mean of 2 -1.15 (-2.64 to +0.42)  mean of 3 -3.80 (-5.91 to -1.67)  mean of 5 -10.90 (-13.84 to -8.09)
+  ECMWF  24 h  extrapolated -28.02 (-30.65 to -25.51)  mean of 2 -8.48 (-9.40 to -7.58)  mean of 3 -19.29 (-20.67 to -17.87)  mean of 5 -44.26 (-47.10 to -41.42)
+  ECMWF  48 h  extrapolated -24.40 (-26.43 to -22.38)  mean of 2 -6.26 (-7.43 to -5.13)  mean of 3 -13.39 (-15.22 to -11.67)  mean of 5 -32.72 (-35.96 to -29.54)
+  ECMWF  72 h  extrapolated -32.91 (-36.01 to -29.99)  mean of 2 -4.87 (-6.38 to -3.31)  mean of 3 -12.00 (-14.20 to -9.76)  mean of 5 -27.62 (-30.92 to -24.38)
+  ECMWF  96 h  extrapolated -37.63 (-41.69 to -33.75)  mean of 2 -2.33 (-3.87 to -0.81)  mean of 3 -7.10 (-9.43 to -4.94)  mean of 5 -19.20 (-22.64 to -15.75)
+  ECMWF 120 h  extrapolated -43.44 (-47.71 to -39.52)  mean of 2 -0.56 (-2.29 to +1.20)  mean of 3 -4.48 (-6.85 to -2.10)  mean of 5 -11.18 (-14.49 to -7.99)
+jumpiness against error with the season removed, and error in steady and swinging areas over error everywhere
+  GFS    24 h  link +0.36 (+0.24 to +0.47)  steady +1.19 (+1.16 to +1.22)  swinging +1.34 (+1.31 to +1.37)  typical error 0.66
+  GFS    48 h  link +0.20 (+0.05 to +0.35)  steady +1.12 (+1.09 to +1.16)  swinging +1.25 (+1.22 to +1.27)  typical error 1.18
+  GFS    72 h  link +0.35 (+0.24 to +0.46)  steady +1.05 (+1.02 to +1.08)  swinging +1.17 (+1.14 to +1.19)  typical error 1.75
+  GFS    96 h  link +0.36 (+0.23 to +0.47)  steady +1.07 (+1.03 to +1.10)  swinging +1.09 (+1.07 to +1.12)  typical error 2.50
+  GFS   120 h  link +0.38 (+0.26 to +0.49)  steady +1.02 (+0.98 to +1.07)  swinging +1.06 (+1.04 to +1.08)  typical error 3.40
+  ECMWF  24 h  link +0.33 (+0.20 to +0.46)  steady +1.17 (+1.14 to +1.20)  swinging +1.33 (+1.30 to +1.36)  typical error 0.60
+  ECMWF  48 h  link +0.34 (+0.20 to +0.47)  steady +1.12 (+1.09 to +1.15)  swinging +1.25 (+1.22 to +1.28)  typical error 0.97
+  ECMWF  72 h  link +0.28 (+0.13 to +0.42)  steady +1.17 (+1.13 to +1.21)  swinging +1.15 (+1.12 to +1.17)  typical error 1.44
+  ECMWF  96 h  link +0.35 (+0.22 to +0.47)  steady +1.06 (+1.03 to +1.09)  swinging +1.12 (+1.10 to +1.15)  typical error 2.15
+  ECMWF 120 h  link +0.36 (+0.24 to +0.47)  steady +1.03 (+0.99 to +1.06)  swinging +1.08 (+1.06 to +1.10)  typical error 3.01
+
+#### t850, runs 12 hours apart (90% intervals)
+share of the last change that carries on
+  GFS    24 h  all +0.04 (+0.02 to +0.06)  steady +0.07 (+0.04 to +0.10) [21% of the area]  swinging +0.02 (-0.01 to +0.04) [19%]
+  GFS    48 h  all -0.11 (-0.14 to -0.09)  steady -0.16 (-0.21 to -0.12) [20% of the area]  swinging -0.10 (-0.12 to -0.07) [27%]
+  GFS    72 h  all -0.19 (-0.22 to -0.16)  steady -0.28 (-0.32 to -0.24) [19% of the area]  swinging -0.16 (-0.19 to -0.13) [35%]
+  GFS    96 h  all -0.26 (-0.29 to -0.22)  steady -0.35 (-0.43 to -0.27) [18% of the area]  swinging -0.23 (-0.27 to -0.18) [41%]
+  GFS   120 h  all -0.28 (-0.32 to -0.24)  steady -0.40 (-0.48 to -0.33) [17% of the area]  swinging -0.26 (-0.30 to -0.21) [45%]
+  ECMWF  24 h  all -0.01 (-0.03 to +0.01)  steady +0.01 (-0.03 to +0.05) [18% of the area]  swinging -0.03 (-0.05 to -0.01) [19%]
+  ECMWF  48 h  all -0.14 (-0.16 to -0.12)  steady -0.15 (-0.20 to -0.10) [19% of the area]  swinging -0.15 (-0.17 to -0.12) [26%]
+  ECMWF  72 h  all -0.19 (-0.22 to -0.16)  steady -0.26 (-0.32 to -0.21) [18% of the area]  swinging -0.18 (-0.21 to -0.15) [34%]
+  ECMWF  96 h  all -0.26 (-0.29 to -0.23)  steady -0.35 (-0.41 to -0.29) [17% of the area]  swinging -0.24 (-0.28 to -0.21) [40%]
+  ECMWF 120 h  all -0.30 (-0.34 to -0.26)  steady -0.39 (-0.47 to -0.32) [17% of the area]  swinging -0.27 (-0.30 to -0.23) [45%]
+  European minus American, same dates
+         24 h  all -0.04 (-0.07 to -0.02)
+         48 h  all -0.03 (-0.07 to +0.01)
+         72 h  all -0.00 (-0.04 to +0.04)
+         96 h  all -0.00 (-0.04 to +0.05)
+        120 h  all -0.02 (-0.07 to +0.03)
+percent smaller error than the newest run
+  GFS    24 h  extrapolated -28.90 (-30.27 to -27.51)  mean of 2 -9.76 (-10.40 to -9.12)  mean of 3 -19.85 (-20.90 to -18.78)  mean of 5 -38.96 (-40.80 to -37.12)
+  GFS    48 h  extrapolated -26.44 (-27.95 to -24.94)  mean of 2 -3.27 (-3.95 to -2.60)  mean of 3 -7.65 (-8.72 to -6.56)  mean of 5 -18.03 (-19.75 to -16.40)
+  GFS    72 h  extrapolated -31.13 (-33.06 to -29.31)  mean of 2 -1.61 (-2.35 to -0.87)  mean of 3 -4.83 (-6.02 to -3.67)  mean of 5 -12.33 (-14.22 to -10.41)
+  GFS    96 h  extrapolated -39.29 (-42.15 to -36.42)  mean of 2 +0.17 (-1.03 to +1.38)  mean of 3 -1.54 (-3.19 to +0.05)  mean of 5 -7.91 (-10.45 to -5.41)
+  GFS   120 h  extrapolated -40.93 (-43.79 to -38.07)  mean of 2 +1.00 (-0.27 to +2.27)  mean of 3 +0.30 (-1.52 to +2.05)  mean of 5 -5.53 (-7.94 to -3.20)
+  ECMWF  24 h  extrapolated -23.53 (-24.76 to -22.32)  mean of 2 -6.16 (-6.64 to -5.66)  mean of 3 -13.04 (-13.77 to -12.32)  mean of 5 -26.59 (-27.83 to -25.29)
+  ECMWF  48 h  extrapolated -23.89 (-25.23 to -22.65)  mean of 2 -2.22 (-2.67 to -1.76)  mean of 3 -5.92 (-6.66 to -5.19)  mean of 5 -15.46 (-16.81 to -14.10)
+  ECMWF  72 h  extrapolated -29.86 (-31.91 to -28.01)  mean of 2 -1.42 (-2.10 to -0.75)  mean of 3 -5.18 (-6.29 to -4.07)  mean of 5 -13.55 (-15.25 to -11.85)
+  ECMWF  96 h  extrapolated -37.40 (-39.69 to -35.33)  mean of 2 +0.18 (-0.72 to +1.06)  mean of 3 -2.33 (-3.74 to -1.03)  mean of 5 -8.47 (-10.66 to -6.46)
+  ECMWF 120 h  extrapolated -43.01 (-46.09 to -39.94)  mean of 2 +1.65 (+0.48 to +2.82)  mean of 3 +0.24 (-1.48 to +1.85)  mean of 5 -4.86 (-7.63 to -2.28)
+jumpiness against error with the season removed, and error in steady and swinging areas over error everywhere
+  GFS    24 h  link +0.37 (+0.25 to +0.48)  steady +1.09 (+1.07 to +1.10)  swinging +1.25 (+1.23 to +1.26)  typical error 0.58
+  GFS    48 h  link +0.26 (+0.13 to +0.39)  steady +1.09 (+1.07 to +1.11)  swinging +1.16 (+1.14 to +1.17)  typical error 0.94
+  GFS    72 h  link +0.28 (+0.14 to +0.42)  steady +1.06 (+1.04 to +1.08)  swinging +1.11 (+1.09 to +1.12)  typical error 1.27
+  GFS    96 h  link +0.32 (+0.19 to +0.44)  steady +1.07 (+1.04 to +1.10)  swinging +1.06 (+1.04 to +1.07)  typical error 1.67
+  GFS   120 h  link +0.28 (+0.11 to +0.42)  steady +1.05 (+1.02 to +1.08)  swinging +1.05 (+1.03 to +1.06)  typical error 2.14
+  ECMWF  24 h  link +0.25 (+0.10 to +0.38)  steady +1.13 (+1.11 to +1.15)  swinging +1.22 (+1.21 to +1.24)  typical error 0.63
+  ECMWF  48 h  link +0.02 (-0.11 to +0.15)  steady +1.10 (+1.08 to +1.12)  swinging +1.15 (+1.13 to +1.16)  typical error 0.91
+  ECMWF  72 h  link +0.14 (-0.01 to +0.30)  steady +1.09 (+1.08 to +1.11)  swinging +1.09 (+1.08 to +1.11)  typical error 1.18
+  ECMWF  96 h  link +0.27 (+0.10 to +0.43)  steady +1.09 (+1.06 to +1.12)  swinging +1.06 (+1.04 to +1.07)  typical error 1.55
+  ECMWF 120 h  link +0.31 (+0.18 to +0.41)  steady +1.05 (+1.02 to +1.08)  swinging +1.05 (+1.03 to +1.06)  typical error 1.98
+
+#### surface lows, runs 6 hours apart: share of the last shift and of the last deepening that carries on
+  GFS    24 h  n=455  position -0.24 (-0.40 to -0.07)  depth -0.10 (-0.28 to +0.09)
+  GFS    48 h  n=416  position -0.22 (-0.37 to -0.05)  depth -0.17 (-0.36 to -0.01)
+  GFS    72 h  n=348  position -0.23 (-0.36 to -0.09)  depth -0.17 (-0.39 to +0.08)
+  GFS    96 h  n=265  position -0.31 (-0.49 to -0.14)  depth -0.20 (-0.32 to -0.01)
+  GFS   120 h  n=195  position -0.19 (-0.37 to -0.02)  depth -0.35 (-0.66 to -0.06)
+  ECMWF  24 h  n=457  position -0.18 (-0.32 to -0.02)  depth +0.15 (+0.00 to +0.30)
+  ECMWF  48 h  n=430  position -0.31 (-0.46 to -0.16)  depth -0.20 (-0.37 to -0.03)
+  ECMWF  72 h  n=377  position -0.21 (-0.35 to -0.07)  depth -0.25 (-0.48 to -0.02)

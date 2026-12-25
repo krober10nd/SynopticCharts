@@ -209,7 +209,7 @@ def test_mixing_map_marks_the_wind_and_its_error():
     assert abs(first.lat - 41) <= 1 and abs(first.lon + 72) <= 1
     i, j = np.argmin(abs(result.grid.lat - 41)), np.argmin(abs(result.grid.lon + 72))
     assert 35 / 1.94 < result.mixed.wind[i, j] < result.mixed.jet[i, j]
-    assert "could mix down (in past storms" in first.sentence and "model’s own gust" in first.sentence
+    assert "could mix down (in 8 past storms" in first.sentence and "model’s own gust" in first.sentence
 
 
 def test_page_with_mixing(tmp_path):

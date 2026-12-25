@@ -2,6 +2,7 @@
 
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -296,10 +297,16 @@ def test_app_from_the_command_line(tmp_path):
         for name, lat, lon in (("Glen Cove", 40.89, -73.65), ("Buffalo", 42.89, -78.88), ("Duluth", 46.79, -92.1), ("Denver", 39.74, -104.99),
                                ("Seattle", 47.61, -122.33), ("Houston", 29.76, -95.37), ("Miami", 25.76, -80.19), ("Caribou", 46.86, -68.01)):
             asked = time.time()
-            days = get(f"/days/gfs-{cycle}?lat={lat}&lon={lon}")["days"]
+            reply = get(f"/days/gfs-{cycle}?lat={lat}&lon={lon}")
+            days = reply["days"]
             print("DAYS", name, round(time.time() - asked, 1), "s")
             for d in days:
                 print("DAYS  ", d["date"], d["members"], d.get("icon"), d.get("also"), d.get("high"), d.get("low"), d.get("wet"), d.get("gust"), d.get("panel"), d.get("lead"), "|", d.get("text"))
+                for claim in d.get("past", []):
+                    print("PAST    ", claim["hazard"], claim["said"], claim["storms"], "|", claim["text"], claim["basis"])
+                    assert "since March 2021" in claim["text"] and "nan" not in claim["text"] + claim["basis"]
+            # Only the Northeast has a record; elsewhere it says why there is none.
+            assert any("past" in d for d in days) != bool(reply["unscored"])
             assert len(days) >= 5 and all(d["icon"] and "nan" not in d["text"] for d in days)
             assert all(-60 < int(d["low"][:-1].replace("−", "-")) <= int(d["high"][:-1].replace("−", "-")) < 120 for d in days)
         # Successive runs, at the front of the queue, while the rest goes on.
@@ -496,3 +503,38 @@ def test_radar(config, when):
     out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"radar_{'past' if when else 'now'}.html")
     R.create_radar_page(out, REGIONS["CONUS"], config, now=when)
     assert os.path.getsize(out) > 1e6
+
+
+def test_the_weekly_update_repeats_the_shipped_record(tmp_path):
+    """Collecting the last two days again must give what ``evaluation/past.py`` first found."""
+    import subprocess
+    import sys
+    from datetime import date
+
+    import numpy as np
+
+    from synoptic_charts import past
+
+    folder = Path(__file__).parent.parent / "evaluation"
+    code = ("import sys; sys.path.insert(0, sys.argv[1]); import past; from datetime import date\n"
+            "if __name__ == '__main__': past.write(*past.collect([date(2026, 12, 21), date(2026, 12, 22)]), sys.argv[2])")
+    subprocess.run([sys.executable, "-c", code, str(folder), str(tmp_path / "again.npz")], check=True, timeout=1200)
+    about, again = past.read(tmp_path / "again.npz")
+    shipped = past.read(past.FILE)[1]
+    assert about["first"] == str(date(2026, 12, 21))
+    for name, values in again.items():
+        old = shipped[name][:, -2:] if name.startswith("said/") else shipped[name][-2:]
+        same = np.mean(values == old)
+        print("AGAIN", name, f"{same:.1%} the same")
+        # Reports are sometimes corrected later; forecasts are not.
+        assert same == 1 if name.startswith("said/") else same > 0.9, name
+
+
+def test_the_app_finds_the_days_added_since(tmp_path, monkeypatch):
+    from synoptic_charts import past
+
+    monkeypatch.setattr(past, "_current", None)
+    monkeypatch.setattr(past, "_look_after", 0.0)
+    past.refresh(tmp_path)
+    print("RECORD to", past.archive().last)
+    assert (tmp_path / "added.npz").exists() and past.archive().days > past.Archive().days
