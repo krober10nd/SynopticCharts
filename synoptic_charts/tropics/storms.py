@@ -130,7 +130,12 @@ def read_storm(code: str, text: str, now: Optional[datetime] = None) -> Storm:
     Raises:
         DataFetchError: If the file has no position that can be used.
     """
-    rows = {k: f for k, f in read_lines(text).items() if now is None or k[0] <= now}
+    return storm_at(code, read_name(text), read_lines(text), now)
+
+
+def storm_at(code: str, called: str, lines: Dict[Tuple[datetime, str, int], Fix], now: Optional[datetime] = None) -> Storm:
+    """The same from lines already read."""
+    rows = {k: f for k, f in lines.items() if now is None or k[0] <= now}
     # Positions as analyzed; without them, where the newest forecasts begin.
     known: Dict[datetime, Fix] = {}
     for sources in (("CARQ", "BEST"), (*OFFICIAL, *MODELS["GFS"])):
@@ -166,7 +171,7 @@ def read_storm(code: str, text: str, now: Optional[datetime] = None) -> Storm:
         when, _, found = latest((n,), 3)
         if when:
             members[n], issued["members"] = found, when
-    return Storm(code.upper(), read_name(text), history, (OFFICIAL.get(name, ""), official), models, members, issued)
+    return Storm(code.upper(), called, history, (OFFICIAL.get(name, ""), official), models, members, issued)
 
 
 def _listed(page: str) -> List[Tuple[str, datetime]]:

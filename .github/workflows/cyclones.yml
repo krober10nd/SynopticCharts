@@ -1,0 +1,57 @@
+# Collects past forecasts of tropical cyclones, only when the collection changes.
+name: past-cyclones
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - evaluation/cyclones.py
+      - docs/make_ocean.py
+      - .github/workflows/cyclones.yml
+permissions:
+  contents: read
+jobs:
+  ocean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy scipy requests netCDF4
+      - run: python docs/make_ocean.py
+      - run: python evaluation/cyclones.py archive synoptic_charts/base/ocean.npz
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: [41]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: python evaluation/cyclones.py run ${{ matrix.part }} 400 results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cyclones-${{ matrix.part }}
+          path: results/*.json
+  join:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cyclones-*
+          path: results
+      - run: python evaluation/cyclones.py join results

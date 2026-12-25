@@ -210,6 +210,16 @@ class Surroundings:
     shear_toward: np.ndarray  # degrees clockwise from north
     humidity: np.ndarray  # relative, at 600 mb, 0 to 1
     pressure: np.ndarray  # hPa
+    deficit: np.ndarray  # how dry the air at 600 mb is, against how much the sea can add: 0 is saturated
+
+
+def entropy_deficit(sea, near_t, near_r, middle_t, middle_r, pressure) -> np.ndarray:
+    """Tang and Emanuel (2012): (saturated less actual entropy at 600 mb) / (saturated at the sea less that of the air just above)."""
+    from .potential import entropy, mixing_ratio, saturation
+
+    dry = entropy(middle_t, mixing_ratio(saturation(middle_t), 600.0), 600.0) - entropy(middle_t, middle_r, 600.0)
+    gain = entropy(sea, mixing_ratio(saturation(sea), pressure), pressure) - entropy(near_t, near_r, 950.0)
+    return np.clip(dry / np.maximum(gain, 1.0), 0, 10)
 
 
 def surroundings(grids: Dict[int, Grid], points: Sequence[Tuple[int, float, float]]) -> Surroundings:
@@ -247,7 +257,8 @@ def surroundings(grids: Dict[int, Grid], points: Sequence[Tuple[int, float, floa
     k = levels.index(600)
     humidity = 600 * ratio[k] / (EPSILON + ratio[k]) / saturation(t[k])
     east, north = a[-2] - a[-4], a[-1] - a[-3]
-    return Surroundings(limit.wind, a[0], limit.outflow, np.hypot(east, north), np.degrees(np.arctan2(east, north)) % 360, np.clip(humidity, 0, 1), a[1])
+    return Surroundings(limit.wind, a[0], limit.outflow, np.hypot(east, north), np.degrees(np.arctan2(east, north)) % 360, np.clip(humidity, 0, 1), a[1],
+                        entropy_deficit(a[0], t[levels.index(950)], ratio[levels.index(950)], t[k], ratio[k], a[1]))
 
 
 def land_share(land: Grid, lat, lon, km: float = 30.0) -> np.ndarray:
