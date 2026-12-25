@@ -69,7 +69,11 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    `evaluation/days.py`: best for snow, ice and cold, poor for thunderstorms and the gusts in them. Missing: maps of precipitation type, and wind shear with instability for severe thunderstorms.
 8. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
-9. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
-   maps, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
+9. **Radar.** The latest echoes, carried ahead 3 hours by their measured motion and the changing
+   steering wind, with chances blended with the HRRR. Scored on past dates with `evaluation/radar.py`:
+   ahead of the HRRR to 3 hours and behind it by 4. Growth and decay are the main error left. Later:
+   handing over to the HRRR beyond 3 hours, and echo tops and lightning for growth.
+10. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
+   maps, radar, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
    zoom over a base map, and maps centered on a place. To come: the discussion reader and
    feature tracks inside it.

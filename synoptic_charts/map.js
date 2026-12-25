@@ -8,7 +8,9 @@ function unpack(field) {
   if (field.raw) return field;
   const text = atob(field.data), bytes = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-  field.raw = new Int16Array(bytes.buffer); field.data = null;
+  // One byte a number for radar, two for everything else.
+  field.raw = field.bytes === 1 ? Int16Array.from(new Int8Array(bytes.buffer), v => v === -128 ? GAP : v) : new Int16Array(bytes.buffer);
+  field.data = null;
   return field;
 }
 
@@ -135,7 +137,7 @@ class ChartMap {
 
   // What to show: a panel from the server, one of its views, and the outlined example. Null leaves the base map alone.
   show(data, view, outline) {
-    if (this.data !== data) { this.data = data; if (data) Object.values(data.fields).forEach(unpack); }
+    if (this.data !== data) { this.data = data; if (data) Object.values(data.fields).forEach(unpack); if (data && data.arrows) { unpack(data.arrows.east); unpack(data.arrows.north); } }
     this.chosen = view; this.outline = outline || [];
     this.draw();
   }
@@ -147,8 +149,8 @@ class ChartMap {
   get scale() { return this.view.kilometers / this.width / this.k; }  // km per pixel
 
   cell(lat, lon, g) { return [(lon - g.west) / g.step[1], (lat - g.south) / g.step[0]]; }
-  sample(field, lat, lon) {
-    const g = this.data.grid, [x, y] = this.cell(lat, lon, g), i = Math.floor(x), j = Math.floor(y), raw = field.raw;
+  sample(field, lat, lon, g = this.data.grid) {
+    const [x, y] = this.cell(lat, lon, g), i = Math.floor(x), j = Math.floor(y), raw = field.raw;
     if (i < 0 || j < 0 || i >= g.columns - 1 || j >= g.rows - 1) return NaN;
     const p = j * g.columns + i, a = raw[p], b = raw[p + 1], c = raw[p + g.columns], d = raw[p + g.columns + 1], s = x - i, t = y - j;
     if (a === GAP || b === GAP || c === GAP || d === GAP) return NaN;
@@ -216,11 +218,12 @@ class ChartMap {
   // Contours in 0..1, kept with the data so that zooming only moves them.
   traced(line) {
     if (line.traced) return line.traced;
-    const d = this.data, g = d.grid, f = d.fields[line.field];
+    // A line may bring its own numbers and grid, and the values to draw.
+    const d = this.data, g = line.grid || d.grid, f = line.data ? unpack(line.data) : d.fields[line.field];
     let low = Infinity, high = -Infinity;
     for (const v of f.raw) if (v !== GAP) { if (v < low) low = v; if (v > high) high = v; }
     const real = [], first = Math.ceil((low * f.scale + f.offset) / line.step), last = Math.floor((high * f.scale + f.offset) / line.step);
-    for (let v = first; v <= last; v++) real.push(v * line.step);
+    if (line.values) real.push(...line.values); else for (let v = first; v <= last; v++) real.push(v * line.step);
     // A hair off whole numbers, so that no grid point sits exactly on a line.
     const found = contours(f.raw, g.columns, g.rows, real.map(v => (v - f.offset) / f.scale + 1e-3));
     return line.traced = real.map((value, n) => ({value, lines: found[n].map(l => {
@@ -406,12 +409,12 @@ class ChartMap {
   }
 
   paintVectors(pen) {
-    const d = this.data, longest = d.views[this.chosen].vectors;
+    const d = this.data, longest = d.views[this.chosen].vectors, {east, north, grid} = d.arrows || {...d.fields, grid: d.grid};
     if (!longest) return;
-    const gap = Math.max(26, this.width / 28), g = d.grid;
+    const gap = Math.max(26, this.width / 28);
     pen.strokeStyle = pen.fillStyle = "rgba(11,11,11,.8)"; pen.lineWidth = 1.2;
     for (let y = gap / 2; y < this.height; y += gap) for (let x = gap / 2; x < this.width; x += gap) {
-      const [lat, lon] = this.ground(x, y), e = this.sample(d.fields.east, lat, lon), n = this.sample(d.fields.north, lat, lon);
+      const [lat, lon] = this.ground(x, y), e = this.sample(east, lat, lon, grid), n = this.sample(north, lat, lon, grid);
       if (!(Number.isFinite(e) && Number.isFinite(n))) continue;
       const t = this.view.turn(lon), s = gap * 1.15 / longest, dx = (e * Math.cos(t) - n * Math.sin(t)) * s, dy = -(e * Math.sin(t) + n * Math.cos(t)) * s, size = Math.hypot(dx, dy);
       if (size < 2) continue;
