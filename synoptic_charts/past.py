@@ -5,6 +5,9 @@ said 1 to 4 days before, and what the airport then saw (``evaluation/past.py``).
 A new forecast is compared with past *forecasts*, never with past weather, because
 only that says how often such a forecast comes true, false alarms included.
 
+A forecast came true if the hazard happened within ``WITHIN`` of the place and the day: 40 km and 6 hours.
+Nobody can expect a storm to match at one airport to the minute. Exact matches are kept as well.
+
 Four rules keep the claims honest:
 
 * **Count storms, not reports.** Twenty airports in one storm are not twenty cases.
@@ -16,22 +19,32 @@ Four rules keep the claims honest:
 * **Similar has a limit.** ``SCALES`` says how different a past forecast may be. Beyond
   that nothing is added, however few there are.
 * **Too few is an answer.** With under ``FEWEST`` storms no rate is given.
+
+The archive grows. Every week the days since are collected on the repository's
+``record`` branch, and ``refresh`` brings them here while the app is open.
 """
 
+import io
 import json
+import logging
+import os
+import time
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from .daily import (COLD_C, GUST_KT, HEAVY_RAIN_MM, HOT_C, ICE_MM, KINDS, SNOW_MM, STORM_CAPE, STRONG_GUST_KT, WET_MM, Day)
 
+logger = logging.getLogger("synoptic_charts.past")
+
 FILE = Path(__file__).parent / "archive" / "northeast-gfs.npz"
+ADDED = "https://raw.githubusercontent.com/krober10nd/SynopticCharts/record/added.npz"  # the days since
 GAP = -32768
 FEWEST = 10  # storms; below this no rate is given
+WITHIN = (40, 6)  # km and hours in which a hazard counts; ``evaluation/nearby.py`` has what else was collected
 NEAR_KM = 150.0  # a place farther than this from every airport is not covered
 
 # The largest difference that still counts as similar, for each number matched on.
@@ -66,27 +79,62 @@ CHOICES: Dict[str, Choice] = {
 # How far a hazard's rate has strayed from year to year, beyond chance: one standard deviation,
 # in log odds. From ``evaluation/similar.py swings``, each year judged by the others.
 # The others were no steadier or shakier than chance allows, though six years cannot show much.
-SWINGS: Dict[str, float] = {**dict.fromkeys(HAZARDS, 0.0), "storm": 0.17, "wind": 0.39}
+SWINGS: Dict[str, float] = {**dict.fromkeys(HAZARDS, 0.0), "storm": 0.19, "wind": 0.32}
+
+
+def read(file) -> Tuple[dict, Dict[str, np.ndarray]]:
+    """What a file says of itself, and its numbers in whole steps."""
+    with np.load(file) as stored:
+        return json.loads(str(stored["about"])), {k: stored[k] for k in stored.files if k != "about"}
+
+
+def join(old: Tuple[dict, dict], new: Tuple[dict, dict]) -> Tuple[dict, dict]:
+    """One record followed by another. Days that both have are taken from the old one."""
+    (about, a), (later, b) = old, new
+    if {**about, "first": ""} != {**later, "first": ""} or set(a) != set(b):
+        raise ValueError("The added days are of another kind")
+    ends = date.fromisoformat(about["first"]) + timedelta(days=len(a["seen/gust"]))
+    known = (ends - date.fromisoformat(later["first"])).days
+    if known < 0:
+        raise ValueError(f"No days between {ends} and {later['first']}")
+    # Forecasts have the days ahead first, then the days.
+    return about, {k: np.concatenate([v, b[k][:, known:]], axis=1) if k.startswith("said/") else np.concatenate([v, b[k][known:]]) for k, v in a.items()}
 
 
 class Archive:
-    def __init__(self, file=FILE):
-        with np.load(file) as stored:
-            self.about = json.loads(str(stored["about"]))
-            whole = {k: stored[k] for k in stored.files if k != "about"}
+    def __init__(self, file=FILE, added=None):
+        """
+        Args:
+            added: A file of the days since, if there is one.
+        """
+        self.about, whole = read(file)
+        if added is not None:
+            self.about, whole = join((self.about, whole), read(added))
         steps = self.about["steps"]
-        arrays = {k: np.where(v == GAP, np.nan, v * steps[k]).astype(np.float32) for k, v in whole.items()}
         self.first = date.fromisoformat(self.about["first"])
         self.ahead = list(self.about["ahead"])
+        self.near = {k: whole.pop(k) for k in list(whole) if "/near " in k}
+        arrays = {k: np.where(v == GAP, np.nan, v * steps[k]).astype(np.float32) for k, v in whole.items()}
         self.said = complete({k[5:]: v for k, v in arrays.items() if k.startswith("said/")})
         self.seen = {k[5:]: v for k, v in arrays.items() if k.startswith("seen/")}
         self.days, self.airports = self.seen["gust"].shape
         self.season = np.array([(self.first + timedelta(days=d)).timetuple().tm_yday for d in range(self.days)], dtype=np.float32)
-        self.happened = happened(self.seen)
+        self.exactly = happened(self.seen)
+        self.happened = {h: self.nearby("seen", h, *WITHIN) for h in HAZARDS} if self.near else self.exactly
         self.places = np.array(list(self.about["stations"].values()))
 
     def date(self, day: int) -> date:
         return self.first + timedelta(days=int(day))
+
+    @property
+    def last(self) -> date:
+        return self.date(self.days - 1)
+
+    def nearby(self, kind: str, hazard: str, km: int, hours: int) -> np.ndarray:
+        """Whether a hazard was "said" or "seen" within a distance and time: 1, 0, or NaN where unknown."""
+        radii, slack = self.about["near"]["km"], self.about["near"]["hours"]
+        bits = self.near[f"{kind}/near {hazard}"]
+        return np.where(bits == GAP, np.nan, bits >> (radii.index(km) * len(slack) + slack.index(hours)) & 1).astype(np.float32)
 
     def covers(self, lat: float, lon: float) -> bool:
         from .explain import _distance_km
@@ -94,9 +142,48 @@ class Archive:
         return bool(_distance_km(lat, lon, self.places[:, 0], self.places[:, 1]).min() <= NEAR_KM)
 
 
-@lru_cache(maxsize=1)
+_current: Optional[Archive] = None
+_look_after = 0.0
+
+
 def archive() -> Archive:
-    return Archive()
+    """The record as far as this copy has it."""
+    global _current
+    if _current is None:
+        _current = Archive()
+    return _current
+
+
+def fetch_added() -> bytes:
+    import requests
+
+    reply = requests.get(ADDED, timeout=20)
+    reply.raise_for_status()
+    return reply.content
+
+
+def refresh(folder: Path, get: Callable[[], bytes] = fetch_added) -> None:
+    """Take in the days collected since this copy was made. Looks once a day, and does without when it cannot."""
+    global _current, _look_after
+    if time.monotonic() < _look_after:
+        return
+    kept = Path(folder) / "added.npz"
+    try:
+        data = get()
+        fresh = Archive(added=io.BytesIO(data))  # refuses anything that does not fit
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        part = kept.with_suffix(".part")
+        part.write_bytes(data)
+        os.replace(part, kept)
+        _current, _look_after = fresh, time.monotonic() + 24 * 3600
+    except Exception as error:  # noqa: BLE001  offline, or not there: the record is only shorter
+        logger.info("No newer past forecasts: %r", error)
+        _look_after = time.monotonic() + 3600
+        if _current is None and kept.exists():
+            try:
+                _current = Archive(added=kept)
+            except Exception as problem:  # noqa: BLE001
+                logger.info("The kept past forecasts do not fit: %r", problem)
 
 
 def complete(said: dict) -> dict:
@@ -307,26 +394,27 @@ def _count(n: int, word: str) -> str:
 
 def words(a: Archive, match: Match, ahead: int, metric: bool = False) -> Tuple[str, str]:
     """What followed, always with how many cases it rests on; and which cases those were."""
+    within = f" within {f'{WITHIN[0]} km' if metric else f'{WITHIN[0] / 1.609:.0f} miles'} and {WITHIN[1]} hours" if a.near else ""
     name, since = HAZARDS[match.hazard], f"since {a.first:%B %Y}"
     when = f"{_count(ahead, 'day')} ahead"
     if not match.storms:
         return f"No forecast like this for {name}, {when}, {since}, so there is nothing to compare it with.", ""
     like = " and ".join(f"{MATCHED[k]} of {_range(k, *v, metric)}" for k, v in match.used.items())
     near = "; ".join(f"{d.day} {d:%b %Y} ({hit} of {_count(of, 'airport')})" for d, hit, of in closest(a, match))
-    basis = f"Similar: {when}, {like}{', at this time of year' if 'season' in CHOICES[match.hazard].on else ''}. Closest: {near}."
+    basis = f"Similar: {when}, {like}{', at this time of year' if 'season' in CHOICES[match.hazard].on else ''}. Closest: {near}. Record to {a.last.day} {a.last:%b %Y}."
     beyond = " This forecast is more extreme than all of them." if match.beyond else ""
     if not match.enough:
         rows = match.rows
         hit = len(set(separate(rows[:, 0])[a.happened[match.hazard][rows[:, 0], rows[:, 1]] > 0]))
         return (f"Only {_count(match.storms, 'separate storm')} {since} had a forecast like this {when}, too few for a rate. "
-                f"{name[0].upper()}{name[1:]} followed in {hit} of them.{beyond}", basis)
-    text = (f"{name[0].upper()}{name[1:]} followed {match.rate:.0%} of similar forecasts (likely range {match.low:.0%} to {match.high:.0%}), "
+                f"{name[0].upper()}{name[1:]} followed{within} in {hit} of them.{beyond}", basis)
+    text = (f"{name[0].upper()}{name[1:]} followed{within} after {match.rate:.0%} of similar forecasts (likely range {match.low:.0%} to {match.high:.0%}), "
             f"from {_count(match.storms, 'separate storm')} and {_count(match.reports, 'airport-day')} {since}.{beyond}")
     if match.hazard in LIKELY:
         quantity, noun = LIKELY[match.hazard]
         low, high = match.spread(a, quantity)
         if np.isfinite(low):
-            text += f" In 8 of 10, observed {noun} {'were' if noun == 'peaks' else 'was'} {_range(quantity, low, high, metric)}."
+            text += f" At the airport itself, {noun} {'were' if noun == 'peaks' else 'was'} {_range(quantity, low, high, metric)} in 8 of 10."
     return text, basis
 
 
