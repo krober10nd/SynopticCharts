@@ -3,9 +3,6 @@
 name: pictures
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/images.yml
 permissions:
   contents: read
 jobs:
