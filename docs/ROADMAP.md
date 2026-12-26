@@ -36,6 +36,11 @@ Next to the card, the viewer marks the clearest example of the concept on the
 chart being read, with an outline and its measured values. If nothing on the
 chart is strong enough, it says so.
 
+Behind the card of every map in the Maps view is a full document, for when the short form is not
+enough: the derivation, what each term means, a worked example, what the app computes, how to read
+the map and where it fails. The text is in [docs/theory](theory). The numbers in it are checked
+against the app's own functions by the tests. Later: the same for Trend, Radar and Tropics.
+
 ## Steps
 
 What each past pull request did is in the [changelog](../CHANGELOG.md).

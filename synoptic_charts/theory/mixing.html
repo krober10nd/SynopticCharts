@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="source" content="b36d4ee8ebfe6a8a">
+<title>Wind mixing: how much of the wind aloft can come down</title>
+<style>
+:root { color-scheme:light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:17px/1.6 system-ui, sans-serif; }
+main { max-width:46rem; margin:auto; padding:24px 20px 80px; }
+h1 { font-size:1.7rem; line-height:1.25; margin:0 0 12px; } h2 { font-size:1.25rem; margin:2.2em 0 .5em; padding-top:.7em; border-top:1px solid var(--line); } h3 { font-size:1.03rem; margin:1.6em 0 .3em; }
+p, ul, ol { margin:0 0 1em; } li { margin:.25em 0; } a { color:#1c5cab; } a:focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
+nav { background:#fff; border:1px solid var(--line); border-radius:6px; padding:10px 18px; margin:0 0 1.4em; } nav ol { margin:0; padding-left:1.3em; } @media (min-width:600px) { nav ol { columns:2; column-gap:2.5em; } } nav a { text-decoration:none; } nav a:hover { text-decoration:underline; }
+.eq { overflow-x:auto; overflow-y:hidden; margin:0 0 1em; padding:4px 0; } math { font-family:"STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math; } .eq math { font-size:1.08em; } mfrac { margin-inline:.1em; }
+.wide { overflow-x:auto; margin:0 0 1em; } table { border-collapse:collapse; font-size:.95em; } th, td { text-align:left; vertical-align:top; padding:6px 14px 6px 0; border-bottom:1px solid var(--line); } th { color:var(--soft); font-weight:600; }
+figure { margin:1.4em 0; } figure svg { display:block; width:100%; height:auto; min-width:560px; border:1px solid var(--line); } figcaption { color:var(--soft); font-size:.92em; margin-top:8px; }
+blockquote { margin:0 0 1em; padding:2px 0 2px 14px; border-left:3px solid var(--ink); } blockquote p { margin:0; }
+@media print { body { background:#fff; font-size:11pt; } main { max-width:none; padding:0; } nav { display:none; } figure, .eq, tr { break-inside:avoid; } h2, h3 { break-after:avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="wind-mixing-how-much-of-the-wind-aloft-can-come-down">Wind mixing: how much of the wind aloft can come down</h1>
+<nav aria-label="Contents"><ol><li><a href="#what-the-chart-is-for">What the chart is for</a></li><li><a href="#symbols">Symbols</a></li><li><a href="#which-temperature-to-use">Which temperature to use</a></li><li><a href="#the-depth-of-the-layer">The depth of the layer</a></li><li><a href="#what-cloud-changes">What cloud changes</a></li><li><a href="#from-depth-to-wind">From depth to wind</a></li><li><a href="#what-it-would-take-to-reach-the-jet">What it would take to reach the jet</a></li><li><a href="#a-worked-example">A worked example</a></li><li><a href="#what-the-app-computes">What the app computes</a></li><li><a href="#how-good-it-is">How good it is</a></li><li><a href="#reading-the-map">Reading the map</a></li><li><a href="#where-it-fails">Where it fails</a></li><li><a href="#further-reading">Further reading</a></li></ol></nav>
+<p>The map shows the strongest wind within the layer that turbulence can connect to the ground, as an estimate of peak gusts. Its other views show the strongest wind in the lowest 1500 m, and the model's own gust.</p>
+<blockquote>
+<p><strong>In one sentence:</strong> air can be exchanged easily through a layer whose virtual potential temperature is nearly uniform, and the strongest wind inside that layer is about the most that a gust can bring down.</p>
+</blockquote>
+<h2 id="what-the-chart-is-for">What the chart is for</h2>
+<p>Gusts do the damage, and they depend on two things that a model often gets separately right: a strong wind a few hundred meters up, and the stability of the air beneath it. A 70 kt jet over a cold, stable layer may give 25 kt at the ground. The same jet over a mixed layer may give 60. This map keeps the two apart, so you can see which one the forecast hangs on.</p>
+<h2 id="symbols">Symbols</h2>
+<div class="wide"><table>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline"><msub><mi>θ</mi><mi>v</mi></msub></math></td>
+<td>virtual potential temperature</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><mi>q</mi></math></td>
+<td>specific humidity</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><msub><mi>θ</mi><mo>*</mo></msub></math></td>
+<td><math display="inline"><msub><mi>θ</mi><mi>v</mi></msub></math> less the rise that condensation makes free</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><mi>h</mi></math></td>
+<td>depth of the mixed layer, m above ground</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><mrow><msub><mi>Γ</mi><mi>d</mi></msub><mo>,</mo><mspace width="0.222em"></mspace><msub><mi>Γ</mi><mi>m</mi></msub></mrow></math></td>
+<td>dry and moist adiabatic lapse rates</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><mi>C</mi></math></td>
+<td>cloudy share of the air, 0 to 1</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><msub><mi>L</mi><mi>v</mi></msub></math></td>
+<td>latent heat of vaporization</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="which-temperature-to-use">Which temperature to use</h2>
+<p>A parcel moved vertically without mixing keeps its potential temperature. Its acceleration depends on its density relative to its surroundings. Water vapor is lighter than dry air, so the comparison uses virtual potential temperature:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><msub><mi>θ</mi><mi>v</mi></msub><mo>=</mo><mi>T</mi><mspace width="0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.61</mn><mi>q</mi><mo stretchy="true" form="postfix">)</mo></mrow><msup><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><mn>1000</mn><mi>p</mi></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mi>R</mi><mi>/</mi><msub><mi>c</mi><mi>p</mi></msub></mrow></msup><mo>,</mo><mspace width="2.0em"></mspace><mi>b</mi><mo>=</mo><mi>g</mi><mspace width="0.167em"></mspace><mfrac><mrow><msubsup><mi>θ</mi><mi>v</mi><mtext mathvariant="normal">parcel</mtext></msubsup><mo>−</mo><msubsup><mi>θ</mi><mi>v</mi><mtext mathvariant="normal">air</mtext></msubsup></mrow><msubsup><mi>θ</mi><mi>v</mi><mtext mathvariant="normal">air</mtext></msubsup></mfrac><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>If <math display="inline"><msub><mi>θ</mi><mi>v</mi></msub></math> increases with height, a parcel that rises becomes heavier than its surroundings and is pushed back, and one that sinks becomes lighter and is pushed up. The restoring frequency is</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><msup><mi>N</mi><mn>2</mn></msup><mo>=</mo><mfrac><mi>g</mi><msub><mi>θ</mi><mi>v</mi></msub></mfrac><mfrac><mrow><mi>∂</mi><msub><mi>θ</mi><mi>v</mi></msub></mrow><mrow><mi>∂</mi><mi>z</mi></mrow></mfrac><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p><strong>Where <math display="inline"><msub><mi>θ</mi><mi>v</mi></msub></math> is uniform nothing resists vertical exchange.</strong> Eddies then carry momentum down as readily as they carry heat up.</p>
+<h2 id="the-depth-of-the-layer">The depth of the layer</h2>
+<p>Lift air from the surface. It keeps its <math display="inline"><msub><mi>θ</mi><mo>*</mo></msub></math>, and its surroundings are at first no warmer. The layer ends at the height <math display="inline"><mi>h</mi></math> where they are half a kelvin warmer:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><msub><mi>θ</mi><mo>*</mo></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msub><mi>θ</mi><mo>*</mo></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo stretchy="true" form="postfix">)</mo></mrow><mo>+</mo><mn>0.5</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">K</mtext><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>3</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p><strong>Why half a kelvin and not zero.</strong> Eddies have kinetic energy to spend against weak stability. An eddy crosses a stable layer if</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mfrac displaystyle="false"><mn>1</mn><mn>2</mn></mfrac><msup><mi>w</mi><mn>2</mn></msup><mo>&gt;</mo><msubsup><mo>∫</mo><mn>0</mn><mi>h</mi></msubsup><mi>g</mi><mspace width="0.167em"></mspace><mfrac><mrow><mi>Δ</mi><mi>θ</mi></mrow><mi>θ</mi></mfrac><mspace width="0.167em"></mspace><mi>d</mi><mi>z</mi><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>4</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>If the deficit grows steadily to 0.5 K over 500 m, that takes <math display="inline"><mi>w</mi></math> of about 2.9 m s⁻¹, which is within what turbulence in a strong wind provides. The half kelvin is still a <strong>choice</strong>. It also covers small errors in the model's temperatures. It was fixed before the method was scored on the test storms.</p>
+<h2 id="what-cloud-changes">What cloud changes</h2>
+<p>Saturated air cools more slowly as it rises, because it condenses water. Its <math display="inline"><msub><mi>θ</mi><mi>v</mi></msub></math> <em>increases</em> along the way. So a rise in the <math display="inline"><msub><mi>θ</mi><mi>v</mi></msub></math> of cloudy surroundings that follows a moist adiabat offers no resistance. The app works out that free rise and subtracts it.</p>
+<p>Along a moist adiabat, potential temperature rises by the difference of the two lapse rates, and conservation of moist static energy, <math display="inline"><mrow><msub><mi>c</mi><mi>p</mi></msub><mi>T</mi><mo>+</mo><mi>g</mi><mi>z</mi><mo>+</mo><msub><mi>L</mi><mi>v</mi></msub><mi>q</mi></mrow></math>, gives the vapor lost:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mfrac><mrow><mi>d</mi><mi>θ</mi></mrow><mrow><mi>d</mi><mi>z</mi></mrow></mfrac><mo>=</mo><mfrac><mi>θ</mi><mi>T</mi></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>Γ</mi><mi>d</mi></msub><mo>−</mo><msub><mi>Γ</mi><mi>m</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><mfrac><mrow><mi>d</mi><mi>q</mi></mrow><mrow><mi>d</mi><mi>z</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mfrac><msub><mi>c</mi><mi>p</mi></msub><msub><mi>L</mi><mi>v</mi></msub></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>Γ</mi><mi>d</mi></msub><mo>−</mo><msub><mi>Γ</mi><mi>m</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>Put both into <math display="inline"><mrow><msub><mi>θ</mi><mi>v</mi></msub><mo>=</mo><mi>θ</mi><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>+</mo><mn>0.61</mn><mi>q</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math>:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><msub><mrow><mfrac><mrow><mi>d</mi><msub><mi>θ</mi><mi>v</mi></msub></mrow><mrow><mi>d</mi><mi>z</mi></mrow></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mi>m</mi></msub><mo>=</mo><mi>θ</mi><mspace width="0.167em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>Γ</mi><mi>d</mi></msub><mo>−</mo><msub><mi>Γ</mi><mi>m</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mrow><mo stretchy="true" form="prefix">[</mo><mfrac><mrow><mn>1</mn><mo>+</mo><mn>0.61</mn><mi>q</mi></mrow><mi>T</mi></mfrac><mo>−</mo><mfrac><mrow><mn>0.61</mn><mspace width="0.167em"></mspace><msub><mi>c</mi><mi>p</mi></msub></mrow><msub><mi>L</mi><mi>v</mi></msub></mfrac><mo stretchy="true" form="postfix">]</mo></mrow><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>5</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>At 275 K and 950 mb this is 3.4 K per km, so in cloud a layer that looks clearly stable in <math display="inline"><msub><mi>θ</mi><mi>v</mi></msub></math> may not resist at all.</p>
+<p>A model grid cell is only partly cloudy. The free rise is counted in proportion to the cloudy share, from relative humidity <math display="inline"><mi>H</mi></math> (Sundqvist and others 1989), beginning at 90%:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mi>C</mi><mo>=</mo><mn>1</mn><mo>−</mo><msqrt><mfrac><mrow><mn>100</mn><mo>−</mo><mi>H</mi></mrow><mrow><mn>100</mn><mo>−</mo><mn>90</mn></mrow></mfrac></msqrt><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>θ</mi><mo>*</mo></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msub><mi>θ</mi><mi>v</mi></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>−</mo><msubsup><mo>∫</mo><mn>0</mn><mi>z</mi></msubsup><mi>C</mi><msub><mrow><mfrac><mrow><mi>d</mi><msub><mi>θ</mi><mi>v</mi></msub></mrow><mrow><mi>d</mi><mi>z</mi></mrow></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mi>m</mi></msub><mi>d</mi><mi>z</mi><mi>′</mi><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>6</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>In dry air <math display="inline"><mrow><mi>C</mi><mo>=</mo><mn>0</mn></mrow></math> and <math display="inline"><msub><mi>θ</mi><mo>*</mo></msub></math> is simply <math display="inline"><msub><mi>θ</mi><mi>v</mi></msub></math>.</p>
+<h2 id="from-depth-to-wind">From depth to wind</h2>
+<p>While an eddy moves, the horizontal pressure gradient has little time to change its momentum. Air brought down from a height <math display="inline"><mi>z</mi></math> arrives with most of <math display="inline"><mrow><mo stretchy="true" form="prefix">|</mo><mi>𝐕</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">|</mo></mrow></math>, less what it loses by mixing with slower air on the way. <strong>The most that can arrive is the strongest wind in the layer:</strong></p>
+<div class="eq" tabindex="0"><math display="block"><mrow><msub><mi>V</mi><mtext mathvariant="normal">mixed</mtext></msub><mo>=</mo><munder><mo>max</mo><mrow><mn>0</mn><mo>≤</mo><mi>z</mi><mo>≤</mo><mi>h</mi></mrow></munder><mrow><mo stretchy="true" form="prefix">|</mo><mi>𝐕</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">|</mo></mrow><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>7</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>It is a maximum and not a mean because a gust is the rare parcel that comes down nearly intact. The sustained wind is set by friction and is much lower.</p>
+<h2 id="what-it-would-take-to-reach-the-jet">What it would take to reach the jet</h2>
+<p>Turn equation 3 around. To mix up to a jet at a height <math display="inline"><msub><mi>z</mi><mi>j</mi></msub></math>, the surface has to warm by</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mi>Δ</mi><mi>T</mi><mo>=</mo><munder><mo>max</mo><mrow><mn>0</mn><mo>≤</mo><mi>z</mi><mo>≤</mo><msub><mi>z</mi><mi>j</mi></msub></mrow></munder><mrow><mo stretchy="true" form="prefix">[</mo><msub><mi>θ</mi><mo>*</mo></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>−</mo><msub><mi>θ</mi><mo>*</mo></msub><mrow><mo stretchy="true" form="prefix">(</mo><mn>0</mn><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">]</mo></mrow><mo>−</mo><mn>0.5</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">K</mtext><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>8</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>This is what the slider under the profile lets you try. Small values of <math display="inline"><mrow><mi>Δ</mi><mi>T</mi></mrow></math> mean that the forecast of gusts hangs on a small error in surface temperature. That is common near coasts, over snow and beneath rain.</p>
+<h2 id="a-worked-example">A worked example</h2>
+<div class="wide"><table>
+<thead>
+<tr class="header">
+<th>Height, m</th>
+<th><math display="inline"><msub><mi>θ</mi><mo>*</mo></msub></math>, K</th>
+<th>Wind, kt</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>10</td>
+<td>285.0</td>
+<td>22</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>285.2</td>
+<td>40</td>
+</tr>
+<tr class="odd">
+<td>370</td>
+<td>285.4</td>
+<td>52</td>
+</tr>
+<tr class="even">
+<td>590</td>
+<td>286.6</td>
+<td>62</td>
+</tr>
+<tr class="odd">
+<td>820</td>
+<td>288.0</td>
+<td>66</td>
+</tr>
+<tr class="even">
+<td>1290</td>
+<td>290.5</td>
+<td>60</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Depth.</em> The limit is 285.5 K. It is crossed between 370 and 590 m, one twelfth of the way up: <math display="inline"><mrow><mn>370</mn><mo>+</mo><mn>220</mn><mo>×</mo><mn>0.1</mn><mi>/</mi><mn>1.2</mn><mo>=</mo></mrow></math> 388 m.</p>
+<p><em>Wind.</em> At that height the wind is <math display="inline"><mrow><mn>52</mn><mo>+</mo><mn>10</mn><mi>/</mi><mn>12</mn></mrow></math>, so about 53 kt can mix down.</p>
+<p><em>The jet.</em> The strongest wind below 1500 m is 66 kt at 820 m. Reaching it takes <math display="inline"><mrow><mn>288.0</mn><mo>−</mo><mn>285.0</mn><mo>−</mo><mn>0.5</mn><mo>=</mo></mrow></math> 2.5 K of warming at the surface.</p>
+<p><em>Sensitivity.</em> With that warming the estimate goes to 66 kt.</p>
+<figure><div class="wide"><svg role="img" aria-label="Left: virtual potential temperature by height, with the mixed layer ending at 388 m, or at 820 m if the surface is 2.5 K warmer. Right: wind by height, with 53 kt at the top of the mixed layer and 66 kt at the jet" viewBox="0 0 532.8 252" version="1.1">
+<defs>
+<style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+</defs>
+<g id="figure_1">
+<g id="patch_1">
+<path d="M 0 252 
+L 532.8 252 
+L 532.8 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="axes_1">
+<g id="patch_2">
+<path d="M 47.67 218.99 
+L 279.45 218.99 
+L 279.45 16.97 
+L 47.67 16.97 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="matplotlib.axis_1">
+<g id="xtick_1">
+<g id="line2d_1">
+<path d="M 63.13 218.99 
+L 63.13 16.97 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_2">
+<defs>
+<path id="m4184146170" d="M 0 0 
+L 0 3.5 
+" style="stroke: #52514e; stroke-width: 0.8"/>
+</defs>
+<g>
+<use xlink:href="#m4184146170" x="63.13" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_1">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="63.13" y="233.21" transform="rotate(-0 63.13 233.21)">285</text>
+</g>
+</g>
+<g id="xtick_2">
+<g id="line2d_3">
+<path d="M 94.03 218.99 
+L 94.03 16.97 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_4">
+<g>
+<use xlink:href="#m4184146170" x="94.03" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_2">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="94.03" y="233.21" transform="rotate(-0 94.03 233.21)">286</text>
+</g>
+</g>
+<g id="xtick_3">
+<g id="line2d_5">
+<path d="M 124.93 218.99 
+L 124.93 16.97 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_6">
+<g>
+<use xlink:href="#m4184146170" x="124.93" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_3">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="124.93" y="233.21" transform="rotate(-0 124.93 233.21)">287</text>
+</g>
+</g>
+<g id="xtick_4">
+<g id="line2d_7">
+<path d="M 155.84 218.99 
+L 155.84 16.97 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_8">
+<g>
+<use xlink:href="#m4184146170" x="155.84" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_4">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="155.84" y="233.21" transform="rotate(-0 155.84 233.21)">288</text>
+</g>
+</g>
+<g id="xtick_5">
+<g id="line2d_9">
+<path d="M 186.74 218.99 
+L 186.74 16.97 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_10">
+<g>
+<use xlink:href="#m4184146170" x="186.74" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_5">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="186.74" y="233.21" transform="rotate(-0 186.74 233.21)">289</text>
+</g>
+</g>
+<g id="xtick_6">
+<g id="line2d_11">
+<path d="M 217.64 218.99 
+L 217.64 16.97 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_12">
+<g>
+<use xlink:href="#m4184146170" x="217.64" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_6">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="217.64" y="233.21" transform="rotate(-0 217.64 233.21)">290</text>
+</g>
+</g>
+<g id="xtick_7">
+<g id="line2d_13">
+<path d="M 248.55 218.99 
+L 248.55 16.97 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_14">
+<g>
+<use xlink:href="#m4184146170" x="248.55" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_7">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="248.55" y="233.21" transform="rotate(-0 248.55 233.21)">291</text>
+</g>
+</g>
+<g id="xtick_8">
+<g id="line2d_15">
+<path d="M 279.45 218.99 
+L 279.45 16.97 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_16">
+<g>
+<use xlink:href="#m4184146170" x="279.45" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_8">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="279.45" y="233.21" transform="rotate(-0 279.45 233.21)">292</text>
+</g>
+</g>
+<g id="text_9">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="163.56" y="246.71" transform="rotate(-0 163.56 246.71)">K</text>
+</g>
+</g>
+<g id="matplotlib.axis_2">
+<g id="ytick_1">
+<g id="line2d_17">
+<path d="M 47.67 218.99 
+L 279.45 218.99 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_18">
+<defs>
+<path id="mca2a421517" d="M 0 0 
+L -3.5 0 
+" style="stroke: #52514e; stroke-width: 0.8"/>
+</defs>
+<g>
+<use xlink:href="#mca2a421517" x="47.67" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_10">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="40.67" y="222.60" transform="rotate(-0 40.67 222.60)">0</text>
+</g>
+</g>
+<g id="ytick_2">
+<g id="line2d_19">
+<path d="M 47.67 192.06 
+L 279.45 192.06 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_20">
+<g>
+<use xlink:href="#mca2a421517" x="47.67" y="192.06" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_11">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="40.67" y="195.67" transform="rotate(-0 40.67 195.67)">200</text>
+</g>
+</g>
+<g id="ytick_3">
+<g id="line2d_21">
+<path d="M 47.67 165.12 
+L 279.45 165.12 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_22">
+<g>
+<use xlink:href="#mca2a421517" x="47.67" y="165.12" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_12">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="40.67" y="168.73" transform="rotate(-0 40.67 168.73)">400</text>
+</g>
+</g>
+<g id="ytick_4">
+<g id="line2d_23">
+<path d="M 47.67 138.19 
+L 279.45 138.19 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_24">
+<g>
+<use xlink:href="#mca2a421517" x="47.67" y="138.19" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_13">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="40.67" y="141.79" transform="rotate(-0 40.67 141.79)">600</text>
+</g>
+</g>
+<g id="ytick_5">
+<g id="line2d_25">
+<path d="M 47.67 111.25 
+L 279.45 111.25 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_26">
+<g>
+<use xlink:href="#mca2a421517" x="47.67" y="111.25" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_14">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="40.67" y="114.86" transform="rotate(-0 40.67 114.86)">800</text>
+</g>
+</g>
+<g id="ytick_6">
+<g id="line2d_27">
+<path d="M 47.67 84.31 
+L 279.45 84.31 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_28">
+<g>
+<use xlink:href="#mca2a421517" x="47.67" y="84.31" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_15">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="40.67" y="87.92" transform="rotate(-0 40.67 87.92)">1000</text>
+</g>
+</g>
+<g id="ytick_7">
+<g id="line2d_29">
+<path d="M 47.67 57.38 
+L 279.45 57.38 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_30">
+<g>
+<use xlink:href="#mca2a421517" x="47.67" y="57.38" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_16">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="40.67" y="60.99" transform="rotate(-0 40.67 60.99)">1200</text>
+</g>
+</g>
+<g id="ytick_8">
+<g id="line2d_31">
+<path d="M 47.67 30.44 
+L 279.45 30.44 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_32">
+<g>
+<use xlink:href="#mca2a421517" x="47.67" y="30.44" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_17">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="40.67" y="34.05" transform="rotate(-0 40.67 34.05)">1400</text>
+</g>
+</g>
+<g id="text_18">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="10.21" y="117.98" transform="rotate(-90 10.21 117.98)">m above ground</text>
+</g>
+</g>
+<g id="patch_3">
+<path d="M 47.67 218.99 
+L 279.45 218.99 
+L 279.45 166.69 
+L 47.67 166.69 
+z
+" clip-path="url(#p31bb8a4299)" style="fill: #f3c98b"/>
+</g>
+<g id="line2d_33">
+<path d="M 47.67 108.56 
+L 279.45 108.56 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke-dasharray: 7,4.2; stroke-dashoffset: 0; stroke: #b3361d; stroke-width: 1.4"/>
+</g>
+<g id="line2d_34">
+<path d="M 63.13 217.65 
+L 69.31 198.79 
+L 75.49 169.16 
+L 112.57 139.53 
+L 155.84 108.56 
+L 233.10 45.26 
+L 286.17 -1 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #257de0; stroke-width: 2; stroke-linecap: square"/>
+<defs>
+<path id="mbb6428688e" d="M 0 2.5 
+C 0.66 2.5 1.29 2.23 1.76 1.76 
+C 2.23 1.29 2.5 0.66 2.5 0 
+C 2.5 -0.66 2.23 -1.29 1.76 -1.76 
+C 1.29 -2.23 0.66 -2.5 0 -2.5 
+C -0.66 -2.5 -1.29 -2.23 -1.76 -1.76 
+C -2.23 -1.29 -2.5 -0.66 -2.5 0 
+C -2.5 0.66 -2.23 1.29 -1.76 1.76 
+C -1.29 2.23 -0.66 2.5 0 2.5 
+z
+" style="stroke: #257de0"/>
+</defs>
+<g clip-path="url(#p31bb8a4299)">
+<use xlink:href="#mbb6428688e" x="63.13" y="217.65" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="69.31" y="198.79" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="75.49" y="169.16" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="112.57" y="139.53" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="155.84" y="108.56" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="233.10" y="45.26" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="286.17" y="-1" style="fill: #257de0; stroke: #257de0"/>
+</g>
+</g>
+<g id="line2d_35">
+<path d="M 78.58 218.99 
+L 78.58 166.69 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #0b0b0b; stroke-width: 1.2; stroke-linecap: square"/>
+</g>
+<g id="line2d_36">
+<path d="M 155.84 218.99 
+L 155.84 108.56 
+" clip-path="url(#p31bb8a4299)" style="fill: none; stroke: #b3361d; stroke-width: 1.2; stroke-linecap: square"/>
+</g>
+<g id="patch_4">
+<path d="M 47.67 218.99 
+L 47.67 16.97 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="patch_5">
+<path d="M 47.67 218.99 
+L 279.45 218.99 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="text_19">
+<text style="font-size: 8.8px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="81.67" y="213.61" transform="rotate(-0 81.67 213.61)">+0.5 K</text>
+</g>
+<g id="text_20">
+<text style="font-size: 8.8px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="158.93" y="213.61" transform="rotate(-0 158.93 213.61)">+2.5 +0.5 K</text>
+</g>
+<g id="text_21">
+<text style="font-size: 8.8px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="52.31" y="105.19" transform="rotate(-0 52.31 105.19)">top if 2.5 K warmer</text>
+</g>
+<g id="text_22">
+<text style="font-size: 8.8px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="186.74" y="193.40" transform="rotate(-0 186.74 193.40)">mixed layer</text>
+</g>
+<g id="text_23">
+<text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="47.67" y="10.97" transform="rotate(-0 47.67 10.97)">Virtual potential temperature</text>
+</g>
+</g>
+<g id="axes_2">
+<g id="patch_6">
+<path d="M 298.02 218.99 
+L 529.79 218.99 
+L 529.79 16.97 
+L 298.02 16.97 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="matplotlib.axis_3">
+<g id="xtick_9">
+<g id="line2d_37">
+<path d="M 318.35 218.99 
+L 318.35 16.97 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_38">
+<g>
+<use xlink:href="#m4184146170" x="318.35" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_24">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="318.35" y="233.21" transform="rotate(-0 318.35 233.21)">20</text>
+</g>
+</g>
+<g id="xtick_10">
+<g id="line2d_39">
+<path d="M 359.01 218.99 
+L 359.01 16.97 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_40">
+<g>
+<use xlink:href="#m4184146170" x="359.01" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_25">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="359.01" y="233.21" transform="rotate(-0 359.01 233.21)">30</text>
+</g>
+</g>
+<g id="xtick_11">
+<g id="line2d_41">
+<path d="M 399.67 218.99 
+L 399.67 16.97 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_42">
+<g>
+<use xlink:href="#m4184146170" x="399.67" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_26">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="399.67" y="233.21" transform="rotate(-0 399.67 233.21)">40</text>
+</g>
+</g>
+<g id="xtick_12">
+<g id="line2d_43">
+<path d="M 440.34 218.99 
+L 440.34 16.97 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_44">
+<g>
+<use xlink:href="#m4184146170" x="440.34" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_27">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="440.34" y="233.21" transform="rotate(-0 440.34 233.21)">50</text>
+</g>
+</g>
+<g id="xtick_13">
+<g id="line2d_45">
+<path d="M 481.00 218.99 
+L 481.00 16.97 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_46">
+<g>
+<use xlink:href="#m4184146170" x="481.00" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_28">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="481.00" y="233.21" transform="rotate(-0 481.00 233.21)">60</text>
+</g>
+</g>
+<g id="xtick_14">
+<g id="line2d_47">
+<path d="M 521.66 218.99 
+L 521.66 16.97 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_48">
+<g>
+<use xlink:href="#m4184146170" x="521.66" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_29">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="521.66" y="233.21" transform="rotate(-0 521.66 233.21)">70</text>
+</g>
+</g>
+<g id="text_30">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="413.91" y="246.71" transform="rotate(-0 413.91 246.71)">kt</text>
+</g>
+</g>
+<g id="matplotlib.axis_4">
+<g id="ytick_9">
+<g id="line2d_49">
+<path d="M 298.02 218.99 
+L 529.79 218.99 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_50">
+<g>
+<use xlink:href="#mca2a421517" x="298.02" y="218.99" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+</g>
+<g id="ytick_10">
+<g id="line2d_51">
+<path d="M 298.02 192.06 
+L 529.79 192.06 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_52">
+<g>
+<use xlink:href="#mca2a421517" x="298.02" y="192.06" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+</g>
+<g id="ytick_11">
+<g id="line2d_53">
+<path d="M 298.02 165.12 
+L 529.79 165.12 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_54">
+<g>
+<use xlink:href="#mca2a421517" x="298.02" y="165.12" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+</g>
+<g id="ytick_12">
+<g id="line2d_55">
+<path d="M 298.02 138.19 
+L 529.79 138.19 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_56">
+<g>
+<use xlink:href="#mca2a421517" x="298.02" y="138.19" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+</g>
+<g id="ytick_13">
+<g id="line2d_57">
+<path d="M 298.02 111.25 
+L 529.79 111.25 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_58">
+<g>
+<use xlink:href="#mca2a421517" x="298.02" y="111.25" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+</g>
+<g id="ytick_14">
+<g id="line2d_59">
+<path d="M 298.02 84.31 
+L 529.79 84.31 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_60">
+<g>
+<use xlink:href="#mca2a421517" x="298.02" y="84.31" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+</g>
+<g id="ytick_15">
+<g id="line2d_61">
+<path d="M 298.02 57.38 
+L 529.79 57.38 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_62">
+<g>
+<use xlink:href="#mca2a421517" x="298.02" y="57.38" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+</g>
+<g id="ytick_16">
+<g id="line2d_63">
+<path d="M 298.02 30.44 
+L 529.79 30.44 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_64">
+<g>
+<use xlink:href="#mca2a421517" x="298.02" y="30.44" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+</g>
+</g>
+<g id="patch_7">
+<path d="M 298.02 218.99 
+L 529.79 218.99 
+L 529.79 166.69 
+L 298.02 166.69 
+z
+" clip-path="url(#p2477a0a9b3)" style="fill: #f3c98b"/>
+</g>
+<g id="line2d_65">
+<path d="M 298.02 108.56 
+L 529.79 108.56 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke-dasharray: 7,4.2; stroke-dashoffset: 0; stroke: #b3361d; stroke-width: 1.4"/>
+</g>
+<g id="line2d_66">
+<path d="M 326.48 217.65 
+L 399.67 198.79 
+L 448.47 169.16 
+L 489.13 139.53 
+L 505.40 108.56 
+L 481.00 45.26 
+L 486.59 -1 
+" clip-path="url(#p2477a0a9b3)" style="fill: none; stroke: #257de0; stroke-width: 2; stroke-linecap: square"/>
+<g clip-path="url(#p2477a0a9b3)">
+<use xlink:href="#mbb6428688e" x="326.48" y="217.65" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="399.67" y="198.79" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="448.47" y="169.16" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="489.13" y="139.53" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="505.40" y="108.56" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="481.00" y="45.26" style="fill: #257de0; stroke: #257de0"/>
+<use xlink:href="#mbb6428688e" x="486.59" y="-1" style="fill: #257de0; stroke: #257de0"/>
+</g>
+</g>
+<g id="line2d_67">
+<defs>
+<path id="m565ee700db" d="M -0 5.65 
+L 5.65 0 
+L 0 -5.65 
+L -5.65 -0 
+z
+" style="stroke: #ffffff; stroke-linejoin: miter"/>
+</defs>
+<g clip-path="url(#p2477a0a9b3)">
+<use xlink:href="#m565ee700db" x="451.86" y="166.69" style="fill: #0b0b0b; stroke: #ffffff; stroke-linejoin: miter"/>
+</g>
+</g>
+<g id="line2d_68">
+<g clip-path="url(#p2477a0a9b3)">
+<use xlink:href="#m565ee700db" x="505.40" y="108.56" style="fill: #0b0b0b; stroke: #ffffff; stroke-linejoin: miter"/>
+</g>
+</g>
+<g id="patch_8">
+<path d="M 298.02 218.99 
+L 298.02 16.97 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="patch_9">
+<path d="M 298.02 218.99 
+L 529.79 218.99 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="text_31">
+<text style="font-size: 8.8px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="441.69" y="163.33" transform="rotate(-0 441.69 163.33)">53 kt mixes down</text>
+</g>
+<g id="text_32">
+<text style="font-size: 8.8px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="495.23" y="105.19" transform="rotate(-0 495.23 105.19)">66 kt</text>
+</g>
+<g id="text_33">
+<text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="298.02" y="10.97" transform="rotate(-0 298.02 10.97)">Wind</text>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="p31bb8a4299">
+<rect x="47.67" y="16.97" width="231.77" height="202.02"/>
+</clipPath>
+<clipPath id="p2477a0a9b3">
+<rect x="298.02" y="16.97" width="231.77" height="202.02"/>
+</clipPath>
+</defs>
+</svg>
+</div><figcaption>The example through the app's own calculation. Shaded: the mixed layer. Dashed: its top if the surface were 2.5 K warmer.</figcaption></figure>
+<h2 id="what-the-app-computes">What the app computes</h2>
+<ul>
+<li><strong>Heights above ground</strong> come from the hypsometric equation, layer by layer from the model's surface pressure. No terrain file is needed, and the heights stay consistent with the model.</li>
+<li><strong>The lowest level</strong> is the 2 m air and the 10 m wind. Between levels everything is linear. Nothing above 3000 m is considered.</li>
+<li><strong>Outlines</strong> mark at least 35 kt, at 85% of the peak, since wind varies less than the other fields.</li>
+<li><strong>The profile you tap</strong> uses the same calculation in the page, and the tests hold the two together.</li>
+</ul>
+<h2 id="how-good-it-is">How good it is</h2>
+<p>In eight New York and New England windstorms that played no part in choosing the method, the average error was 7.9 kt, against 9.2 kt for the gust of the American global model. Eight in ten observed peaks fell between 11 kt below and 12 kt above the estimate. The gain comes with strong jets. With less than 50 kt aloft the model's own gust was better. Taking a fixed 56% of the jet does nearly as well, which is a fair warning about how much skill the stability calculation adds.</p>
+<p><strong>What was tried and dropped.</strong> Shear can also deepen the layer. The usual test is a bulk Richardson number below 0.25:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">i</mi></mrow><mo>=</mo><mfrac><mi>g</mi><msub><mi>θ</mi><mi>v</mi></msub></mfrac><mspace width="0.167em"></mspace><mfrac><mrow><mi>Δ</mi><msub><mi>θ</mi><mi>v</mi></msub><mspace width="0.278em"></mspace><mi>z</mi></mrow><msup><mrow><mo stretchy="true" form="prefix">|</mo><mi>Δ</mi><mi>𝐕</mi><mo stretchy="true" form="postfix">|</mo></mrow><mn>2</mn></msup></mfrac><mo>&lt;</mo><mn>0.25</mn></mrow></math></div>
+<p>With 30 m s⁻¹ of shear over 500 m it is met unless the layer is about 13 K more stable at the top than at the bottom. In strong wind it nearly always is met, and it gave estimates about 40 kt too high with 60 kt or more aloft.</p>
+<h2 id="reading-the-map">Reading the map</h2>
+<ol type="1">
+<li><strong>Compare <em>Mixed down</em> with <em>Strongest aloft</em>.</strong> Where they are close, the ground feels the jet. Where they are far apart, stability is holding it off, and the forecast depends on that layer.</li>
+<li><strong>Tap the place you care about</strong> and look at the shape of the profile. A shallow stable layer near the ground is fragile. A deep one is not.</li>
+<li><strong>Move the slider.</strong> If 1 or 2 K changes the answer by 15 kt, say so in the forecast.</li>
+<li><strong>Time matters.</strong> Look at the hours after a cold front passes, when cold air over warmer ground or water mixes most deeply.</li>
+</ol>
+<h2 id="where-it-fails">Where it fails</h2>
+<ul>
+<li><strong>Showers and thunderstorms.</strong> Downdrafts cooled by evaporation and loaded with rain fall through stable air. Equation 3 does not see them, and gusts can be far stronger.</li>
+<li><strong>Mountain waves, gap winds and sting jets</strong> bring strong wind down by other means.</li>
+<li><strong>Few levels.</strong> The European model's open data have only a few levels below 700 mb, so a shallow inversion can fall between them.</li>
+<li><strong>Exposure.</strong> Trees, buildings and hills change the gust at a place. The estimate is for open ground.</li>
+<li><strong>The slider is a what-if.</strong> Correcting the surface temperature did not improve the estimates in the test storms.</li>
+</ul>
+<h2 id="further-reading">Further reading</h2>
+<ul>
+<li>Brasseur, O., 2001: Development and application of a physical approach to estimating wind gusts. <em>Monthly Weather Review</em>, 129, 5-25.</li>
+<li>Bolton, D., 1980: The computation of equivalent potential temperature. <em>Monthly Weather Review</em>, 108, 1046-1053.</li>
+<li>Sundqvist, H., E. Berge, and J. E. Kristjánsson, 1989: Condensation and cloud parameterization studies with a mesoscale numerical weather prediction model. <em>Monthly Weather Review</em>, 117, 1641-1657.</li>
+</ul>
+</main>
+</body>
+</html>

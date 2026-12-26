@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="source" content="d9d9fcbeaed3a9b7">
+<title>Temperature advection at 850 mb</title>
+<style>
+:root { color-scheme:light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:17px/1.6 system-ui, sans-serif; }
+main { max-width:46rem; margin:auto; padding:24px 20px 80px; }
+h1 { font-size:1.7rem; line-height:1.25; margin:0 0 12px; } h2 { font-size:1.25rem; margin:2.2em 0 .5em; padding-top:.7em; border-top:1px solid var(--line); } h3 { font-size:1.03rem; margin:1.6em 0 .3em; }
+p, ul, ol { margin:0 0 1em; } li { margin:.25em 0; } a { color:#1c5cab; } a:focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
+nav { background:#fff; border:1px solid var(--line); border-radius:6px; padding:10px 18px; margin:0 0 1.4em; } nav ol { margin:0; padding-left:1.3em; } @media (min-width:600px) { nav ol { columns:2; column-gap:2.5em; } } nav a { text-decoration:none; } nav a:hover { text-decoration:underline; }
+.eq { overflow-x:auto; overflow-y:hidden; margin:0 0 1em; padding:4px 0; } math { font-family:"STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math; } .eq math { font-size:1.08em; } mfrac { margin-inline:.1em; }
+.wide { overflow-x:auto; margin:0 0 1em; } table { border-collapse:collapse; font-size:.95em; } th, td { text-align:left; vertical-align:top; padding:6px 14px 6px 0; border-bottom:1px solid var(--line); } th { color:var(--soft); font-weight:600; }
+figure { margin:1.4em 0; } figure svg { display:block; width:100%; height:auto; min-width:560px; border:1px solid var(--line); } figcaption { color:var(--soft); font-size:.92em; margin-top:8px; }
+blockquote { margin:0 0 1em; padding:2px 0 2px 14px; border-left:3px solid var(--ink); } blockquote p { margin:0; }
+@media print { body { background:#fff; font-size:11pt; } main { max-width:none; padding:0; } nav { display:none; } figure, .eq, tr { break-inside:avoid; } h2, h3 { break-after:avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="temperature-advection-at-850-mb">Temperature advection at 850 mb</h1>
+<nav aria-label="Contents"><ol><li><a href="#what-the-chart-is-for">What the chart is for</a></li><li><a href="#symbols">Symbols</a></li><li><a href="#where-the-term-comes-from">Where the term comes from</a></li><li><a href="#warm-advection-without-a-temperature-map">Warm advection without a temperature map</a></li><li><a href="#what-it-does-to-the-pattern-aloft">What it does to the pattern aloft</a></li><li><a href="#why-a-local-maximum-makes-air-rise">Why a local maximum makes air rise</a></li><li><a href="#why-it-is-not-the-forecast-temperature-change">Why it is not the forecast temperature change</a></li><li><a href="#what-the-app-computes">What the app computes</a></li><li><a href="#reading-the-map">Reading the map</a></li><li><a href="#where-it-fails">Where it fails</a></li><li><a href="#further-reading">Further reading</a></li></ol></nav>
+<p>The map shows where the 850 mb wind brings in warmer air (red) or colder air (blue), as a rate over six hours.</p>
+<blockquote>
+<p><strong>In one sentence:</strong> it is the wind component along the temperature gradient times the strength of that gradient, and it tells you how the thickness is being changed, where fronts are active, and, at its local maxima, where air is made to rise.</p>
+</blockquote>
+<h2 id="what-the-chart-is-for">What the chart is for</h2>
+<p>Three questions meet in this field: how the temperature will change, how the pattern aloft will respond, and where air rises. It is also the most direct way to see an active front. At 850 mb the diurnal cycle and friction are weak away from high ground, and temperature gradients are still strong.</p>
+<h2 id="symbols">Symbols</h2>
+<div class="wide"><table>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline"><mi>𝐕</mi></math></td>
+<td>horizontal wind, the model's own</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><mi>T</mi></math></td>
+<td>temperature at 850 mb</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><mi>α</mi></math></td>
+<td>angle between the wind and the isotherms</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><mi>ω</mi></math></td>
+<td>vertical motion in pressure; negative is rising</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><msub><mi>S</mi><mi>p</mi></msub></math></td>
+<td>static stability as a temperature rate, about <math display="inline"><mrow><mn>3</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow></math> K Pa⁻¹ here</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><mi>J</mi></math></td>
+<td>heating per unit mass</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><msub><mi>𝐕</mi><mi>T</mi></msub></math></td>
+<td>thermal wind, the vector change of wind through a layer</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="where-the-term-comes-from">Where the term comes from</h2>
+<p>The first law of thermodynamics for a moving parcel, with pressure as the vertical coordinate, is</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><msub><mi>c</mi><mi>p</mi></msub><mfrac><mrow><mi>d</mi><mi>T</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>−</mo><mfrac><mrow><mi>R</mi><mi>T</mi></mrow><mi>p</mi></mfrac><mspace width="0.167em"></mspace><mi>ω</mi><mo>=</mo><mi>J</mi></mrow></math></div>
+<p>Expand the derivative into change at a place, horizontal transport and vertical transport. Collect the two terms in <math display="inline"><mi>ω</mi></math> into the stability:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mfrac><mrow><mi>∂</mi><mi>T</mi></mrow><mrow><mi>∂</mi><mi>t</mi></mrow></mfrac><mo>=</mo><munder><munder><mrow><mo>−</mo><mi>𝐕</mi><mo>⋅</mo><mi>∇</mi><mi>T</mi></mrow><mo accent="true">⏟</mo></munder><mtext mathvariant="normal">this map</mtext></munder><mo>+</mo><msub><mi>S</mi><mi>p</mi></msub><mspace width="0.167em"></mspace><mi>ω</mi><mo>+</mo><mfrac><mi>J</mi><msub><mi>c</mi><mi>p</mi></msub></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>S</mi><mi>p</mi></msub><mo>=</mo><mfrac><mrow><mi>R</mi><mi>T</mi></mrow><mrow><msub><mi>c</mi><mi>p</mi></msub><mi>p</mi></mrow></mfrac><mo>−</mo><mfrac><mrow><mi>∂</mi><mi>T</mi></mrow><mrow><mi>∂</mi><mi>p</mi></mrow></mfrac><mo>=</mo><mfrac><mrow><msub><mi>Γ</mi><mi>d</mi></msub><mo>−</mo><mi>Γ</mi></mrow><mrow><mi>ρ</mi><mi>g</mi></mrow></mfrac><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>Here <math display="inline"><msub><mi>Γ</mi><mi>d</mi></msub></math> is the dry adiabatic lapse rate and <math display="inline"><mi>Γ</mi></math> the actual one. The sign is chosen so that <strong>positive is warming</strong>.</p>
+<p>In terms of the angle between wind and isotherms:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mo>−</mo><mi>𝐕</mi><mo>⋅</mo><mi>∇</mi><mi>T</mi><mo>=</mo><mo>±</mo><mrow><mo stretchy="true" form="prefix">|</mo><mi>𝐕</mi><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mo stretchy="true" form="prefix">|</mo><mi>∇</mi><mi>T</mi><mo stretchy="true" form="postfix">|</mo></mrow><mo>sin</mo><mi>α</mi><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>Three things make it large: strong wind, packed isotherms, and a wide angle between them. A jet running along a front advects nothing.</p>
+<p><strong>By eye.</strong> A 20 m s⁻¹ wind crosses isotherms at 30°, with 3 °C of change every 150 km. That gives <math display="inline"><mrow><mn>20</mn><mo>×</mo><mo>sin</mo><mn>30</mn><mi>°</mi><mo>×</mo><mn>3</mn><mi>/</mi><mn>150</mn><mspace width="0.167em"></mspace><mn>000</mn><mo>=</mo><mn>2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>4</mn></mrow></msup></mrow></math> K s⁻¹, or 4.3 K per 6 h.</p>
+<h2 id="warm-advection-without-a-temperature-map">Warm advection without a temperature map</h2>
+<p>Thermal wind balance lets a single sounding show advection. Through a layer from pressure <math display="inline"><msub><mi>p</mi><mn>1</mn></msub></math> up to <math display="inline"><msub><mi>p</mi><mn>2</mn></msub></math>, with mean temperature <math display="inline"><mover><mi>T</mi><mo accent="true">‾</mo></mover></math>:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><msub><mi>𝐕</mi><mi>T</mi></msub><mo>=</mo><msub><mi>𝐕</mi><mn>2</mn></msub><mo>−</mo><msub><mi>𝐕</mi><mn>1</mn></msub><mo>=</mo><mfrac><mi>R</mi><mi>f</mi></mfrac><mo>ln</mo><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><msub><mi>p</mi><mn>1</mn></msub><msub><mi>p</mi><mn>2</mn></msub></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mi>𝐤</mi><mo>×</mo><mi>∇</mi><mover><mi>T</mi><mo accent="true">‾</mo></mover><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>3</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>The thermal wind blows along the mean isotherms with cold air on its left. Solve for <math display="inline"><mrow><mi>∇</mi><mover><mi>T</mi><mo accent="true">‾</mo></mover></mrow></math> and take the advection by the mean wind of the layer. The cross products reduce to</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mo>−</mo><mover><mi>𝐕</mi><mo accent="true">‾</mo></mover><mo>⋅</mo><mi>∇</mi><mover><mi>T</mi><mo accent="true">‾</mo></mover><mo>=</mo><mfrac><mi>f</mi><mrow><mi>R</mi><mo>ln</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>p</mi><mn>1</mn></msub><mi>/</mi><msub><mi>p</mi><mn>2</mn></msub><mo stretchy="true" form="postfix">)</mo></mrow></mrow></mfrac><mspace width="0.167em"></mspace><mrow><mo stretchy="true" form="prefix">|</mo><msub><mi>𝐕</mi><mn>1</mn></msub><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mo stretchy="true" form="prefix">|</mo><msub><mi>𝐕</mi><mn>2</mn></msub><mo stretchy="true" form="postfix">|</mo></mrow><mo>sin</mo><mi>δ</mi><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>4</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>where <math display="inline"><mi>δ</mi></math> is the angle by which the wind turns clockwise with height. This is <strong>twice the area of the triangle</strong> that the two winds make on a hodograph, times a constant. So:</p>
+<ul>
+<li><strong>Veering</strong> (clockwise with height) means warm advection.</li>
+<li><strong>Backing</strong> (counterclockwise) means cold advection.</li>
+</ul>
+<p><strong>Example.</strong> At 42°N the wind is 15 m s⁻¹ from 170° at 925 mb and 25 m s⁻¹ from 220° at 700 mb. It veers by 50°, and equation 4 gives 7.6 K per 6 h, a strong warm front. The formula holds for geostrophic winds, so avoid levels within the friction layer, where the wind veers with height without any advection.</p>
+<h2 id="what-it-does-to-the-pattern-aloft">What it does to the pattern aloft</h2>
+<p>The thickness of a layer follows its mean virtual temperature, <math display="inline"><mrow><mi>Δ</mi><mi>Z</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>R</mi><msub><mover><mi>T</mi><mo accent="true">‾</mo></mover><mi>v</mi></msub><mi>/</mi><mi>g</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>ln</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>p</mi><mn>1</mn></msub><mi>/</mi><msub><mi>p</mi><mn>2</mn></msub><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math>. Warming the 1000 to 500 mb layer by 3 K therefore lifts the 500 mb surface by 61 m if the bottom stays put. This is how <strong>warm advection builds the ridge ahead of a storm and cold advection digs the trough behind it</strong>. It is the second term of the height tendency equation in <a href="waves">Waves at 500 mb</a>.</p>
+<h2 id="why-a-local-maximum-makes-air-rise">Why a local maximum makes air rise</h2>
+<p>In the omega equation, derived in <a href="ascent">Rising and sinking</a>, temperature advection enters as</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mtext mathvariant="normal">forcing for rising air</mtext><mo>=</mo><mo>−</mo><mfrac><mi>R</mi><mi>p</mi></mfrac><mspace width="0.167em"></mspace><msup><mi>∇</mi><mn>2</mn></msup><mrow><mo stretchy="true" form="prefix">(</mo><mo>−</mo><mi>𝐕</mi><mo>⋅</mo><mi>∇</mi><mi>T</mi><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>5</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>It is the Laplacian that counts, and not the advection itself. For a round area of warm advection with a peak <math display="inline"><mi>W</mi></math>, shaped as <math display="inline"><mrow><mi>W</mi><mo>exp</mo><mrow><mo stretchy="true" form="prefix">(</mo><mo>−</mo><msup><mi>r</mi><mn>2</mn></msup><mi>/</mi><mn>2</mn><msup><mi>a</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math>:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mtext mathvariant="normal">forcing</mtext><mo>=</mo><mfrac><mrow><mi>R</mi><mi>W</mi></mrow><mrow><mi>p</mi><mspace width="0.167em"></mspace><msup><mi>a</mi><mn>2</mn></msup></mrow></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mo>−</mo><mfrac><msup><mi>r</mi><mn>2</mn></msup><msup><mi>a</mi><mn>2</mn></msup></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><msup><mi>e</mi><mrow><mo>−</mo><msup><mi>r</mi><mn>2</mn></msup><mi>/</mi><mn>2</mn><msup><mi>a</mi><mn>2</mn></msup></mrow></msup></mrow></math></div>
+<p>It is positive in the middle, zero at <math display="inline"><mrow><mi>r</mi><mo>=</mo><msqrt><mn>2</mn></msqrt><mspace width="0.167em"></mspace><mi>a</mi></mrow></math>, and weakly negative around the edge. With <math display="inline"><mi>W</mi></math> of 8 K per 6 h and <math display="inline"><mi>a</mi></math> of 500 km, at 675 mb, the peak is 12.6 × 10⁻¹⁸ m kg⁻¹ s⁻¹, about the same as the example wave in <em>Rising and sinking</em>. <strong>Halve the size and the forcing is four times larger. Spread the same warming evenly over a continent and there is none.</strong></p>
+<figure><div class="wide"><svg role="img" aria-label="Left: the winds at 925 and 700 mb and the thermal wind make a triangle whose area measures the advection. Right: a round area of warm advection forces rising air in its middle and weak sinking around it" viewBox="0 0 532.8 244.8" version="1.1">
+<defs>
+<style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+</defs>
+<g id="figure_1">
+<g id="patch_1">
+<path d="M 0 244.8 
+L 532.8 244.8 
+L 532.8 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="axes_1">
+<g id="patch_2">
+<path d="M 35.58 202.56 
+L 248.67 202.56 
+L 248.67 26.21 
+L 35.58 26.21 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="matplotlib.axis_1">
+<g id="xtick_1">
+<g id="line2d_1">
+<path d="M 35.58 202.56 
+L 35.58 26.21 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_2">
+<defs>
+<path id="m4184146170" d="M 0 0 
+L 0 3.5 
+" style="stroke: #52514e; stroke-width: 0.8"/>
+</defs>
+<g>
+<use xlink:href="#m4184146170" x="35.58" y="202.56" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_1">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="35.58" y="216.78" transform="rotate(-0 35.58 216.78)">−10</text>
+</g>
+</g>
+<g id="xtick_2">
+<g id="line2d_3">
+<path d="M 72.32 202.56 
+L 72.32 26.21 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_4">
+<g>
+<use xlink:href="#m4184146170" x="72.32" y="202.56" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_2">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="72.32" y="216.78" transform="rotate(-0 72.32 216.78)">−5</text>
+</g>
+</g>
+<g id="xtick_3">
+<g id="line2d_5">
+<path d="M 109.06 202.56 
+L 109.06 26.21 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_6">
+<g>
+<use xlink:href="#m4184146170" x="109.06" y="202.56" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_3">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="109.06" y="216.78" transform="rotate(-0 109.06 216.78)">0</text>
+</g>
+</g>
+<g id="xtick_4">
+<g id="line2d_7">
+<path d="M 145.80 202.56 
+L 145.80 26.21 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_8">
+<g>
+<use xlink:href="#m4184146170" x="145.80" y="202.56" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_4">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="145.80" y="216.78" transform="rotate(-0 145.80 216.78)">5</text>
+</g>
+</g>
+<g id="xtick_5">
+<g id="line2d_9">
+<path d="M 182.54 202.56 
+L 182.54 26.21 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_10">
+<g>
+<use xlink:href="#m4184146170" x="182.54" y="202.56" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_5">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="182.54" y="216.78" transform="rotate(-0 182.54 216.78)">10</text>
+</g>
+</g>
+<g id="xtick_6">
+<g id="line2d_11">
+<path d="M 219.28 202.56 
+L 219.28 26.21 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_12">
+<g>
+<use xlink:href="#m4184146170" x="219.28" y="202.56" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_6">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="219.28" y="216.78" transform="rotate(-0 219.28 216.78)">15</text>
+</g>
+</g>
+<g id="text_7">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="142.13" y="230.28" transform="rotate(-0 142.13 230.28)">m/s, eastward</text>
+</g>
+</g>
+<g id="matplotlib.axis_2">
+<g id="ytick_1">
+<g id="line2d_13">
+<path d="M 35.58 187.86 
+L 248.67 187.86 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_14">
+<defs>
+<path id="mca2a421517" d="M 0 0 
+L -3.5 0 
+" style="stroke: #52514e; stroke-width: 0.8"/>
+</defs>
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="187.86" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_8">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="191.47" transform="rotate(-0 28.58 191.47)">0</text>
+</g>
+</g>
+<g id="ytick_2">
+<g id="line2d_15">
+<path d="M 35.58 151.12 
+L 248.67 151.12 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_16">
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="151.12" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_9">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="154.73" transform="rotate(-0 28.58 154.73)">5</text>
+</g>
+</g>
+<g id="ytick_3">
+<g id="line2d_17">
+<path d="M 35.58 114.38 
+L 248.67 114.38 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_18">
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="114.38" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_10">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="117.99" transform="rotate(-0 28.58 117.99)">10</text>
+</g>
+</g>
+<g id="ytick_4">
+<g id="line2d_19">
+<path d="M 35.58 77.64 
+L 248.67 77.64 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_20">
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="77.64" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_11">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="81.25" transform="rotate(-0 28.58 81.25)">15</text>
+</g>
+</g>
+<g id="ytick_5">
+<g id="line2d_21">
+<path d="M 35.58 40.90 
+L 248.67 40.90 
+" clip-path="url(#pf22d70b108)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_22">
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="40.90" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_12">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="44.51" transform="rotate(-0 28.58 44.51)">20</text>
+</g>
+</g>
+<g id="text_13">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="10.21" y="114.38" transform="rotate(-90 10.21 114.38)">m/s, northward</text>
+</g>
+</g>
+<g id="patch_3">
+<path d="M 109.06 187.86 
+L 89.92 79.32 
+L 227.14 47.14 
+z
+" clip-path="url(#pf22d70b108)" style="fill: #f6c1c1"/>
+</g>
+<g id="patch_4">
+<path d="M 35.58 202.56 
+L 35.58 26.21 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="patch_5">
+<path d="M 35.58 202.56 
+L 248.67 202.56 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="patch_6">
+<path d="M 109.06 187.86 
+Q 99.49 133.59 90.31 81.52 
+" style="fill: none; stroke: #257de0; stroke-width: 2; stroke-linecap: round"/>
+<path d="M 89.10 85.59 
+L 90.31 81.52 
+L 92.84 84.93 
+z
+" style="fill: #257de0; stroke: #257de0; stroke-width: 2; stroke-linecap: round"/>
+</g>
+<g id="text_14">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="42.93" y="136.43" transform="rotate(-0 42.93 136.43)">925 mb</text>
+</g>
+<g id="patch_7">
+<path d="M 109.06 187.86 
+Q 168.10 117.50 225.70 48.86 
+" style="fill: none; stroke: #0b0b0b; stroke-width: 2; stroke-linecap: round"/>
+<path d="M 221.81 50.55 
+L 225.70 48.86 
+L 224.72 52.99 
+z
+" style="fill: #0b0b0b; stroke: #0b0b0b; stroke-width: 2; stroke-linecap: round"/>
+</g>
+<g id="text_15">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #0b0b0b" x="222.96" y="129.08" transform="rotate(-0 222.96 129.08)">700 mb</text>
+</g>
+<g id="patch_8">
+<path d="M 89.92 79.32 
+Q 158.53 63.23 224.96 47.65 
+" style="fill: none; stroke: #b3361d; stroke-width: 2; stroke-linecap: round"/>
+<path d="M 220.83 46.67 
+L 224.96 47.65 
+L 221.70 50.37 
+z
+" style="fill: #b3361d; stroke: #b3361d; stroke-width: 2; stroke-linecap: round"/>
+</g>
+<g id="text_16">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #0b0b0b" x="153.15" y="48.25" transform="rotate(-0 153.15 48.25)">thermal wind</text>
+</g>
+<g id="text_17">
+<text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="35.58" y="20.21" transform="rotate(-0 35.58 20.21)">Wind turning clockwise with height</text>
+</g>
+</g>
+<g id="axes_2">
+<g id="patch_9">
+<path d="M 284.74 211.79 
+L 529.79 211.79 
+L 529.79 16.97 
+L 284.74 16.97 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="matplotlib.axis_3">
+<g id="xtick_7">
+<g id="line2d_23">
+<path d="M 314.45 211.79 
+L 314.45 16.97 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_24">
+<g>
+<use xlink:href="#m4184146170" x="314.45" y="211.79" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_18">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="314.45" y="226.01" transform="rotate(-0 314.45 226.01)">−1500</text>
+</g>
+</g>
+<g id="xtick_8">
+<g id="line2d_25">
+<path d="M 360.86 211.79 
+L 360.86 16.97 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_26">
+<g>
+<use xlink:href="#m4184146170" x="360.86" y="211.79" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_19">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="360.86" y="226.01" transform="rotate(-0 360.86 226.01)">−750</text>
+</g>
+</g>
+<g id="xtick_9">
+<g id="line2d_27">
+<path d="M 407.27 211.79 
+L 407.27 16.97 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_28">
+<g>
+<use xlink:href="#m4184146170" x="407.27" y="211.79" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_20">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="407.27" y="226.01" transform="rotate(-0 407.27 226.01)">0</text>
+</g>
+</g>
+<g id="xtick_10">
+<g id="line2d_29">
+<path d="M 453.68 211.79 
+L 453.68 16.97 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_30">
+<g>
+<use xlink:href="#m4184146170" x="453.68" y="211.79" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_21">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="453.68" y="226.01" transform="rotate(-0 453.68 226.01)">750</text>
+</g>
+</g>
+<g id="xtick_11">
+<g id="line2d_31">
+<path d="M 500.09 211.79 
+L 500.09 16.97 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_32">
+<g>
+<use xlink:href="#m4184146170" x="500.09" y="211.79" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_22">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="500.09" y="226.01" transform="rotate(-0 500.09 226.01)">1500</text>
+</g>
+</g>
+<g id="text_23">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="407.27" y="239.51" transform="rotate(-0 407.27 239.51)">km from its center</text>
+</g>
+</g>
+<g id="matplotlib.axis_4">
+<g id="ytick_6">
+<g id="line2d_33">
+<path d="M 284.74 198.51 
+L 529.79 198.51 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_34">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="198.51" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_24">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="202.12" transform="rotate(-0 277.74 202.12)">−2.5</text>
+</g>
+</g>
+<g id="ytick_7">
+<g id="line2d_35">
+<path d="M 284.74 176.37 
+L 529.79 176.37 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_36">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="176.37" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_25">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="179.98" transform="rotate(-0 277.74 179.98)">0.0</text>
+</g>
+</g>
+<g id="ytick_8">
+<g id="line2d_37">
+<path d="M 284.74 154.23 
+L 529.79 154.23 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_38">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="154.23" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_26">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="157.84" transform="rotate(-0 277.74 157.84)">2.5</text>
+</g>
+</g>
+<g id="ytick_9">
+<g id="line2d_39">
+<path d="M 284.74 132.09 
+L 529.79 132.09 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_40">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="132.09" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_27">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="135.70" transform="rotate(-0 277.74 135.70)">5.0</text>
+</g>
+</g>
+<g id="ytick_10">
+<g id="line2d_41">
+<path d="M 284.74 109.96 
+L 529.79 109.96 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_42">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="109.96" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_28">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="113.56" transform="rotate(-0 277.74 113.56)">7.5</text>
+</g>
+</g>
+<g id="ytick_11">
+<g id="line2d_43">
+<path d="M 284.74 87.82 
+L 529.79 87.82 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_44">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="87.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_29">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="91.43" transform="rotate(-0 277.74 91.43)">10.0</text>
+</g>
+</g>
+<g id="ytick_12">
+<g id="line2d_45">
+<path d="M 284.74 65.68 
+L 529.79 65.68 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_46">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="65.68" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_30">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="69.29" transform="rotate(-0 277.74 69.29)">12.5</text>
+</g>
+</g>
+<g id="ytick_13">
+<g id="line2d_47">
+<path d="M 284.74 43.54 
+L 529.79 43.54 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_48">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="43.54" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_31">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="47.15" transform="rotate(-0 277.74 47.15)">15.0</text>
+</g>
+</g>
+<g id="ytick_14">
+<g id="line2d_49">
+<path d="M 284.74 21.40 
+L 529.79 21.40 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_50">
+<g>
+<use xlink:href="#mca2a421517" x="284.74" y="21.40" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_32">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="277.74" y="25.01" transform="rotate(-0 277.74 25.01)">17.5</text>
+</g>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_1">
+<defs>
+<path id="m8499eb80fa" d="M 364.00 -68.42 
+L 364.00 -69.35 
+L 364.56 -70.45 
+L 365.11 -71.59 
+L 365.67 -72.77 
+L 366.23 -73.99 
+L 366.79 -75.26 
+L 367.35 -76.56 
+L 367.91 -77.90 
+L 368.46 -79.27 
+L 369.02 -80.69 
+L 369.58 -82.14 
+L 370.14 -83.63 
+L 370.70 -85.15 
+L 371.26 -86.71 
+L 371.81 -88.30 
+L 372.37 -89.92 
+L 372.93 -91.58 
+L 373.49 -93.26 
+L 374.05 -94.98 
+L 374.61 -96.72 
+L 375.16 -98.49 
+L 375.72 -100.29 
+L 376.28 -102.10 
+L 376.84 -103.94 
+L 377.40 -105.81 
+L 377.96 -107.69 
+L 378.51 -109.58 
+L 379.07 -111.50 
+L 379.63 -113.42 
+L 380.19 -115.36 
+L 380.75 -117.31 
+L 381.31 -119.26 
+L 381.86 -121.22 
+L 382.42 -123.19 
+L 382.98 -125.15 
+L 383.54 -127.12 
+L 384.10 -129.08 
+L 384.66 -131.03 
+L 385.21 -132.98 
+L 385.77 -134.92 
+L 386.33 -136.85 
+L 386.89 -138.76 
+L 387.45 -140.65 
+L 388.01 -142.53 
+L 388.56 -144.38 
+L 389.12 -146.21 
+L 389.68 -148.02 
+L 390.24 -149.79 
+L 390.80 -151.54 
+L 391.36 -153.25 
+L 391.91 -154.93 
+L 392.47 -156.56 
+L 393.03 -158.16 
+L 393.59 -159.72 
+L 394.15 -161.23 
+L 394.71 -162.70 
+L 395.26 -164.12 
+L 395.82 -165.49 
+L 396.38 -166.81 
+L 396.94 -168.07 
+L 397.50 -169.28 
+L 398.06 -170.43 
+L 398.61 -171.52 
+L 399.17 -172.55 
+L 399.73 -173.52 
+L 400.29 -174.43 
+L 400.85 -175.27 
+L 401.41 -176.05 
+L 401.96 -176.76 
+L 402.52 -177.40 
+L 403.08 -177.97 
+L 403.64 -178.47 
+L 404.20 -178.90 
+L 404.76 -179.27 
+L 405.31 -179.55 
+L 405.87 -179.77 
+L 406.43 -179.92 
+L 406.99 -179.99 
+L 407.55 -179.99 
+L 408.11 -179.92 
+L 408.66 -179.77 
+L 409.22 -179.55 
+L 409.78 -179.27 
+L 410.34 -178.90 
+L 410.90 -178.47 
+L 411.46 -177.97 
+L 412.01 -177.40 
+L 412.57 -176.76 
+L 413.13 -176.05 
+L 413.69 -175.27 
+L 414.25 -174.43 
+L 414.81 -173.52 
+L 415.36 -172.55 
+L 415.92 -171.52 
+L 416.48 -170.43 
+L 417.04 -169.28 
+L 417.60 -168.07 
+L 418.16 -166.81 
+L 418.71 -165.49 
+L 419.27 -164.12 
+L 419.83 -162.70 
+L 420.39 -161.23 
+L 420.95 -159.72 
+L 421.51 -158.16 
+L 422.06 -156.56 
+L 422.62 -154.93 
+L 423.18 -153.25 
+L 423.74 -151.54 
+L 424.30 -149.79 
+L 424.86 -148.02 
+L 425.41 -146.21 
+L 425.97 -144.38 
+L 426.53 -142.53 
+L 427.09 -140.65 
+L 427.65 -138.76 
+L 428.21 -136.85 
+L 428.76 -134.92 
+L 429.32 -132.98 
+L 429.88 -131.03 
+L 430.44 -129.08 
+L 431.00 -127.12 
+L 431.56 -125.15 
+L 432.11 -123.19 
+L 432.67 -121.22 
+L 433.23 -119.26 
+L 433.79 -117.31 
+L 434.35 -115.36 
+L 434.91 -113.42 
+L 435.46 -111.50 
+L 436.02 -109.58 
+L 436.58 -107.69 
+L 437.14 -105.81 
+L 437.70 -103.94 
+L 438.26 -102.10 
+L 438.81 -100.29 
+L 439.37 -98.49 
+L 439.93 -96.72 
+L 440.49 -94.98 
+L 441.05 -93.26 
+L 441.61 -91.58 
+L 442.16 -89.92 
+L 442.72 -88.30 
+L 443.28 -86.71 
+L 443.84 -85.15 
+L 444.40 -83.63 
+L 444.96 -82.14 
+L 445.51 -80.69 
+L 446.07 -79.27 
+L 446.63 -77.90 
+L 447.19 -76.56 
+L 447.75 -75.26 
+L 448.31 -73.99 
+L 448.86 -72.77 
+L 449.42 -71.59 
+L 449.98 -70.45 
+L 450.54 -69.35 
+L 450.54 -68.42 
+L 450.54 -68.42 
+L 449.98 -68.42 
+L 449.42 -68.42 
+L 448.86 -68.42 
+L 448.31 -68.42 
+L 447.75 -68.42 
+L 447.19 -68.42 
+L 446.63 -68.42 
+L 446.07 -68.42 
+L 445.51 -68.42 
+L 444.96 -68.42 
+L 444.40 -68.42 
+L 443.84 -68.42 
+L 443.28 -68.42 
+L 442.72 -68.42 
+L 442.16 -68.42 
+L 441.61 -68.42 
+L 441.05 -68.42 
+L 440.49 -68.42 
+L 439.93 -68.42 
+L 439.37 -68.42 
+L 438.81 -68.42 
+L 438.26 -68.42 
+L 437.70 -68.42 
+L 437.14 -68.42 
+L 436.58 -68.42 
+L 436.02 -68.42 
+L 435.46 -68.42 
+L 434.91 -68.42 
+L 434.35 -68.42 
+L 433.79 -68.42 
+L 433.23 -68.42 
+L 432.67 -68.42 
+L 432.11 -68.42 
+L 431.56 -68.42 
+L 431.00 -68.42 
+L 430.44 -68.42 
+L 429.88 -68.42 
+L 429.32 -68.42 
+L 428.76 -68.42 
+L 428.21 -68.42 
+L 427.65 -68.42 
+L 427.09 -68.42 
+L 426.53 -68.42 
+L 425.97 -68.42 
+L 425.41 -68.42 
+L 424.86 -68.42 
+L 424.30 -68.42 
+L 423.74 -68.42 
+L 423.18 -68.42 
+L 422.62 -68.42 
+L 422.06 -68.42 
+L 421.51 -68.42 
+L 420.95 -68.42 
+L 420.39 -68.42 
+L 419.83 -68.42 
+L 419.27 -68.42 
+L 418.71 -68.42 
+L 418.16 -68.42 
+L 417.60 -68.42 
+L 417.04 -68.42 
+L 416.48 -68.42 
+L 415.92 -68.42 
+L 415.36 -68.42 
+L 414.81 -68.42 
+L 414.25 -68.42 
+L 413.69 -68.42 
+L 413.13 -68.42 
+L 412.57 -68.42 
+L 412.01 -68.42 
+L 411.46 -68.42 
+L 410.90 -68.42 
+L 410.34 -68.42 
+L 409.78 -68.42 
+L 409.22 -68.42 
+L 408.66 -68.42 
+L 408.11 -68.42 
+L 407.55 -68.42 
+L 406.99 -68.42 
+L 406.43 -68.42 
+L 405.87 -68.42 
+L 405.31 -68.42 
+L 404.76 -68.42 
+L 404.20 -68.42 
+L 403.64 -68.42 
+L 403.08 -68.42 
+L 402.52 -68.42 
+L 401.96 -68.42 
+L 401.41 -68.42 
+L 400.85 -68.42 
+L 400.29 -68.42 
+L 399.73 -68.42 
+L 399.17 -68.42 
+L 398.61 -68.42 
+L 398.06 -68.42 
+L 397.50 -68.42 
+L 396.94 -68.42 
+L 396.38 -68.42 
+L 395.82 -68.42 
+L 395.26 -68.42 
+L 394.71 -68.42 
+L 394.15 -68.42 
+L 393.59 -68.42 
+L 393.03 -68.42 
+L 392.47 -68.42 
+L 391.91 -68.42 
+L 391.36 -68.42 
+L 390.80 -68.42 
+L 390.24 -68.42 
+L 389.68 -68.42 
+L 389.12 -68.42 
+L 388.56 -68.42 
+L 388.01 -68.42 
+L 387.45 -68.42 
+L 386.89 -68.42 
+L 386.33 -68.42 
+L 385.77 -68.42 
+L 385.21 -68.42 
+L 384.66 -68.42 
+L 384.10 -68.42 
+L 383.54 -68.42 
+L 382.98 -68.42 
+L 382.42 -68.42 
+L 381.86 -68.42 
+L 381.31 -68.42 
+L 380.75 -68.42 
+L 380.19 -68.42 
+L 379.63 -68.42 
+L 379.07 -68.42 
+L 378.51 -68.42 
+L 377.96 -68.42 
+L 377.40 -68.42 
+L 376.84 -68.42 
+L 376.28 -68.42 
+L 375.72 -68.42 
+L 375.16 -68.42 
+L 374.61 -68.42 
+L 374.05 -68.42 
+L 373.49 -68.42 
+L 372.93 -68.42 
+L 372.37 -68.42 
+L 371.81 -68.42 
+L 371.26 -68.42 
+L 370.70 -68.42 
+L 370.14 -68.42 
+L 369.58 -68.42 
+L 369.02 -68.42 
+L 368.46 -68.42 
+L 367.91 -68.42 
+L 367.35 -68.42 
+L 366.79 -68.42 
+L 366.23 -68.42 
+L 365.67 -68.42 
+L 365.11 -68.42 
+L 364.56 -68.42 
+L 364.00 -68.42 
+z
+"/>
+</defs>
+<g clip-path="url(#pd164a3b8bb)">
+<use xlink:href="#m8499eb80fa" x="0" y="244.8" style="fill: #2c9a83; fill-opacity: 0.35"/>
+</g>
+</g>
+<g id="FillBetweenPolyCollection_2">
+<path d="M 295.88 176.37 
+L 295.88 177.31 
+L 296.44 177.36 
+L 297.00 177.41 
+L 297.56 177.47 
+L 298.11 177.53 
+L 298.67 177.59 
+L 299.23 177.65 
+L 299.79 177.72 
+L 300.35 177.79 
+L 300.91 177.86 
+L 301.46 177.93 
+L 302.02 178.01 
+L 302.58 178.09 
+L 303.14 178.18 
+L 303.70 178.27 
+L 304.26 178.36 
+L 304.81 178.45 
+L 305.37 178.55 
+L 305.93 178.65 
+L 306.49 178.76 
+L 307.05 178.87 
+L 307.61 178.98 
+L 308.16 179.10 
+L 308.72 179.22 
+L 309.28 179.35 
+L 309.84 179.48 
+L 310.40 179.61 
+L 310.96 179.75 
+L 311.51 179.89 
+L 312.07 180.04 
+L 312.63 180.19 
+L 313.19 180.34 
+L 313.75 180.50 
+L 314.31 180.67 
+L 314.86 180.84 
+L 315.42 181.01 
+L 315.98 181.19 
+L 316.54 181.37 
+L 317.10 181.56 
+L 317.66 181.75 
+L 318.21 181.94 
+L 318.77 182.14 
+L 319.33 182.35 
+L 319.89 182.55 
+L 320.45 182.77 
+L 321.01 182.98 
+L 321.56 183.20 
+L 322.12 183.42 
+L 322.68 183.65 
+L 323.24 183.88 
+L 323.80 184.11 
+L 324.36 184.35 
+L 324.91 184.58 
+L 325.47 184.82 
+L 326.03 185.07 
+L 326.59 185.31 
+L 327.15 185.56 
+L 327.71 185.80 
+L 328.26 186.05 
+L 328.82 186.30 
+L 329.38 186.55 
+L 329.94 186.80 
+L 330.50 187.05 
+L 331.06 187.30 
+L 331.61 187.54 
+L 332.17 187.79 
+L 332.73 188.03 
+L 333.29 188.27 
+L 333.85 188.50 
+L 334.41 188.73 
+L 334.96 188.96 
+L 335.52 189.18 
+L 336.08 189.40 
+L 336.64 189.61 
+L 337.20 189.81 
+L 337.76 190.00 
+L 338.31 190.19 
+L 338.87 190.36 
+L 339.43 190.53 
+L 339.99 190.68 
+L 340.55 190.83 
+L 341.11 190.96 
+L 341.66 191.08 
+L 342.22 191.18 
+L 342.78 191.27 
+L 343.34 191.35 
+L 343.90 191.41 
+L 344.46 191.45 
+L 345.01 191.47 
+L 345.57 191.47 
+L 346.13 191.46 
+L 346.69 191.42 
+L 347.25 191.36 
+L 347.81 191.28 
+L 348.36 191.17 
+L 348.92 191.04 
+L 349.48 190.89 
+L 350.04 190.70 
+L 350.60 190.50 
+L 351.16 190.26 
+L 351.71 189.99 
+L 352.27 189.70 
+L 352.83 189.37 
+L 353.39 189.02 
+L 353.95 188.63 
+L 354.51 188.21 
+L 355.06 187.75 
+L 355.62 187.26 
+L 356.18 186.74 
+L 356.74 186.18 
+L 357.30 185.58 
+L 357.86 184.95 
+L 358.41 184.28 
+L 358.97 183.57 
+L 359.53 182.83 
+L 360.09 182.04 
+L 360.65 181.22 
+L 361.21 180.36 
+L 361.76 179.45 
+L 362.32 178.51 
+L 362.88 177.53 
+L 363.44 176.51 
+L 363.44 176.37 
+L 363.44 176.37 
+L 362.88 176.37 
+L 362.32 176.37 
+L 361.76 176.37 
+L 361.21 176.37 
+L 360.65 176.37 
+L 360.09 176.37 
+L 359.53 176.37 
+L 358.97 176.37 
+L 358.41 176.37 
+L 357.86 176.37 
+L 357.30 176.37 
+L 356.74 176.37 
+L 356.18 176.37 
+L 355.62 176.37 
+L 355.06 176.37 
+L 354.51 176.37 
+L 353.95 176.37 
+L 353.39 176.37 
+L 352.83 176.37 
+L 352.27 176.37 
+L 351.71 176.37 
+L 351.16 176.37 
+L 350.60 176.37 
+L 350.04 176.37 
+L 349.48 176.37 
+L 348.92 176.37 
+L 348.36 176.37 
+L 347.81 176.37 
+L 347.25 176.37 
+L 346.69 176.37 
+L 346.13 176.37 
+L 345.57 176.37 
+L 345.01 176.37 
+L 344.46 176.37 
+L 343.90 176.37 
+L 343.34 176.37 
+L 342.78 176.37 
+L 342.22 176.37 
+L 341.66 176.37 
+L 341.11 176.37 
+L 340.55 176.37 
+L 339.99 176.37 
+L 339.43 176.37 
+L 338.87 176.37 
+L 338.31 176.37 
+L 337.76 176.37 
+L 337.20 176.37 
+L 336.64 176.37 
+L 336.08 176.37 
+L 335.52 176.37 
+L 334.96 176.37 
+L 334.41 176.37 
+L 333.85 176.37 
+L 333.29 176.37 
+L 332.73 176.37 
+L 332.17 176.37 
+L 331.61 176.37 
+L 331.06 176.37 
+L 330.50 176.37 
+L 329.94 176.37 
+L 329.38 176.37 
+L 328.82 176.37 
+L 328.26 176.37 
+L 327.71 176.37 
+L 327.15 176.37 
+L 326.59 176.37 
+L 326.03 176.37 
+L 325.47 176.37 
+L 324.91 176.37 
+L 324.36 176.37 
+L 323.80 176.37 
+L 323.24 176.37 
+L 322.68 176.37 
+L 322.12 176.37 
+L 321.56 176.37 
+L 321.01 176.37 
+L 320.45 176.37 
+L 319.89 176.37 
+L 319.33 176.37 
+L 318.77 176.37 
+L 318.21 176.37 
+L 317.66 176.37 
+L 317.10 176.37 
+L 316.54 176.37 
+L 315.98 176.37 
+L 315.42 176.37 
+L 314.86 176.37 
+L 314.31 176.37 
+L 313.75 176.37 
+L 313.19 176.37 
+L 312.63 176.37 
+L 312.07 176.37 
+L 311.51 176.37 
+L 310.96 176.37 
+L 310.40 176.37 
+L 309.84 176.37 
+L 309.28 176.37 
+L 308.72 176.37 
+L 308.16 176.37 
+L 307.61 176.37 
+L 307.05 176.37 
+L 306.49 176.37 
+L 305.93 176.37 
+L 305.37 176.37 
+L 304.81 176.37 
+L 304.26 176.37 
+L 303.70 176.37 
+L 303.14 176.37 
+L 302.58 176.37 
+L 302.02 176.37 
+L 301.46 176.37 
+L 300.91 176.37 
+L 300.35 176.37 
+L 299.79 176.37 
+L 299.23 176.37 
+L 298.67 176.37 
+L 298.11 176.37 
+L 297.56 176.37 
+L 297.00 176.37 
+L 296.44 176.37 
+L 295.88 176.37 
+z
+" clip-path="url(#pd164a3b8bb)" style="fill: #a4671f; fill-opacity: 0.35"/>
+<path d="M 451.10 176.37 
+L 451.10 176.51 
+L 451.66 177.53 
+L 452.21 178.51 
+L 452.77 179.45 
+L 453.33 180.36 
+L 453.89 181.22 
+L 454.45 182.04 
+L 455.01 182.83 
+L 455.56 183.57 
+L 456.12 184.28 
+L 456.68 184.95 
+L 457.24 185.58 
+L 457.80 186.18 
+L 458.36 186.74 
+L 458.91 187.26 
+L 459.47 187.75 
+L 460.03 188.21 
+L 460.59 188.63 
+L 461.15 189.02 
+L 461.71 189.37 
+L 462.26 189.70 
+L 462.82 189.99 
+L 463.38 190.26 
+L 463.94 190.50 
+L 464.50 190.70 
+L 465.06 190.89 
+L 465.61 191.04 
+L 466.17 191.17 
+L 466.73 191.28 
+L 467.29 191.36 
+L 467.85 191.42 
+L 468.41 191.46 
+L 468.96 191.47 
+L 469.52 191.47 
+L 470.08 191.45 
+L 470.64 191.41 
+L 471.20 191.35 
+L 471.76 191.27 
+L 472.31 191.18 
+L 472.87 191.08 
+L 473.43 190.96 
+L 473.99 190.83 
+L 474.55 190.68 
+L 475.11 190.53 
+L 475.66 190.36 
+L 476.22 190.19 
+L 476.78 190.00 
+L 477.34 189.81 
+L 477.90 189.61 
+L 478.46 189.40 
+L 479.01 189.18 
+L 479.57 188.96 
+L 480.13 188.73 
+L 480.69 188.50 
+L 481.25 188.27 
+L 481.81 188.03 
+L 482.36 187.79 
+L 482.92 187.54 
+L 483.48 187.30 
+L 484.04 187.05 
+L 484.60 186.80 
+L 485.16 186.55 
+L 485.71 186.30 
+L 486.27 186.05 
+L 486.83 185.80 
+L 487.39 185.56 
+L 487.95 185.31 
+L 488.51 185.07 
+L 489.06 184.82 
+L 489.62 184.58 
+L 490.18 184.35 
+L 490.74 184.11 
+L 491.30 183.88 
+L 491.86 183.65 
+L 492.41 183.42 
+L 492.97 183.20 
+L 493.53 182.98 
+L 494.09 182.77 
+L 494.65 182.55 
+L 495.21 182.35 
+L 495.76 182.14 
+L 496.32 181.94 
+L 496.88 181.75 
+L 497.44 181.56 
+L 498.00 181.37 
+L 498.56 181.19 
+L 499.11 181.01 
+L 499.67 180.84 
+L 500.23 180.67 
+L 500.79 180.50 
+L 501.35 180.34 
+L 501.91 180.19 
+L 502.46 180.04 
+L 503.02 179.89 
+L 503.58 179.75 
+L 504.14 179.61 
+L 504.70 179.48 
+L 505.26 179.35 
+L 505.81 179.22 
+L 506.37 179.10 
+L 506.93 178.98 
+L 507.49 178.87 
+L 508.05 178.76 
+L 508.61 178.65 
+L 509.16 178.55 
+L 509.72 178.45 
+L 510.28 178.36 
+L 510.84 178.27 
+L 511.40 178.18 
+L 511.96 178.09 
+L 512.51 178.01 
+L 513.07 177.93 
+L 513.63 177.86 
+L 514.19 177.79 
+L 514.75 177.72 
+L 515.31 177.65 
+L 515.86 177.59 
+L 516.42 177.53 
+L 516.98 177.47 
+L 517.54 177.41 
+L 518.10 177.36 
+L 518.66 177.31 
+L 518.66 176.37 
+L 518.66 176.37 
+L 518.10 176.37 
+L 517.54 176.37 
+L 516.98 176.37 
+L 516.42 176.37 
+L 515.86 176.37 
+L 515.31 176.37 
+L 514.75 176.37 
+L 514.19 176.37 
+L 513.63 176.37 
+L 513.07 176.37 
+L 512.51 176.37 
+L 511.96 176.37 
+L 511.40 176.37 
+L 510.84 176.37 
+L 510.28 176.37 
+L 509.72 176.37 
+L 509.16 176.37 
+L 508.61 176.37 
+L 508.05 176.37 
+L 507.49 176.37 
+L 506.93 176.37 
+L 506.37 176.37 
+L 505.81 176.37 
+L 505.26 176.37 
+L 504.70 176.37 
+L 504.14 176.37 
+L 503.58 176.37 
+L 503.02 176.37 
+L 502.46 176.37 
+L 501.91 176.37 
+L 501.35 176.37 
+L 500.79 176.37 
+L 500.23 176.37 
+L 499.67 176.37 
+L 499.11 176.37 
+L 498.56 176.37 
+L 498.00 176.37 
+L 497.44 176.37 
+L 496.88 176.37 
+L 496.32 176.37 
+L 495.76 176.37 
+L 495.21 176.37 
+L 494.65 176.37 
+L 494.09 176.37 
+L 493.53 176.37 
+L 492.97 176.37 
+L 492.41 176.37 
+L 491.86 176.37 
+L 491.30 176.37 
+L 490.74 176.37 
+L 490.18 176.37 
+L 489.62 176.37 
+L 489.06 176.37 
+L 488.51 176.37 
+L 487.95 176.37 
+L 487.39 176.37 
+L 486.83 176.37 
+L 486.27 176.37 
+L 485.71 176.37 
+L 485.16 176.37 
+L 484.60 176.37 
+L 484.04 176.37 
+L 483.48 176.37 
+L 482.92 176.37 
+L 482.36 176.37 
+L 481.81 176.37 
+L 481.25 176.37 
+L 480.69 176.37 
+L 480.13 176.37 
+L 479.57 176.37 
+L 479.01 176.37 
+L 478.46 176.37 
+L 477.90 176.37 
+L 477.34 176.37 
+L 476.78 176.37 
+L 476.22 176.37 
+L 475.66 176.37 
+L 475.11 176.37 
+L 474.55 176.37 
+L 473.99 176.37 
+L 473.43 176.37 
+L 472.87 176.37 
+L 472.31 176.37 
+L 471.76 176.37 
+L 471.20 176.37 
+L 470.64 176.37 
+L 470.08 176.37 
+L 469.52 176.37 
+L 468.96 176.37 
+L 468.41 176.37 
+L 467.85 176.37 
+L 467.29 176.37 
+L 466.73 176.37 
+L 466.17 176.37 
+L 465.61 176.37 
+L 465.06 176.37 
+L 464.50 176.37 
+L 463.94 176.37 
+L 463.38 176.37 
+L 462.82 176.37 
+L 462.26 176.37 
+L 461.71 176.37 
+L 461.15 176.37 
+L 460.59 176.37 
+L 460.03 176.37 
+L 459.47 176.37 
+L 458.91 176.37 
+L 458.36 176.37 
+L 457.80 176.37 
+L 457.24 176.37 
+L 456.68 176.37 
+L 456.12 176.37 
+L 455.56 176.37 
+L 455.01 176.37 
+L 454.45 176.37 
+L 453.89 176.37 
+L 453.33 176.37 
+L 452.77 176.37 
+L 452.21 176.37 
+L 451.66 176.37 
+L 451.10 176.37 
+z
+" clip-path="url(#pd164a3b8bb)" style="fill: #a4671f; fill-opacity: 0.35"/>
+</g>
+<g id="line2d_51">
+<path d="M 284.74 176.37 
+L 529.79 176.37 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linecap: square"/>
+</g>
+<g id="line2d_52">
+<path d="M 295.88 177.31 
+L 300.91 177.86 
+L 305.37 178.55 
+L 309.84 179.48 
+L 313.75 180.50 
+L 317.66 181.75 
+L 322.12 183.42 
+L 327.15 185.56 
+L 336.08 189.40 
+L 338.87 190.36 
+L 341.66 191.08 
+L 343.90 191.41 
+L 345.57 191.47 
+L 347.25 191.36 
+L 348.92 191.04 
+L 350.60 190.50 
+L 352.27 189.70 
+L 353.95 188.63 
+L 355.62 187.26 
+L 357.30 185.58 
+L 358.97 183.57 
+L 360.65 181.22 
+L 362.32 178.51 
+L 364.00 175.44 
+L 366.23 170.80 
+L 368.46 165.52 
+L 370.70 159.64 
+L 373.49 151.53 
+L 376.28 142.69 
+L 380.19 129.43 
+L 389.12 98.58 
+L 391.91 89.86 
+L 394.15 83.56 
+L 396.38 77.98 
+L 398.06 74.36 
+L 399.73 71.27 
+L 401.41 68.74 
+L 402.52 67.39 
+L 403.64 66.32 
+L 404.76 65.52 
+L 405.87 65.02 
+L 406.99 64.80 
+L 408.11 64.87 
+L 409.22 65.24 
+L 410.34 65.89 
+L 411.46 66.82 
+L 412.57 68.03 
+L 413.69 69.52 
+L 415.36 72.24 
+L 417.04 75.51 
+L 418.71 79.30 
+L 420.95 85.07 
+L 423.18 91.54 
+L 425.97 100.41 
+L 429.88 113.76 
+L 437.70 140.85 
+L 441.05 151.53 
+L 443.84 159.64 
+L 446.07 165.52 
+L 448.31 170.80 
+L 450.54 175.44 
+L 452.21 178.51 
+L 453.89 181.22 
+L 455.56 183.57 
+L 457.24 185.58 
+L 458.91 187.26 
+L 460.59 188.63 
+L 462.26 189.70 
+L 463.94 190.50 
+L 465.61 191.04 
+L 467.29 191.36 
+L 468.96 191.47 
+L 471.20 191.35 
+L 473.43 190.96 
+L 475.66 190.36 
+L 478.46 189.40 
+L 482.36 187.79 
+L 494.09 182.77 
+L 498.56 181.19 
+L 502.46 180.04 
+L 506.37 179.10 
+L 510.84 178.27 
+L 515.31 177.65 
+L 518.66 177.31 
+L 518.66 177.31 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke: #0b0b0b; stroke-width: 2.2; stroke-linecap: square"/>
+</g>
+<g id="line2d_53">
+<path d="M 295.88 176.26 
+L 306.49 176.02 
+L 313.75 175.64 
+L 319.33 175.12 
+L 323.80 174.51 
+L 327.71 173.78 
+L 331.61 172.81 
+L 334.96 171.75 
+L 338.31 170.46 
+L 341.66 168.89 
+L 344.46 167.35 
+L 347.25 165.58 
+L 350.04 163.57 
+L 352.83 161.30 
+L 355.62 158.78 
+L 358.97 155.42 
+L 362.32 151.71 
+L 365.67 147.67 
+L 369.58 142.63 
+L 375.16 135.02 
+L 383.54 123.58 
+L 387.45 118.67 
+L 390.24 115.49 
+L 393.03 112.65 
+L 395.26 110.66 
+L 397.50 108.97 
+L 399.73 107.60 
+L 401.41 106.79 
+L 403.08 106.17 
+L 404.76 105.76 
+L 406.43 105.55 
+L 408.11 105.55 
+L 409.78 105.76 
+L 411.46 106.17 
+L 413.13 106.79 
+L 414.81 107.60 
+L 417.04 108.97 
+L 419.27 110.66 
+L 421.51 112.65 
+L 424.30 115.49 
+L 427.09 118.67 
+L 430.44 122.85 
+L 434.91 128.83 
+L 447.19 145.55 
+L 451.10 150.40 
+L 454.45 154.22 
+L 457.80 157.70 
+L 461.15 160.82 
+L 463.94 163.13 
+L 466.73 165.20 
+L 469.52 167.01 
+L 472.31 168.60 
+L 475.66 170.22 
+L 479.01 171.56 
+L 482.36 172.65 
+L 485.71 173.52 
+L 489.62 174.32 
+L 494.09 174.99 
+L 499.11 175.51 
+L 505.26 175.90 
+L 513.07 176.17 
+L 518.66 176.26 
+L 518.66 176.26 
+" clip-path="url(#pd164a3b8bb)" style="fill: none; stroke-dasharray: 10,4; stroke-dashoffset: 0; stroke: #b3361d; stroke-width: 2"/>
+</g>
+<g id="patch_10">
+<path d="M 284.74 211.79 
+L 284.74 16.97 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="patch_11">
+<path d="M 284.74 211.79 
+L 529.79 211.79 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="text_33">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #0b0b0b" x="407.27" y="149.81" transform="rotate(-0 407.27 149.81)">rises</text>
+</g>
+<g id="text_34">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #0b0b0b" x="469.15" y="202.94" transform="rotate(-0 469.15 202.94)">sinks</text>
+</g>
+<g id="text_35">
+<text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="284.74" y="10.97" transform="rotate(-0 284.74 10.97)">A local maximum of warm advection</text>
+</g>
+<g id="legend_1">
+<g id="line2d_54">
+<path d="M 288.18 23.94 
+L 296.78 23.94 
+L 305.38 23.94 
+" style="fill: none; stroke: #0b0b0b; stroke-width: 2.2; stroke-linecap: square"/>
+</g>
+<g id="text_36">
+<text style="font-size: 8.6px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="312.26" y="26.95" transform="rotate(-0 312.26 26.95)">Forcing, 10⁻¹⁸ m kg⁻¹ s⁻¹</text>
+</g>
+<g id="line2d_55">
+<path d="M 288.18 36.84 
+L 296.78 36.84 
+L 305.38 36.84 
+" style="fill: none; stroke-dasharray: 10,4; stroke-dashoffset: 0; stroke: #b3361d; stroke-width: 2"/>
+</g>
+<g id="text_37">
+<text style="font-size: 8.6px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="312.26" y="39.85" transform="rotate(-0 312.26 39.85)">Warm advection, K per 6 h</text>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="pf22d70b108">
+<rect x="35.58" y="26.21" width="213.08" height="176.34"/>
+</clipPath>
+<clipPath id="pd164a3b8bb">
+<rect x="284.74" y="16.97" width="245.05" height="194.82"/>
+</clipPath>
+</defs>
+</svg>
+</div><figcaption>Left: the sounding of the example. Right: equation 5 for a round area of warm advection.</figcaption></figure>
+<p><strong>The isentropic view</strong> says the same thing in another way. In dry flow air stays on its isentropic surface, which slopes up toward the cold air. Wind blowing from warm to cold therefore climbs. If the pattern is steady while moving at a velocity <math display="inline"><mi>𝐂</mi></math>, equation 1 with no heating gives</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mi>ω</mi><mo>=</mo><mfrac><mrow><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐕</mi><mo>−</mo><mi>𝐂</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>⋅</mo><mi>∇</mi><mi>T</mi></mrow><msub><mi>S</mi><mi>p</mi></msub></mfrac><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>6</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>For the 4.3 K per 6 h above, with <math display="inline"><mi>𝐂</mi></math> small and a lapse rate of 6.5 K per km, that is −0.65 Pa s⁻¹, or about 6 cm s⁻¹ upward.</p>
+<h2 id="why-it-is-not-the-forecast-temperature-change">Why it is not the forecast temperature change</h2>
+<p>Equation 6 describes the limit in which <strong>adiabatic cooling cancels the advection entirely</strong> and the temperature at a place does not change at all. Real warm fronts lie in between: a large share of the warm advection is often spent on ascent. Three further differences:</p>
+<ul>
+<li><strong>Latent heating</strong> offsets the cooling where it rains, so wet warm advection warms more than dry.</li>
+<li><strong>It is a rate at one moment.</strong> The unit "per 6 h" is a convenience. A narrow band moving at 20 m s⁻¹ passes a place in two or three hours.</li>
+<li><strong>At the ground</strong> radiation, mixing, snow cover and water temperature may matter more. A shallow cold layer can hold while 850 mb warms by 10 °C, which is the setting for freezing rain.</li>
+</ul>
+<h2 id="what-the-app-computes">What the app computes</h2>
+<ul>
+<li><strong>The model's wind and temperature at 850 mb</strong>, smoothed over about 75 km. This is the full wind and not the geostrophic one, so it includes the flow into the front. That differs from the <em>Temperature advection</em> part in <em>Rising and sinking</em>, which uses the geostrophic wind and the mean temperature of the 850 to 500 mb layer, and shows equation 5 and not the advection itself.</li>
+<li><strong>Derivatives</strong> are second-order differences on the sphere.</li>
+<li><strong>Units:</strong> the rate in K s⁻¹ times 21 600. The color scale ends at 12, and only peaks of 2 or more are outlined.</li>
+<li><strong>Gray</strong> is where 850 mb is at or near the ground.</li>
+</ul>
+<h2 id="reading-the-map">Reading the map</h2>
+<ol type="1">
+<li><strong>Find the red maximum ahead of the surface low.</strong> It is where warm-frontal ascent is strongest and often where precipitation breaks out first.</li>
+<li><strong>Look at the shape.</strong> A compact maximum or a narrow band makes air rise. A broad, even area mostly raises temperatures and heights.</li>
+<li><strong>Compare red and blue around a low.</strong> Strong advection of both signs close to the low tends to come before deepening. A low with little of either is usually mature or filling.</li>
+<li><strong>Check the depth.</strong> Winds that veer from 925 to 500 mb show a deep layer of warm advection, and so a robust signal.</li>
+</ol>
+<h2 id="where-it-fails">Where it fails</h2>
+<ul>
+<li><strong>Over high ground</strong> the 850 mb surface is near or below the terrain.</li>
+<li><strong>Shallow fronts</strong> below 850 mb, such as cold air dammed against mountains, do not show.</li>
+<li><strong>Nocturnal low-level jets</strong> give strong warm advection night after night that peaks near or below this level and is only partly in balance.</li>
+<li><strong>Uniform advection forces no vertical motion</strong>, however red the map.</li>
+</ul>
+<h2 id="further-reading">Further reading</h2>
+<ul>
+<li>Holton, J. R., and G. J. Hakim, 2013: <em>An Introduction to Dynamic Meteorology</em>, 5th ed., the sections on the thermal wind and the thermodynamic energy equation.</li>
+<li>Petterssen, S., 1956: <em>Weather Analysis and Forecasting</em>, 2nd ed., vol. 1. McGraw-Hill.</li>
+</ul>
+</main>
+</body>
+</html>
