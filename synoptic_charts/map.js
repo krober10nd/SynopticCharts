@@ -132,7 +132,7 @@ class ChartMap {
     if (!width) return;
     this.width = width; this.height = height; this.dense = window.devicePixelRatio || 1;
     this.canvas.width = Math.round(width * this.dense); this.canvas.height = Math.round(height * this.dense);
-    this.table = null; this.draw();
+    this.table = this.second = null; this.draw();
   }
 
   // The base map, {coarse, fine}; either may come later.
@@ -162,9 +162,9 @@ class ChartMap {
   value(px, py) { return this.data ? this.sample(this.data.fields[this.data.views[this.chosen].field], ...this.ground(px, py)) : NaN; }
 
   // For every pixel, where it falls on the grid. Reused until the view changes.
-  locate(w, h) {
-    const g = this.data.grid, key = [w, h, this.k, this.x, this.y, g.west, g.south, g.columns, g.rows].join();
-    if (this.table && this.table.key === key) return this.table;
+  locate(w, h, g = this.data.grid, slot = "table") {
+    const key = [w, h, this.k, this.x, this.y, g.west, g.south, g.columns, g.rows].join();
+    if (this[slot] && this[slot].key === key) return this[slot];
     const at = new Int32Array(w * h), across = new Float32Array(w * h), up = new Float32Array(w * h), S = 8;
     const nx = Math.ceil(w / S) + 1, ny = Math.ceil(h / S) + 1, gx = new Float64Array(nx * ny), gy = new Float64Array(nx * ny);
     // Exact every 8 pixels, straight lines between.
@@ -183,7 +183,7 @@ class ChartMap {
         else { at[p] = b * g.columns + a; across[p] = cx - a; up[p] = cy - b; }
       }
     }
-    return this.table = {key, at, across, up};
+    return this[slot] = {key, at, across, up};
   }
 
   paintFill() {
@@ -215,7 +215,31 @@ class ChartMap {
       }
       out[p] = color;
     }
+    if (d.kinds) this.paintKinds(out, w, h);
     pen.putImageData(image, 0, 0);
+  }
+
+  // Colors again by kind, and hatches what is lost on the way: {kind, share, grid, palettes, lost}. The kind is a
+  // whole number for each cell, so the nearest is taken; the share, in percent, is smooth.
+  paintKinds(out, w, h) {
+    const {kind, share, grid, palettes, lost} = this.data.kinds, d = this.data, field = d.fields[d.views[this.chosen].field];
+    const number = c => (255 << 24 | parseInt(c.slice(5, 7), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16)) >>> 0;
+    const {at, across, up} = this.locate(w, h), near = this.locate(w, h, grid, "second"), n = d.grid.columns, m = grid.columns;
+    const kinds = unpack(kind).raw, shares = unpack(share).raw, raw = field.raw, colors = palettes.map(p => p.map(number)), empty = colors[0][0], stripe = number(lost);
+    const wide = Math.max(4, Math.round(7 * w / this.width)), levels = d.levels.map(v => (v - field.offset) / field.scale);
+    for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+      const q = at[p], r = near.at[p];
+      if (q < 0 || r < 0 || raw[q] === GAP || raw[q + 1] === GAP || raw[q + n] === GAP || raw[q + n + 1] === GAP) continue;
+      const s = across[p], t = up[p], low = raw[q] + (raw[q + 1] - raw[q]) * s, value = low + (raw[q + n] + (raw[q + n + 1] - raw[q + n]) * s - low) * t;
+      let bin = 0;
+      while (bin < levels.length && value >= levels[bin]) bin++;
+      if (!bin) continue;
+      const i = near.across[p], j = near.up[p], what = kinds[r + (i >= 0.5 ? 1 : 0) + (j >= 0.5 ? m : 0)];
+      const a = shares[r], b = shares[r + 1], c = shares[r + m], e = shares[r + m + 1];
+      if (what === GAP || a === GAP || b === GAP || c === GAP || e === GAP) continue;  // the plain colors stay
+      const first = a + (b - a) * i, lands = first + (c + (e - c) * i - first) * j;
+      out[p] = lands >= 50 ? colors[what][bin] : (x + y) % wide < wide / 2 ? stripe : empty;
+    }
   }
 
   // Washes the colors toward the color of nothing where they are doubtful: {data, grid}, percent sure.
@@ -281,7 +305,11 @@ class ChartMap {
     pen.setLineDash([]);
     const named = this.chooseCities(pen);
     for (const c of named) taken.push(c.box);
-    if (!this.quick) for (const [line, sets] of layers.slice().reverse()) for (const {value, lines} of sets) for (const l of lines) this.label(pen, l, String(value), line.color, taken);
+    if (!this.quick) for (const [line, sets] of layers.slice().reverse()) for (const {value, lines} of sets) {
+      // A line with a name says it only on its two longest parts.
+      const named = line.name ? lines.slice().sort((a, b) => b.length - a.length).slice(0, 2) : lines;
+      for (const l of named) this.label(pen, l, line.name || String(value), line.color, taken);
+    }
     if (!this.quick) this.roadNumbers(pen, taken);
     this.paintVectors(pen);
     if (this.outline.length) for (const [width, color, dash] of [[6, "#fff", []], [2.5, "#0b0b0b", [8, 4]]]) {

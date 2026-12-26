@@ -8,8 +8,9 @@ import numpy as np
 import pytest
 from scipy.ndimage import gaussian_filter
 
+from synoptic_charts import below
 from synoptic_charts import radar as R
-from synoptic_charts.data import mrms
+from synoptic_charts.data import mrms, rapid
 from synoptic_charts.data.mrms import CLEAR, LAT, LON, STEP, UNSEEN
 from synoptic_charts.explain import place_region
 
@@ -50,6 +51,75 @@ def scene(series):
     hourly = np.stack([R.coarser(images[12 + 6 * min(n, 3)]).astype(np.int8) for n in range(14)])
     model = R.Model(NOW - timedelta(hours=1), [NOW + timedelta(hours=n) for n in range(14)], hourly)
     return R.work_out(images[:13], times[:13], around, model)
+
+
+def uniform_air(surface_c, dew_c, dry=60.0, hours=(-1, 0, 1, 2, 3, 6, 12, 13)):
+    """The same column everywhere and always: a dry layer with warmer, moister air above."""
+    z = 7600 * np.log(1000 / np.array(rapid.LEVELS, float))
+    kelvin = np.interp(z, [0, 600, 1200, 2500, 9000], [surface_c, -1, 4, 0, -45]) + 273.15
+    q = below.humidity_of(below.saturation_vapor_pressure(np.array([dew_c + 273.15])), 1000.0)
+    column = below.examine(below.make_air(rapid.LEVELS, kelvin[:, None], np.interp(z, [0, 800, 1500, 9000], [dry, dry, 95, 80])[:, None],
+                                          np.array([1000.0]), np.array([surface_c + 273.15]), q))
+    shape = (R.CHANCE_LAT.size, R.CHANCE_LON.size)
+    whole = below.Column(*(np.broadcast_to(getattr(column, f)[..., None], (*getattr(column, f).shape[:-1], *shape)) for f in below.FIELDS))
+    return R.Below(NOW - timedelta(hours=1), [NOW + timedelta(hours=h) for h in hours], [whole] * len(hours))
+
+
+@pytest.fixture(scope="module")
+def grounded(series, scene):
+    images, times, _ = series
+    # The lowest beam misses what lies west of 95 W.
+    low = images[12].copy()
+    low[:, :1750] = np.where(low[:, :1750] == UNSEEN, UNSEEN, CLEAR)
+    return R.work_out(images[6:13], times[6:13], scene.around, scene.model, uniform_air(1.5, -6), [None] * 6 + [low])
+
+
+def test_what_lands_grows_with_the_echo_and_falls_where_the_lowest_beam_sees_none(grounded):
+    g, now = grounded.ground, 6
+    assert g.lands.shape == g.kind.shape == g.ice.shape == (7 + len(grounded.minutes), *R.CHANCE_LAT.shape, *R.CHANCE_LON.shape)
+    echo = R.echo_around(R.coarser(grounded.images[-1]))
+    box = np.s_[80:350, 460:680]
+    strong, weak = (g.lands[now][box][m[box]] for m in ((echo > 30), (echo > 10) & (echo < 15)))
+    assert strong.mean() > weak.mean() + 30
+    lost, kept = (g.lands[now][80:350, c][echo[80:350, c] > 20] for c in (np.s_[190:420], np.s_[460:680]))
+    assert lost.mean() < kept.mean() - 20
+    assert set(np.unique(g.kind[now])) <= {below.FREEZING_KIND, 255}
+
+
+def test_ice_is_warned_of_only_near_echoes_and_only_if_the_air_can_cool_to_freezing(series, scene, grounded):
+    echo = R.echo_around(R.coarser(grounded.images[-1]))
+    assert grounded.ground.ice[6][np.nan_to_num(echo) >= 10].all() and not grounded.ground.ice[6].all()
+    images, times, _ = series
+    mild = R.work_out(images[6:13], times[6:13], scene.around, scene.model, uniform_air(6, 4, 95))
+    assert not mild.ground.ice.any() and set(np.unique(mild.ground.kind)) <= {below.RAIN_KIND, 255}
+
+
+def test_the_chance_to_land():
+    p = lambda *a: float(R.chance_to_land(*(np.array(v, float) for v in a[:3]), a[3]))  # noqa: E731
+    for hours in (0, 0.5, 2, 6, 12):
+        assert p(25, 20, 0, hours) > p(25, -10, 0, hours) and p(25, 5, np.nan, hours) > p(15, -5, np.nan, hours)
+    assert np.isnan(p(np.nan, np.nan, 0, 0))
+    assert p(20, 80, 0, 0) == p(20, 30, 0, 0)
+    assert len(R.LAND_HOURS) == len(R.WITH_LOWEST) == len(R.WITHOUT_LOWEST)
+
+
+def test_the_ground_survives_storage_and_reaches_the_page(grounded, tmp_path):
+    R.save_scene(grounded, tmp_path / "scene.npz")
+    again = R.load_scene(tmp_path / "scene.npz")
+    for name in ("lands", "kind", "ice", "air", "minutes", "run"):
+        np.testing.assert_array_equal(getattr(again.ground, name), getattr(grounded.ground, name))
+    found = R.view(again, place_region(41.0, -88.0, 400))
+    json.dumps(found, allow_nan=False)
+    g = found["ground"]
+    assert len(g["lands"]) == len(g["kind"]) == len(g["ice"]) == len(found["frames"]) and len(g["weakest"]["fields"]) == len(g["weakest"]["minutes"])
+    place = found["place"]["ground"]
+    assert len(place["lands"]) == len(found["frames"]) and place["air"][0]["cools"] and "°F" in place["air"][0]["air"]
+    assert any("freezing rain" in e["ground"] or "evaporates" in e["ground"] for e in found["echoes"])
+
+
+def test_without_profiles_nothing_is_said_of_the_ground(scene):
+    found = R.view(scene, place_region(41.0, -88.0, 400))
+    assert found["ground"] is None and found["place"]["ground"] is None and all(e["ground"] == "" for e in found["echoes"])
 
 
 def test_motion_is_recovered_where_there_are_echoes(series, scene):

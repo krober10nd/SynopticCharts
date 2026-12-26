@@ -34,6 +34,7 @@ button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(
 .stamp { position:absolute; left:8px; top:8px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:4px 10px; font-size:.9rem; line-height:1.3; font-weight:600; pointer-events:none; } .stamp.ahead { border:2px dashed var(--ink); }
 .bar { height:12px; margin-top:12px; background:#ccc; }
 .scale { position:relative; height:1.4em; font-size:.85rem; color:var(--soft); } .scale span { position:absolute; transform:translateX(-50%); } 
+#types { display:grid; grid-template-columns:max-content minmax(0,300px); gap:3px 10px; align-items:center; margin-top:12px; font-size:.85rem; line-height:1.3; } #types .ramp { display:flex; } #types i { flex:1; height:12px; } #types .ramp span { flex:1; color:var(--soft); white-space:nowrap; }
 .key { display:flex; flex-wrap:wrap; gap:2px 16px; font-size:.85rem; color:var(--soft); margin:4px 0; } .key i { display:inline-block; width:22px; border-top:2.5px solid; vertical-align:middle; margin-right:6px; }
 aside section { border-top:1px solid var(--line); padding:12px 0; } aside section:first-child { border-top:0; padding-top:0; }
 .echo { border-top:1px solid var(--line); padding:8px 0; } .echo:first-child { border-top:0; } .echo button { width:100%; text-align:left; }
@@ -53,7 +54,7 @@ summary { cursor:pointer; font-weight:600; padding:10px 0; min-height:44px; } dl
 <div class="row">
 <div class="group" role="group" aria-label="Map" id="kinds"></div>
 <label>Arrows<select id="arrows"><option value="">None</option><option value="motion">Echo motion</option><option value="steering">Steering wind</option><option value="propagation">Propagation</option></select></label>
-<label>Lines<select id="lines"><option value="">None</option><option value="ascent">Rising and sinking air, 700 mb</option><option value="q_vector">Q-vector forcing, 700 mb</option><option value="frontogenesis">Frontogenesis, 850 mb</option></select></label>
+<label>Lines<select id="lines"><option value="">None</option><option value="ascent">Rising and sinking air, 700 mb</option><option value="q_vector">Q-vector forcing, 700 mb</option><option value="frontogenesis">Frontogenesis, 850 mb</option><option value="weakest" id="dry">Weakest echo that lands</option></select></label>
 <label class="tick"><input id="fade" type="checkbox"> Fade what is doubtful</label>
 </div>
 <div class="time"><button id="play" type="button" aria-label="Play">▶</button><div id="when" aria-live="off"></div><div class="track"><input id="step" type="range" min="0" step="1" aria-label="Time"><div id="ticks"></div></div></div>
@@ -62,12 +63,13 @@ summary { cursor:pointer; font-weight:600; padding:10px 0; min-height:44px; } dl
 <div class="map" id="map"><svg id="over" aria-hidden="true"></svg><div class="stamp" id="stamp"></div>
 <div class="zoom" role="group" aria-label="Zoom"><button id="in" type="button" aria-label="Zoom in">+</button><button id="out" type="button" aria-label="Zoom out">−</button><button id="fit" type="button" hidden>Fit</button></div>
 <div class="tip" id="tip" hidden></div></div>
-<div class="bar" id="bar"></div><div class="scale" id="scale"></div>
+<div id="plain"><div class="bar" id="bar"></div><div class="scale" id="scale"></div></div>
+<div id="types" hidden></div>
 <div class="key" id="key"></div>
 <p class="soft" id="caption"></p>
 </section>
 <aside>
-<section id="place" hidden><h2 id="where"></h2><p id="arrival"></p><svg id="strip" viewBox="0 0 360 118" role="img"></svg><p class="soft" id="peak"></p></section>
+<section id="place" hidden><h2 id="where"></h2><p id="arrival"></p><p id="landing"></p><p id="cooling"></p><p class="soft" id="air"></p><svg id="strip" viewBox="0 0 360 118" role="img"></svg><p class="soft" id="peak"></p></section>
 <section><h2 id="heading"></h2><div id="echoes"></div></section>
 <section id="checked" hidden><h2>An hour ago</h2><p id="check"></p></section>
 <details><summary>Remind me</summary><dl id="card"></dl></details>
@@ -91,30 +93,42 @@ try { Object.assign(state, JSON.parse(localStorage.getItem("radar"))); } catch (
 const keep = () => { try { localStorage.setItem("radar", JSON.stringify(state)); } catch (e) { /* not kept */ } };
 const clock = t => new Date(t).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}), utc = t => new Date(t).toISOString().slice(11, 16) + " UTC";
 const frame = () => data.frames[at], ahead = () => frame().minutes > 0;
-const KINDS = [["radar", "Radar"], ["20", "Chance of 20 dBZ"], ["35", "Chance of 35 dBZ"]];
+const KINDS = [["radar", "Radar"], ["ground", "At the ground"], ["20", "Chance of 20 dBZ"], ["35", "Chance of 35 dBZ"]];
 const BLUES = ["#eceae4", "#e3edf9", "#d2e3f7", "#bcd6f4", "#a4c7f0", "#8bb7eb", "#72a6e5", "#5a94dc", "#4482d0", "#3271c1", "#2461ae"];
 const LIFT = {ascent: ["Rising air in the model", "sinking", "microbars per second", 3], q_vector: ["Forcing for rising air", "for sinking", "× 10⁻¹⁸ m kg⁻¹ s⁻¹", 5], frontogenesis: ["Tightening temperature gradient", "weakening", "K per 100 km per 3 h", 1]};
+const DRY = "#7a3b05", ICE = "#8c0f4f";
 const UP = "#00534a", DOWN = "#7a3b05";
 
 const chart = new Charts.ChartMap(el("map"), {
   hover: (x, y) => {
-    const v = x === null || !data ? NaN : chart.value(x, y), tip = el("tip"), chance = showing() !== "radar";
+    const v = x === null || !data ? NaN : chart.value(x, y), tip = el("tip"), chance = /\d/.test(showing());
     tip.hidden = x === null || !data; if (tip.hidden) return;
-    tip.textContent = !Number.isFinite(v) ? "Not known" : chance ? Math.round(v) + "%" : v < 5 ? "No echo" : Math.round(v) + " dBZ";
+    tip.textContent = !Number.isFinite(v) ? "Not known" : showing() === "ground" ? under(v, x, y) : chance ? Math.round(v) + "%" : v < 5 ? "No echo" : Math.round(v) + " dBZ";
     tip.style.left = Math.min(x + 14, chart.width - tip.offsetWidth - 4) + "px"; tip.style.top = Math.max(y - 34, 4) + "px";
   },
   moved: () => overlay(),
 });
-// Chances are only for later; the past was seen.
-const showing = () => ahead() ? state.kind : "radar";
+// Chances are only for later; the past was seen. What reaches the ground is an estimate at any time.
+const showing = () => state.kind === "ground" ? data.ground ? "ground" : "radar" : ahead() ? state.kind : "radar";
+// Echo strength, type and chance to land, at a point of the map.
+function under(dbz, x, y) {
+  if (dbz < 10) return "No echo";
+  const g = data.ground, [lat, lon] = chart.ground(x, y), share = chart.sample(g.lands[at], lat, lon, g.grid), [i, j] = chart.cell(lat, lon, g.grid);
+  const kind = g.kinds[g.kind[at].raw[Math.round(j) * g.grid.columns + Math.round(i)]];
+  return Math.round(dbz) + " dBZ" + (kind && Number.isFinite(share) ? " · " + kind + " · " + Math.round(share) + "% likely to land" : "");
+}
 // Single echo areas are followed for 3 hours; after that they have changed too much to be the same ones.
 const FOLLOWED = 180, step = () => Math.min(18, Math.max(0, Math.round(frame().minutes / 10))), followed = () => frame().minutes >= 0 && frame().minutes <= FOLLOWED;
 const hours = m => (m >= 60 ? Math.floor(m / 60) + " h " : "") + (m % 60 ? m % 60 + " min" : "");
 
 function sheet() {
-  const kind = showing(), f = frame(), chance = kind !== "radar", n = at - now - 1;
-  const lines = [];
-  if (state.lines) {
+  const kind = showing(), f = frame(), ground = kind === "ground", chance = !ground && kind !== "radar", n = at - now - 1;
+  const lines = [], g = data.ground;
+  if (state.lines === "weakest" && g) {
+    const w = g.weakest, k = w.minutes.reduce((best, m, i) => Math.abs(m - f.minutes) < Math.abs(w.minutes[best] - f.minutes) ? i : best, 0);
+    w.made = w.made || {};
+    lines.push(w.made[k] = w.made[k] || {data: w.fields[k], grid: g.grid, values: [10, 20, 30, 40], color: DRY, width: 1.6});
+  } else if (LIFT[state.lines]) {
     const lift = data.lift, k = lift.minutes.reduce((best, m, i) => Math.abs(m - f.minutes) < Math.abs(lift.minutes[best] - f.minutes) ? i : best, 0), field = lift[state.lines][k], step = LIFT[state.lines][3];
     const steps = [1, 2, 4, 7, 11].map(v => v * step);
     lift.made = lift.made || {};
@@ -123,15 +137,17 @@ function sheet() {
     lines.push(...made);
   }
   const arrows = state.arrows && data.arrows[state.arrows];
+  if (ground && g.ice[at]) { g.made = g.made || {}; lines.push(g.made[at] = g.made[at] || {data: g.ice[at], grid: g.grid, values: [50], color: ICE, width: 2.6, dashed: true, name: "rain to ice"}); }
   // Pale where the chance of 20 dBZ is small. The chances themselves are not faded.
   const veil = state.fade && ahead() && !chance ? {data: data.chances["20"][n], grid: data.chance_grid} : null;
   return {title: "Radar", veil, grid: chance ? data.chance_grid : data.grid, fields: {shown: chance ? data.chances[kind][n] : f},
     views: [{field: "shown", vectors: arrows ? {motion: 50, steering: 50, propagation: 30}[state.arrows] : 0}], arrows,
-    lines, levels: chance ? data.chance_levels : data.levels, colors: chance ? BLUES : data.colors};
+    lines, levels: chance ? data.chance_levels : ground ? g.levels : data.levels, colors: chance ? BLUES : ground ? g.palettes[0] : data.colors,
+    kinds: ground ? {kind: g.kind[at], share: g.lands[at], grid: g.grid, palettes: g.palettes, lost: g.lost} : null};
 }
 
 function draw() {
-  const f = frame(), kind = showing(), chance = kind !== "radar";
+  const f = frame(), kind = showing(), ground = kind === "ground", chance = !ground && kind !== "radar";
   chart.avoid = (followed() ? data.echoes.map(e => e.path[step()]) : []).concat(place ? [[place.lat, place.lon]] : []);
   chart.show(sheet(), 0, []);
   el("step").value = at; el("step").setAttribute("aria-valuetext", clock(f.at) + (ahead() ? ", forecast" : ", observed"));
@@ -142,22 +158,35 @@ function draw() {
   const levels = chance ? data.chance_levels : data.levels, colors = (chance ? BLUES : data.colors).slice(1);
   el("bar").style.background = "linear-gradient(90deg, " + colors.map((c, i) => c + " " + 100 * i / colors.length + "% " + 100 * (i + 1) / colors.length + "%").join(", ") + ")";
   el("scale").replaceChildren(...levels.filter((v, i) => i % 2 === 0).map((v, i) => { const s = make("span", v + (i ? "" : chance ? "%" : " dBZ")); if (i) s.style.left = 200 * i / colors.length + "%"; else { s.style.left = 0; s.style.transform = "none"; } return s; }));
-  for (const b of el("kinds").children) b.setAttribute("aria-pressed", b.dataset.kind === state.kind);
+  el("plain").hidden = ground; el("types").hidden = !ground;
+  if (ground && !el("types").firstChild) typeKey();
+  for (const b of el("kinds").children) { b.setAttribute("aria-pressed", b.dataset.kind === state.kind); b.hidden = b.dataset.kind === "ground" && !data.ground; }
+  el("dry").hidden = !data.ground;
   const key = [];
   const item = (color, dashed, words) => { const s = make("span"), i = make("i"); i.style.borderColor = color; if (dashed) i.style.borderTopStyle = "dashed"; s.append(i, words); key.push(s); };
-  if (state.lines) { const [up, down, unit, step] = LIFT[state.lines]; item(UP, false, up + ", " + step + " and more " + unit); item(DOWN, true, down); }
+  if (state.lines === "weakest" && data.ground) item(DRY, false, "Weakest echo that reaches the ground through the air below, dBZ");
+  if (ground && data.ground.ice[at]) item(ICE, true, "Rain could turn to ice or snow: above freezing now, but evaporation could cool it to freezing");
+  if (LIFT[state.lines]) { const [up, down, unit, step] = LIFT[state.lines]; item(UP, false, up + ", " + step + " and more " + unit); item(DOWN, true, down); }
   if (state.arrows) key.push(make("span", {motion: "Arrows: measured motion of the echoes now", steering: "Arrows: mean wind from 850 to 300 mb now", propagation: "Arrows: echo motion less steering wind, now, drawn 1.7 times longer"}[state.arrows]));
   el("key").replaceChildren(...key);
   el("caption").textContent = (chance ? "Chance of " + kind + " dBZ or more at each point at this time, from the carried echoes" + (data.hrrr ? " and the HRRR model" : " alone, as the HRRR could not be reached") + ". "
+    : ground ? "Echoes by what they probably are at the ground. " + (ahead() ? "" : f.minutes === 0 ? "Judged from the latest radar and the air below it. " : "")
     : state.kind !== "radar" ? "Chances are shown for times ahead. This is what radar saw. "
     : !ahead() ? "Strongest echo in each column. "
     : !data.hrrr ? "Echoes now on radar, carried along. They keep their strength here; real ones grow and fade, and new ones form. "
     : f.minutes < 480 ? "Echoes now on radar, carried along and blended into the HRRR model: " + mostly(f.minutes) + ". " : "From the HRRR model. ")
-    + (kind === "radar" && state.fade && ahead() ? "The paler an echo, the less sure it is to be there. " : "") + "Gray: not known."
+    + (!chance && state.fade && ahead() ? "The paler an echo, the less sure it is to be there. " : "") + "Gray: not known."
     + (data.echoes.length && followed() ? " Lines: paths over 3 hours, with a dot each hour. Shaded: how far off the chosen one may be. Dashed: its brighter part." : "");
   strip(); overlay();
 }
 
+// Four ramps, one for each type, and the stripes.
+function typeKey() {
+  const g = data.ground, name = text => make("span", text[0].toUpperCase() + text.slice(1)), box = el("types"), ramp = parts => { const r = make("span", null, "ramp"); r.append(...parts); return r; };
+  g.palettes.forEach((colors, k) => box.append(name(g.kinds[k]), ramp(colors.slice(1).map(c => { const i = make("i"); i.style.background = c; return i; }))));
+  const stripes = make("i"); stripes.style.background = "repeating-linear-gradient(135deg, " + g.lost + " 0 3px, " + g.palettes[0][0] + " 3px 7px)";
+  box.append(make("span"), ramp(g.levels.map((v, i) => make("span", v + (i ? "" : " dBZ")))), make("span", "Probably evaporates first"), ramp([stripes]));
+}
 const mostly = m => { const own = [[0, 1], [60, 0.85], [120, 0.65], [180, 0.5], [240, 0.4], [300, 0.3], [360, 0.2], [480, 0]], k = own.findIndex(p => p[0] >= m), [a, b] = [own[Math.max(0, k - 1)], own[k]], w = a === b ? a[1] : a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]); return Math.round(w * 20) * 5 + "% radar here"; };
 // Paths, outlines and pins, which follow the map as it moves.
 function overlay() {
@@ -204,7 +233,7 @@ function list() {
     const box = make("div", null, "echo"), b = make("button", (i + 1) + ". " + e.name); b.type = "button"; b.setAttribute("aria-pressed", i === chosen);
     b.onclick = () => { chosen = i; list(); draw(); el("echoes").children[i].firstChild.focus(); };
     box.append(b);
-    if (i === chosen) box.append(make("p", e.text), make("p", e.growth), make("p", "Up to " + e.strongest + " dBZ now, over " + Math.round(e.km2).toLocaleString() + " km².", "soft"));
+    if (i === chosen) box.append(make("p", e.text), make("p", e.growth), ...(e.ground ? [make("p", e.ground)] : []), make("p", "Up to " + e.strongest + " dBZ now, over " + Math.round(e.km2).toLocaleString() + " km².", "soft"));
     return box;
   }));
 }
@@ -228,11 +257,40 @@ function told() {
   const end = dry(first + 1), strongest = Math.max(...later.slice(first, end > 0 ? end : undefined).filter(v => v !== null));
   return (when[first].minutes > FOLLOWED ? "Nothing now on radar would reach " + name + " in the next 3 hours. The HRRR model brings echoes about " : "Echoes would reach " + name + " about ") + t(first) + ", up to " + strongest + " dBZ" + (end > 0 ? ", and clear about " + t(end) : "") + ".";
 }
+// What of it lands there, and as what.
+function landing() {
+  const g = data.place.ground, name = place.name || "this place", when = data.frames.slice(now), out = {landing: "", cooling: "", air: ""};
+  if (!g) return out;
+  const lands = g.lands.slice(now), kind = g.kind.slice(now), dbz = data.place.dbz.slice(now), falls = lands.map(v => v !== null && v >= 50), echo = dbz.map(v => v !== null && v >= 20);
+  const t = n => { const loose = when[n].minutes > FOLLOWED ? 30 : 10; return clock(Math.round(new Date(when[n].at) / (loose * 6e4)) * loose * 6e4); };
+  const nearest = m => g.air.reduce((best, a) => Math.abs(a.minutes - m) < Math.abs(best.minutes - m) ? a : best), air = nearest(0), names = data.ground.kinds;
+  out.air = "Air at 2 m now: " + air.air + ", wet bulb " + air.wet + "." + (air.demand >= 0.3 ? " It would take " + air.demand + " mm of evaporation to bring the lowest 3 km to its wet bulb." : "");
+  const first = falls.indexOf(true), comes = echo.indexOf(true);
+  if (first < 0 && comes < 0) return out;
+  const passes = n => { const w = nearest(when[n].minutes).weakest; return w >= 10 && w > dbz[n] - 8 ? " Only echoes stronger than about " + w + " dBZ would survive the fall." : ""; };
+  if (first < 0) out.landing = (comes === 0 ? "The echoes overhead probably do not reach the ground, and none is likely to in the next " + hours(when[when.length - 1].minutes).trim() + ": the air below is too dry or they are too weak."
+    : "Echoes would come about " + t(comes) + ", but none is likely to reach the ground: the air below is too dry or they are too weak.") + passes(comes);
+  else {
+    const begins = first === 0 ? "Precipitation is probably reaching the ground now, as " + names[kind[0]] : comes >= 0 && when[first].minutes - when[comes].minutes >= 30
+      ? (comes === 0 ? "The echoes overhead probably evaporate before the ground." : "Echoes would come about " + t(comes) + " but evaporate at first.") + passes(comes) + " Precipitation is likely to reach the ground from about " + t(first) + ", as " + names[kind[first]]
+      : "Precipitation is likely to reach the ground from about " + t(first) + ", as " + names[kind[first]];
+    // Changes that last, up to two.
+    const turns = [];
+    let was = kind[first];
+    for (let n = first + 1; n < falls.length && turns.length < 2; n++) if (falls[n] && kind[n] !== was && (n + 1 >= falls.length || kind[n + 1] === kind[n])) { turns.push(names[kind[n]] + " about " + t(n)); was = kind[n]; }
+    out.landing = begins + (turns.length ? ", turning to " + turns.join(", then ") : "") + ".";
+  }
+  const start = Math.max(0, first < 0 ? comes : first), then = nearest(when[start].minutes), [count, dates, share] = g.past;
+  if (then.cools) out.cooling = "Watch for ice: rain could turn to snow, sleet or freezing rain. The air is " + then.air + (when[start].minutes ? " about " + t(start) : "") + ", above freezing, but evaporation could cool it to " + then.wet
+    + ". Of " + count.toLocaleString() + " past cases like this at airports, on " + dates + " dates, " + share + "% had one of these within 3 hours, mostly snow. Where rain was expected even after cooling, " + g.usual + "% did.";
+  return out;
+}
 // Chances against time: light for 20 dBZ, dark for 35.
 function strip() {
   el("place").hidden = !(data.place && place); if (!data.place || !place) return;
   const p = data.place, W = 360, L = 42, H = 78, T = 12, when = data.frames.slice(now + 1), most = when[when.length - 1].minutes, X = m => L + (W - L - 16) * m / most, Y = v => T + H * (1 - v / 100), parts = [];
   el("where").textContent = place.name || "This place"; el("arrival").textContent = told();
+  for (const [id, text] of Object.entries(landing())) { el(id).textContent = text; el(id).hidden = !text; }
   for (const v of [0, 50, 100]) { parts.push(svg("line", {x1: L, x2: W, y1: Y(v), y2: Y(v), stroke: "#d5d4cf"})); parts.push(svg("text", {x: L - 5, y: Y(v) + 4, "text-anchor": "end"}, v + "%")); }
   for (const [name, color] of [["chance20", "#a4c7f0"], ["chance35", "#1c5099"]]) {
     const known = when.map((f, i) => [X(f.minutes), p[name][i]]).filter(q => q[1] !== null);
@@ -265,7 +323,7 @@ document.addEventListener("keydown", e => {
 });
 el("arrows").onchange = () => { state.arrows = el("arrows").value; keep(); draw(); };
 el("lines").onchange = () => { state.lines = el("lines").value; keep(); draw(); };
-el("kinds").append(...KINDS.map(([kind, name]) => { const b = make("button", name); b.type = "button"; b.dataset.kind = kind; b.onclick = () => { state.kind = kind; keep(); if (kind !== "radar" && !ahead()) go(now + 6); else draw(); }; return b; }));
+el("kinds").append(...KINDS.map(([kind, name]) => { const b = make("button", name); b.type = "button"; b.dataset.kind = kind; b.onclick = () => { state.kind = kind; keep(); if (/\d/.test(kind) && !ahead()) go(now + 6); else draw(); }; return b; }));
 el("fade").onchange = () => { state.fade = el("fade").checked; keep(); draw(); };
 el("in").onclick = () => chart.zoom(1.6); el("out").onclick = () => chart.zoom(1 / 1.6); el("fit").onclick = () => chart.fit();
 el("card").replaceChildren(...Object.entries(CARD).flatMap(([k, t]) => [make("dt", k), make("dd", t)]));
@@ -282,7 +340,7 @@ function use(found, projection, where, same) {
   el("checked").hidden = !data.check;
   if (data.check) el("check").textContent = "Echoes carried from an hour ago, with only what was known then, have " + data.check.forecast + "% overlap with what radar shows here now. Leaving the echoes where they were has " + data.check.still + "%. The HRRR is not part of this check.";
   const run = data.cycle;
-  el("source").textContent = "Radar from " + clock(data.time) + " (" + utc(data.time) + "). Wind from the GFS run of " + run.slice(8) + " UTC. " + (data.hrrr ? "HRRR run of " + utc(data.hrrr) + "." : "");
+  el("source").textContent = "Radar from " + clock(data.time) + " (" + utc(data.time) + "). Wind from the GFS run of " + run.slice(8) + " UTC. " + (data.hrrr ? "HRRR run of " + utc(data.hrrr) + ". " : "") + (data.ground ? "Air below the echoes from the Rapid Refresh model run of " + utc(data.ground.run) + "." : "What reaches the ground is not known: the Rapid Refresh model could not be reached.");
   list(); draw();
 }
 

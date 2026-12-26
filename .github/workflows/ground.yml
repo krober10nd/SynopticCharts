@@ -1,0 +1,46 @@
+# Scores what the radar view says of the ground on past dates, only when the method changes.
+name: past-ground
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - synoptic_charts/below.py
+      - synoptic_charts/data/rapid.py
+      - evaluation/ground.py
+      - .github/workflows/ground.yml
+permissions:
+  contents: read
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: python evaluation/ground.py run ${{ matrix.part }} 16 results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ground-${{ matrix.part }}
+          path: results/*.json
+  score:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+      - run: pip install .
+      - run: python evaluation/ground.py score results

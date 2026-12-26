@@ -16,6 +16,10 @@ itself is looked up only once and does not blur however many steps are taken.
 
 Carried echoes neither grow, fade nor form, so they are blended over some hours into the
 HRRR, NOAA's hourly 3 km model, which has storms of its own but starts out less exact.
+
+Radar sees precipitation aloft. Whether it lands, and as what, depends on the air below
+(``below.py``): the RAP's profiles say how strong an echo must be to survive the fall, and the
+lowest radar beam shows where it is already fading on the way down.
 """
 
 import base64
@@ -28,8 +32,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from scipy.special import expit
 from scipy.ndimage import gaussian_filter, label, map_coordinates, maximum_filter, minimum_filter
 
+from .below import COOLED, KINDS, Column, kinds, least_echo, turns_to_ice
 from .data.mrms import CLEAR, UNSEEN
 from .dynamics import SphereGrid
 from .dynamics.sphere import EARTH_RADIUS_M
@@ -585,6 +591,143 @@ def strengths(parts: Sequence[Tuple[float, np.ndarray]]) -> np.ndarray:
     return np.maximum.accumulate(np.interp(have, want, CURVE)).astype(np.float32)
 
 
+# ---- What reaches the ground
+
+# Fitted on past dates by evaluation/ground.py: whether airports under echoes reported precipitation, by hours ahead.
+# Constant, then weights of the echo aloft (dBZ), of how far it is above the weakest one that lands (dB), and of
+# how much weaker the lowest beam sees it (dB); then the same without the lowest beam.
+LAND_HOURS = (0, 1, 2, 3, 6)
+WITH_LOWEST = ((-1.257, 0.092, 0.059, 0.169), (-1.426, 0.063, 0.060, 0.083), (-1.127, 0.034, 0.058, 0.051), (-1.301, 0.032, 0.055, 0.031), (-1.056, 0.011, 0.056, 0))
+WITHOUT_LOWEST = ((-2.163, 0.088, 0.076), (-1.886, 0.062, 0.070), (-1.398, 0.033, 0.064), (-1.424, 0.031, 0.058), (-1.057, 0.011, 0.056))
+AIR_HOURS = (0, 1, 2, 3, 4, 5, 7, 9, 11, 14)  # from the first one needed
+
+
+def echo_around(image: np.ndarray) -> np.ndarray:
+    """Mean echo within about 5 km, dBZ, no echo counting as 0: from FINE to the grid of the chances. NaN where unknown."""
+    rows, columns = CHANCE_LAT.size, CHANCE_LON.size
+
+    def halve(a):
+        a = a[: 2 * rows, : 2 * columns].astype(np.float32)
+        return gaussian_filter((a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4, 0.4)
+
+    known = halve(image != UNSEEN)
+    return np.where(known > 0.5, halve(np.maximum(image, 0)) / np.maximum(known, 0.5), np.nan)
+
+
+def fading_down(whole: np.ndarray, lowest: Optional[np.ndarray]) -> np.ndarray:
+    """How much weaker the lowest beam sees an echo than the whole column has it, dB, from radar images."""
+    if lowest is None:
+        return np.full((CHANCE_LAT.size, CHANCE_LON.size), np.nan)
+    return echo_around(coarser(lowest)) - echo_around(coarser(whole))
+
+
+def chance_to_land(echo, margin, fading, hours: float) -> np.ndarray:
+    """Chance that precipitation under an echo is reported at the ground, 0 to 1; NaN where the echo or the air is unknown.
+
+    Args:
+        echo: ``echo_around``, dBZ.
+        margin: How far that is above the weakest echo that lands, dB.
+        fading: Echo in the lowest beam less that in the whole column, dB, NaN if not known.
+        hours: Ahead.
+    """
+    weights = lambda table: (np.interp(hours, LAND_HOURS, w) for w in zip(*table))  # noqa: E731
+    margin = np.clip(margin, -30, 30)
+    a, b, c, d = weights(WITH_LOWEST)
+    e, f, g = weights(WITHOUT_LOWEST)
+    return expit(np.where(np.isfinite(fading), a + b * echo + c * margin + d * np.nan_to_num(np.clip(fading, -30, 0)), e + f * echo + g * margin))
+
+
+@dataclass
+class Below:
+    """The air under the echoes, from the newest RAP run, on the grid of the chances."""
+
+    run: datetime
+    times: List[datetime]
+    columns: List[Column]
+
+    def at(self, when: datetime) -> Column:
+        """Straight lines in time; before the first and after the last, that one."""
+        hours = [(t - self.times[0]).total_seconds() for t in self.times]
+        x = float(np.interp((when - self.times[0]).total_seconds(), hours, np.arange(len(hours))))
+        k = min(int(x), len(hours) - 2)
+        return self.columns[k].between(self.columns[k + 1], x - k)
+
+
+def fetch_below(start: datetime, now: datetime, kept=None) -> Below:
+    """From ``start``, or the first hour of the newest run out by ``now``, to 12 hours after ``now``.
+
+    Raises:
+        DataFetchError: If neither of the last two runs is there.
+    """
+    from .data import rapid
+    from .exceptions import DataFetchError
+
+    lat, lon = np.meshgrid(CHANCE_LAT, CHANCE_LON, indexing="ij")
+    problem: Exception = DataFetchError("No RAP run")
+    for run in (rapid.newest_run(now), rapid.newest_run(now) - timedelta(hours=1)):
+        first = max(0, int((start - run).total_seconds() // 3600))
+        leads = [first + h for h in AIR_HOURS]
+        try:
+            with ThreadPoolExecutor(3) as pool:
+                return Below(run, [run + timedelta(hours=t) for t in leads],
+                             list(pool.map(lambda t: rapid.spread_out(rapid.fetch_column(run, t, kept), lat, lon), leads)))
+        except (DataFetchError, ValueError) as error:
+            problem = error
+    raise DataFetchError(f"No RAP profiles: {problem}")
+
+
+@dataclass
+class Ground:
+    """What becomes of the echoes, for each image and picture, on the grid of the chances."""
+
+    run: datetime
+    lands: np.ndarray  # (frame, lat, lon): chance that it reaches the ground, percent, 255 unknown
+    kind: np.ndarray  # as an index into below.KINDS, 255 unknown
+    ice: np.ndarray  # whether evaporation could turn rain to ice there, near echoes
+    minutes: List[int]  # from now, of what follows
+    # (time, 5, lat, lon), tenths: temperature and wet bulb at 2 m, C; demand, mm; the weakest echo that lands, dBZ; whether rain could turn to ice
+    air: np.ndarray
+
+
+def under(scene: "Scene", n: int, fading: np.ndarray, below: Below) -> Tuple[Column, np.ndarray, np.ndarray, np.ndarray]:
+    """The air at the time of a frame, and what ``chance_to_land`` asks for.
+
+    Args:
+        n: 0 for the latest image, negative for those before, positive for the pictures ahead.
+        fading: ``fading_down`` at the time of the image; for pictures ahead that of the latest one, which goes along with the echoes.
+    """
+    if n > 0:
+        image, when = scene.picture(n - 1, FINE_LAT, FINE_LON), scene.time + timedelta(minutes=scene.minutes[n - 1])
+        fading = look_up(fading, scene.back[n - 1], CHANCE_LAT, CHANCE_LON, CHANCE_STEP)
+        fading = np.where(fading == UNSEEN, np.nan, fading)
+    else:
+        image, when = coarser(scene.images[n - 1]), scene.times[n - 1]
+    column, echo = below.at(when), echo_around(image)
+    return column, echo, echo - least_echo(column), fading
+
+
+def judge(scene: "Scene", lowest: Sequence[Optional[np.ndarray]], below: Below) -> Ground:
+    """Which echoes land, and as what, in every image seen and every picture ahead.
+
+    Args:
+        lowest: What the lowest beam saw at the time of each image, or None.
+    """
+    fading = [fading_down(image, low) for image, low in zip(scene.images, lowest)]
+
+    def one(n):
+        column, echo, margin, fades = under(scene, n, fading[min(n, 0) - 1], below)
+        p = chance_to_land(echo, margin, fades, scene.minutes[n - 1] / 60 if n > 0 else 0)
+        known = np.isfinite(p)
+        return (np.where(known, np.rint(np.nan_to_num(p) * 100), 255).astype(np.uint8), np.where(known, kinds(column, COOLED), 255).astype(np.uint8),
+                turns_to_ice(column) & (maximum_filter(np.nan_to_num(echo), 7) >= 10))
+
+    with ThreadPoolExecutor(3) as pool:
+        lands, kind, ice = zip(*pool.map(one, range(1 - len(scene.images), len(scene.minutes) + 1)))
+    air = [np.stack([c.now[3], c.cooled[3], c.demand, least_echo(c), turns_to_ice(c)]) for c in below.columns]
+    return Ground(below.run, np.stack(lands), np.stack(kind), np.stack(ice), [round((t - scene.time).total_seconds() / 60) for t in below.times],
+                  np.clip(np.nan_to_num(np.rint(np.stack(air) * 10), nan=-32768), -32768, 32767).astype(np.int16))
+
+
 # ---- One analysis: the last hour, now, and the next twelve
 
 EVERY = 10  # minutes between images
@@ -609,6 +752,7 @@ class Scene:
     model: Optional[Model]
     curves: Optional[np.ndarray]  # (picture, len(CURVE)), from ``strengths``
     hindsight: Optional[np.ndarray]  # what carried echoes, an hour ago, would have shown for now, on FINE
+    ground: Optional[Ground] = None
 
     def picture(self, n: int, lat: np.ndarray, lon: np.ndarray, by: int = 2) -> np.ndarray:
         """Forecast ``n`` in whole dBZ on any axes, from radar reduced by ``by``: carried echoes blended into the HRRR."""
@@ -643,8 +787,14 @@ def motion_now(images: Sequence[np.ndarray], times: Sequence[datetime], flow: Fl
     return (u + now[0] - then[0], v + now[1] - then[1]), trust
 
 
-def work_out(images: Sequence[np.ndarray], times: Sequence[datetime], around: Surroundings, model: Optional[Model] = None) -> Scene:
-    """Forecast from a series of images ending now; an hour more of them allows the check."""
+def work_out(images: Sequence[np.ndarray], times: Sequence[datetime], around: Surroundings, model: Optional[Model] = None,
+             below: Optional[Below] = None, lowest: Optional[Sequence[Optional[np.ndarray]]] = None) -> Scene:
+    """Forecast from a series of images ending now; an hour more of them allows the check.
+
+    Args:
+        below: The air under the echoes; without it nothing is said of the ground.
+        lowest: What the lowest beam saw at the last hour's images.
+    """
     now, flow, start = images[-1], around.flow, times[-1]
     motion, trust = motion_now(images[-BEFORE - 1 :], times[-BEFORE - 1 :], flow)
     minutes = MINUTES if model else MINUTES[:AHEAD]
@@ -677,8 +827,11 @@ def work_out(images: Sequence[np.ndarray], times: Sequence[datetime], around: Su
         ago, _ = motion_now(images[old], times[old], flow)
         steps = max(1, round((start - times[-BEFORE - 1]).total_seconds() / 600))
         hindsight = look_up(coarser(images[-BEFORE - 1]), trace_back(ago, flow, times[-BEFORE - 1], steps)[-1], FINE_LAT, FINE_LON, FINE).astype(np.int8)
-    return Scene(start, list(times[-BEFORE - 1 :]), np.stack(images[-BEFORE - 1 :]), motion, trust, list(minutes), back,
+    scene = Scene(start, list(times[-BEFORE - 1 :]), np.stack(images[-BEFORE - 1 :]), motion, trust, list(minutes), back,
                  {k: np.stack(v) for k, v in chances.items()}, around, model, np.stack(curves) if model else None, hindsight)
+    if below:
+        scene.ground = judge(scene, lowest or [None] * len(scene.images), below)
+    return scene
 
 
 def newest_mark(now: datetime) -> datetime:
@@ -731,7 +884,20 @@ def make_scene(cache_dir, config, now: Optional[datetime] = None, archived: bool
     except DataFetchError as error:
         logger.warning(f"Radar alone, for 3 hours: {error}")
         model = None
-    return work_out(images, times, around, model)
+    below = None
+    lowest = [None] * (BEFORE + 1)
+    try:
+        below = fetch_below(times[-BEFORE - 1], times[-1] if archived else clock, models)
+        beams = Path(cache_dir) / "lowest"
+        beams.mkdir(parents=True, exist_ok=True)
+        listed = mrms.available(marks[-BEFORE - 1] - mrms.APART, marks[-1] + mrms.APART, mrms.LOWEST)
+        found = [mrms.nearest(listed, t) for t in times[-BEFORE - 1 :]]
+        with ThreadPoolExecutor(3) as pool:
+            lowest = list(pool.map(lambda p: mrms.fetch(p[1], beams) if p else None, found))
+        mrms.tidy(beams, times[-BEFORE - 1] - timedelta(minutes=EVERY))
+    except DataFetchError as error:
+        logger.warning(f"What reaches the ground is {'judged without the lowest beam' if below else 'not known'}: {error}")
+    return work_out(images, times, around, model, below, lowest)
 
 
 def save_scene(scene: Scene, path) -> None:
@@ -746,6 +912,9 @@ def save_scene(scene: Scene, path) -> None:
         arrays["hindsight"] = scene.hindsight
     if scene.model:
         arrays["model"], arrays["curves"] = scene.model.images, scene.curves
+    if scene.ground:
+        about["ground"] = [scene.ground.run.isoformat(), scene.ground.minutes]
+        arrays.update({f"ground/{k}": getattr(scene.ground, k) for k in ("lands", "kind", "ice", "air")})
     with open(path, "wb") as file:
         np.savez_compressed(file, about=json.dumps(about), **arrays)
 
@@ -758,9 +927,10 @@ def load_scene(path) -> Scene:
     part = lambda name: {k[len(name) + 1 :]: v for k, v in a.items() if k.startswith(name + "/")}  # noqa: E731
     flow = Flow([when(t) for t in about["flow"]], *a["wind"].astype(float))
     run, *hours = [when(t) for t in about["hrrr"] or [about["time"]]]
+    ground = about.get("ground") and Ground(when(about["ground"][0]), minutes=about["ground"][1], **part("ground"))
     return Scene(when(about["time"]), [when(t) for t in about["times"]], a["images"], tuple(a["motion"].astype(float)), a["trust"],
                  about["minutes"], a["back"], {int(k): v for k, v in part("chance").items()}, Surroundings(when(about["cycle"]), flow, part("lift")),
-                 Model(run, hours, a["model"]) if hours else None, a.get("curves"), a.get("hindsight"))
+                 Model(run, hours, a["model"]) if hours else None, a.get("curves"), a.get("hindsight"), ground)
 
 
 # ---- Following an echo area
@@ -836,6 +1006,52 @@ def describe_echo(scene: Scene, echo: Echo, bright: np.ndarray, earlier: np.ndar
             "strongest": int(scene.images[-1][_fine_slice(echo)].max())}
 
 
+def describe_under(scene: Scene, echo: Echo) -> str:
+    """What of an echo area reaches the ground now, by type."""
+    if scene.ground is None:
+        return ""
+    now = len(scene.images) - 1
+    i, j = (np.minimum((a + b) // 2, n - 1) for a, b, n in zip(np.nonzero(echo.mask), echo.corner, scene.ground.lands.shape[1:]))
+    lands, kind = scene.ground.lands[now][i, j], scene.ground.kind[now][i, j]
+    known = lands != 255
+    if known.sum() < 20:
+        return ""
+    lands, kind = lands[known] >= 50, kind[known]
+    share = lands.mean()
+    parts = sorted(((np.mean(lands & (kind == k)), name) for k, name in enumerate(KINDS)), reverse=True)
+    parts = [(p, name) for p, name in parts if p >= 0.05]
+    if not parts:
+        return "Dry air below probably evaporates nearly all of it before the ground."
+    if len(parts) == 1 and share >= 0.95:
+        return f"It probably reaches the ground nearly everywhere, as {parts[0][1]}."
+    words = ", ".join(f"{name} under {5 * round(20 * p)}%" for p, name in parts)
+    lost = 5 * round(20 * (1 - share))
+    return f"At the ground, by area: {words}" + (f". About {lost}% probably evaporates first." if lost else ".")
+
+
+# Airports where precipitation began and the RAP had it as ``turns_to_ice``: how many, on how many dates, and the share that had snow, sleet or freezing rain within 3 hours; then the same where it saw rain either way (evaluation/ground.py).
+ICE_AFTER = (1233, 273, 45)
+RAIN_EITHER_WAY = 22
+
+
+def degrees(tenths) -> str:
+    c = tenths / 10
+    return f"{c * 1.8 + 32:.0f}°F ({c:.0f}°C)".replace("-", "−")
+
+
+def describe_place(scene: Scene, i: int, j: int) -> Optional[dict]:
+    """What reaches the ground at a place, on the grid of the chances: series for each frame, and the air through the hours."""
+    if scene.ground is None or (scene.ground.air[:, :, i, j] == -32768).any():
+        return None
+    g = scene.ground
+    air = g.air[:, :, i, j]
+    dry = [{"minutes": m, "air": degrees(a[0]), "wet": degrees(a[1]), "demand": round(a[2] / 10, 1), "weakest": round(a[3] / 10),
+            "cools": a[4] > 0} for m, a in zip(g.minutes, air.astype(int).tolist())]
+    clean = lambda v: [None if p == 255 else int(p) for p in v]  # noqa: E731
+    return {"lands": clean(g.lands[:, i, j]), "kind": clean(g.kind[:, i, j]), "ice": g.ice[:, i, j].tolist(), "air": dry,
+            "past": list(ICE_AFTER), "usual": RAIN_EITHER_WAY}
+
+
 FADES, HOLDS = 0.37, 0.83  # expected growth in 2 hours, the lowest and highest fifths of past cases
 
 
@@ -849,6 +1065,12 @@ def _fine_slice(echo: Echo):
 LEVELS = [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65]
 # The order forecasters know, from blue through green, yellow and red to magenta, a little softened.
 COLORS = ["#eceae4", "#c9dcea", "#8fbbe0", "#4f8fce", "#5cb56a", "#2f8f45", "#176230", "#f2d43c", "#e0a01f", "#ea6a2b", "#cc2a24", "#8c1414", "#b3409c"]
+# At the ground, by type: green, magenta, orange and blue stay apart for color-blind readers.
+GROUND_LEVELS = [10, 20, 30, 40, 50]
+PALETTES = [["#eceae4", *shades] for shades in (
+    ("#b5dcc4", "#6fb98d", "#2f9462", "#167a4a", "#0a4a2b"), ("#eebfdf", "#d983bf", "#c44f9f", "#b3308f", "#701a58"),
+    ("#fbdcae", "#f3b95f", "#e08a00", "#b56c00", "#7d4a00"), ("#c9def5", "#8fbbe9", "#3f86d8", "#2461ae", "#143c70"))]
+LOST = "#a79d8a"  # stripes where it probably evaporates first
 CHANCE_LEVELS = [5, 10, 20, 30, 40, 50, 60, 70, 80, 90]
 MOST_CELLS = 260_000  # in one image sent to the browser
 PLACE_KM = 5.0  # an echo this near counts as at the place
@@ -947,6 +1169,20 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
     moments = [m for m in (-60, 0, 60, 120, 180, 270, 360, 450, 540, 630, 720) if m <= scene.minutes[-1]]
     lift = {name: [pack(scene.lift(name, m) * (10 if name == "ascent" else 1)) for m in moments] for name in scene.around.lift}
 
+    ground, limit = None, 100  # percent
+    if scene.ground:
+        g, cut = scene.ground, np.s_[:, ci, cj]
+        thinned = lambda a: a[cut][:, ::thin, ::thin]  # noqa: E731
+        # Smoothed for one calm outline around each group of echoes.
+        share = [gaussian_filter(m.astype(np.float32), 2) * limit for m in g.ice[cut]]
+        weakest = [np.where(a == -32768, UNSEEN, np.clip(np.rint(a / 10), -20, 60)) for a in g.air[:, 3][cut][:, ::thin, ::thin]]
+        ground = {"run": g.run.isoformat() + "Z", "grid": chance_grid,
+                  "lands": [_bytes(np.where(q == 255, UNSEEN, q.astype(int))) for q in thinned(g.lands)],
+                  "kind": [_bytes(np.where(q == 255, UNSEEN, q.astype(int))) for q in thinned(g.kind)],
+                  "ice": [_bytes(np.rint(m[::thin, ::thin])) if m.max() >= limit / 2 else None for m in share],
+                  "weakest": {"minutes": g.minutes, "fields": [_bytes(w) for w in weakest]},
+                  "palettes": PALETTES, "levels": GROUND_LEVELS, "lost": LOST, "kinds": list(KINDS)}
+
     # Echo areas in view, and where they go.
     bright = brightness(now)
     half = brightness(scene.images[-1 - BEFORE // 2])
@@ -975,7 +1211,7 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
             "path": path.round(3).tolist(),
             # One outline for each step, as longitude and latitude in turn.
             "outlines": [[m[n][:, ::-1].round(3).ravel().tolist() for m in moved] for n in range(AHEAD + 1)],
-            **describe_echo(scene, e, bright, half, path),
+            **describe_echo(scene, e, bright, half, path), "ground": describe_under(scene, e),
         })
 
     place = None
@@ -990,7 +1226,8 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
 
         i, j = int(np.argmin(abs(CHANCE_LAT - y))), int(np.argmin(abs(CHANCE_LON - x)))
         place = {"dbz": [strongest(p) for p in [*(coarser(image, by)[rows, columns] for image in scene.images), *ahead]],
-                 **{f"chance{k}": [None if p == 255 else int(p) for p in v[:, i, j]] for k, v in scene.chances.items()}}
+                 **{f"chance{k}": [None if p == 255 else int(p) for p in v[:, i, j]] for k, v in scene.chances.items()},
+                 "ground": describe_place(scene, i, j)}
 
     check = None
     if scene.hindsight is not None:
@@ -1002,7 +1239,7 @@ def view(scene: Scene, region: dict, most: int = 6) -> dict:
 
     return {"time": scene.time.isoformat() + "Z", "cycle": f"{scene.around.cycle:%Y%m%d%H}", "hrrr": scene.model and scene.model.run.isoformat() + "Z",
             "grid": _grid(lat, lon), "frames": frames, "chance_grid": chance_grid, "chances": chances, "arrows": sent,
-            "lift": {"grid": coarse_grid, "minutes": moments, **lift}, "echoes": echoes, "place": place, "check": check,
+            "lift": {"grid": coarse_grid, "minutes": moments, **lift}, "echoes": echoes, "place": place, "check": check, "ground": ground,
             "spread": [round(float(np.interp(m / 60, HOURS, SPREAD_KM))) for m in range(0, 181, EVERY)],
             "levels": LEVELS, "colors": COLORS, "chance_levels": CHANCE_LEVELS}
 
