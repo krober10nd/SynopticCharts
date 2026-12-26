@@ -33,6 +33,8 @@ PAST_H = 72
 # What would change the forecast most.
 SHEAR_STEP, POTENTIAL_STEP = 5 / KNOTS, 10 / KNOTS
 FULL = "%Y-%m-%dT%H:%M:%SZ"
+# How far off the intensity model was on storms of 2024 to 2026, which it was not fitted to: from evaluation/scores/cyclones.json.
+RECORD = {"hours": (24, 48, 72, 96, 120), "error": (12.9, 16.9, 19.4, 20.5, 21.7), "bias": (-2.2, -3.9, -4.4, -6.1, -6.3), "storms": (237, 195, 148, 113, 87)}
 
 
 @dataclass
@@ -353,13 +355,12 @@ def work_out(storm: Storm, fields: Fields) -> dict:
                 "toward": [compass(d) for d in sampled.shear_toward[mine]], "sea": _list(sampled.sea[mine] - 273.15), "humidity": _list(100 * sampled.humidity[mine], 0), "layer": _list(np.interp(at[mine], path.hours, path.layer), 0),
                 "outflow": _list(sampled.outflow[mine] - 273.15, 0)}
 
-    # The wind: as strong as the official forecast says where there is one, then as CHIPS does, which has been used in
-    # forecasting for years. The model here comes last, since it has not been scored.
+    # The wind: as strong as the official forecast says where there is one, and otherwise as the model here does, which
+    # was closer than CHIPS on the storms of 2024 to 2026.
     hours = [h for h in range(0, LAST + 1, EVERY) if start <= h <= track.hours[-1]]
     if not hours or hours[0] > start:
         hours = [round(start, 2), *hours]
-    guide, name = (storm.official[1], who) if storm.official[1] and who == storm.official[0] else (storm.models.get("CHIPS", []), "CHIPS")
-    guide = [f for f in guide if f.wind and f.time > now.time]
+    name, guide = who, [f for f in storm.official[1] if f.wind and f.time > now.time] if who == storm.official[0] else []
     own = lambda h: float(np.interp(h, run.hours, strongest))  # noqa: E731
     if guide:
         t, w = np.array([start, *map(hour, guide)]), np.array([now.wind or own(start), *(f.wind for f in guide)])
@@ -401,7 +402,7 @@ def work_out(storm: Storm, fields: Fields) -> dict:
         "begin": {"wind": round(begin["wind"], 3), "moisture": round(begin["moisture"], 4), "how": begin["how"], "change": begin["change"] and round(begin["change"] * KNOTS * 12)},
         "added": _list(strongest[six] - run.wind[six], 3),
         "budget": budget, "met": met_with, "matters": what_matters(path, begin, run), "vortex": vortices,
-        "models": {name: model_wind(fields.winds[name], found) for name, found in centers.items() if len(found) > 1},
+        "record": RECORD, "models": {name: model_wind(fields.winds[name], found) for name, found in centers.items() if len(found) > 1},
         "air": {"grid": air_grid, "hours": sorted(air), "frames": [air[h] for h in sorted(air)]},
     }
     result["text"] = tell(result)

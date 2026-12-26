@@ -75,8 +75,8 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    the HRRR out to 12 hours. Doubtful echoes fade. Scored on past dates with `evaluation/radar.py`: the blend beats both
    of its parts to 6 hours. Growth and decay are the main error left. Later: echo tops and lightning for growth, and
    precipitation type.
-10. **Tropics.** Every tropical cyclone, with winds from vortex and numerical models and Emanuel's intensity model, compared and explained. In the two strong storms checked it was far too weak, so next: scores on
-   past storms against the official forecast and the numerical models, by basin, with the number of storms; the ocean's mixed layer from a monthly climatology;
+10. **Tropics.** Every tropical cyclone, with winds from vortex and numerical models and Emanuel's intensity model, compared and explained. Its settings were chosen on 220 storms
+   and scored on 267 later ones. Next: scores of the winds away from the center, against the reported radii; the present ocean in place of the usual one;
    and chances of 34, 50 and 64 kt at a place from the ensemble tracks. Later: slowing of the wind over land, and storm surge.
 11. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
    maps, radar, tropical cyclones, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,

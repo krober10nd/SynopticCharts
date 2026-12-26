@@ -193,3 +193,75 @@ def table(batch: Batch, forecasts: dict, which: np.ndarray, rng, draws=2000) -> 
                          "range": np.nanpercentile(drawn[name], [5, 95], axis=0)}
     out["drawn"] = drawn
     return out
+
+
+
+NEAR = LEADS <= 72  # where most storms are still alive
+OCEANS = {"Atlantic": ("AL",), "Eastern and central Pacific": ("EP", "CP"), "Western Pacific": ("WP",), "North Indian": ("IO",), "Southern Hemisphere": ("SH",)}
+
+
+def lines(title, scores, names):
+    print(f"\n{title}")
+    print(f"{'hours':26}" + "".join(f"{h:7d}" for h in LEADS))
+    print(f"{'forecasts':26}" + "".join(f"{n:7d}" for n in scores["count"]))
+    print(f"{'storms':26}" + "".join(f"{n:7d}" for n in scores["storms"]))
+    for what, digits in (("error", 1), ("bias", 1), ("near", 2)):
+        print({"error": "mean error, kt", "bias": "mean of forecast less seen, kt", "near": "share within 15 kt, give or take 12 h"}[what])
+        for name in names:
+            print(f"  {name:24}" + "".join(f"{v:7.{digits}f}" for v in scores[name][what]))
+    print("error, 5 to 95% range")
+    for name in names:
+        low, high = scores[name]["range"]
+        print(f"  {name:24}" + "".join(f"{a:4.0f}-{b:<2.0f}" for a, b in zip(low, high)))
+
+
+def compare(scores, one, other):
+    """Difference in error over 12 to 72 hours, with its range."""
+    gap = lambda a, b: np.nanmean((a - b)[..., NEAR], axis=-1)  # noqa: E731
+    low, high = np.nanpercentile(gap(scores["drawn"][one], scores["drawn"][other]), [5, 95])
+    print(f"  {one} less {other}, mean error at 12 to 72 h: {gap(scores[one]['error'], scores[other]['error']):+.1f} kt ({low:+.1f} to {high:+.1f})")
+
+
+def score(cases, first=2024, last=2026):
+    batch = Batch([c for c, y in zip(cases, year_of(cases)) if first <= y <= last])
+    rng = np.random.default_rng(0)
+    print(f"{len(batch.cases)} forecasts of {len(set(batch.storm))} storms, {first} to {last}. Settings: {show(fast.SETTINGS)}")
+    every = {"this model": batch.run(fast.SETTINGS), "as published": batch.run(fast.PUBLISHED), "persistence": batch.of("persistence"), "CHIPS": batch.of("CHIPS")}
+    all_ = np.ones(len(batch.cases), bool)
+    world = table(batch, every, all_, rng)
+    lines("ALL OCEANS", world, every)
+    for other in ("as published", "persistence", "CHIPS"):
+        compare(world, "this model", other)
+    more = {**every, **{n: batch.of(n) for n in ("GFS", "climate and persistence", "SHIPS with land", "LGEM", "HAFS-A", "official")}}
+    american = table(batch, more, np.isin(batch.basin, ("AL", "EP", "CP")), rng)
+    lines("AMERICAN WATERS, where all of these exist", american, more)
+    for other in ("CHIPS", "GFS", "SHIPS with land", "official"):
+        compare(american, "this model", other)
+    kept = {"all oceans": world, "American waters": american}
+    print("\nBY OCEAN, mean error at 12 to 72 h, kt: this model, CHIPS, persistence; forecasts at 24 h, storms at 24 h")
+    ocean = {}
+    for name, codes in OCEANS.items():
+        t = table(batch, every, np.isin(batch.basin, codes), rng, 500)
+        ocean[name] = {k: float(np.nanmean(t[k]["error"][NEAR])) for k in every} | {"forecasts": int(t["count"][1]), "storms": int(t["storms"][1])}
+        print(f"  {name:28}" + "".join(f"{ocean[name][k]:7.1f}" for k in ("this model", "CHIPS", "persistence")) + f"{ocean[name]['forecasts']:7d}{ocean[name]['storms']:5d}")
+    print("\nBY STRENGTH AT THE START, at 24, 48 and 72 h: forecasts, storms; mean error, then mean of forecast less seen, of this model | as published | CHIPS")
+    begin = np.array([c["wind"] for c in batch.cases])
+    strength = {}
+    for name, low, high in (("34 to 63 kt", 34, 64), ("64 to 95 kt", 64, 96), ("96 kt or more", 96, 999)):
+        t = table(batch, every, (begin >= low) & (begin < high), rng, 100)
+        strength[name] = {k: {w: t[k][w].tolist() for w in ("error", "bias")} for k in every} | {"storms": t["storms"].tolist(), "count": t["count"].tolist()}
+        for k in (1, 3, 5):
+            print(f"  {name:14}{LEADS[k]:4d}{t['count'][k]:5d}{t['storms'][k]:5d}  " + " | ".join(f"{t[n]['error'][k]:5.1f} {t[n]['bias'][k]:+6.1f}" for n in ("this model", "as published", "CHIPS")))
+    out = {name: {"count": t["count"].tolist(), "storms": t["storms"].tolist(), **{k: {w: np.asarray(t[k][w]).round(3).tolist() for w in ("error", "bias", "near", "range")} for k in t if k not in ("count", "storms", "drawn")}}
+           for name, t in kept.items()}
+    return {**out, "oceans": ocean, "strength": strength, "forecasts": len(batch.cases), "total storms": len(set(batch.storm))}
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["choose"]:
+        choose(load())
+    elif sys.argv[1:] == ["score"]:
+        result = score(load())
+        (Path(__file__).parent / "scores" / "cyclones.json").write_text(json.dumps(result, separators=(",", ":")) + "\n")
+    else:
+        sys.exit("choose or score")

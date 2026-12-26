@@ -1,11 +1,8 @@
-# Collects past forecasts of tropical cyclones, only when the collection changes.
+# Collects past forecasts of tropical cyclones. Only by hand: it downloads some 40 GB of model fields and hundreds of
+# storm files. The last job prints the table, for evaluation/cyclones.json.gz.
 name: past-cyclones
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - evaluation/cyclones.py
-      - .github/workflows/cyclones.yml
 permissions:
   contents: read
 jobs:

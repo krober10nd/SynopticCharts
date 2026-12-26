@@ -108,7 +108,7 @@ model set against the numerical ones.
 - **Strength** by Emanuel's two-equation model (2017): one for the wind, one for the moisture of the core. It follows the official track through the
   potential intensity, shear, cold water and land it meets, and runs again on each ensemble track. The official forecast, his full model (the Coupled
   Hurricane Intensity Prediction System, CHIPS), the GFS, the European model and the hurricane models are on the same chart.
-- **Official forecasts** are public in these files only for the Atlantic and the eastern and central Pacific. Elsewhere the map follows the GFS track with the strength from CHIPS.
+- **Official forecasts** are public in these files only for the Atlantic and the eastern and central Pacific. Elsewhere the map follows the GFS track, with the strength from the intensity model.
 - **Why they differ:** what heats and what holds back the storm hour by hour, which input matters most, and sliders to change shear,
   potential intensity, the ocean or the storm's present state.
 - Maps of potential intensity and shear.
@@ -251,6 +251,17 @@ Each claim in the app gives its number of storms and the date its record runs to
   <img src="docs/images/trust-trends-light.svg" alt="For three fields and both models: extending the last change raises the error by 10 to 34 percent at every range, and the share of the last change that carries on is below zero from 72 hours." width="760">
 </picture>
 
+### Tropical cyclones
+
+**The intensity model beats Emanuel's full model in most oceans, but not the official forecast. Go by the official one where it exists.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-tropics-dark.svg">
+  <img src="docs/images/trust-tropics-light.svg" alt="Average error in strongest wind from 12 to 120 hours. In all oceans the intensity model rises from 8 to 22 kt, below CHIPS, 10 to 26 kt, and no change, 9 to 37 kt. In American waters the official forecast is best, 5 to 16 kt, then HAFS-A, then the intensity model." width="760">
+</picture>
+
+CHIPS is Emanuel's Coupled Hurricane Intensity Prediction System. HAFS-A is the American Hurricane Analysis and Forecast System.
+
 ### Wind mixing
 
 **Better than the GFS gust with 50 kt or more aloft, worse with less. A fixed share of the wind aloft does nearly as well.**
@@ -280,10 +291,11 @@ Each claim in the app gives its number of storms and the date its record runs to
   Their gusts are seen only every 6 hours.
 - **Trends.** Forecasts that jumped more from run to run did tend to have larger errors.
 - **Radar.** Composite reflectivity aloft does not always reach the ground.
-- **Tropics.** Not scored yet, and the intensity model is not to be relied on. In the two strong storms looked at so far (Milton and Krathon, 2024) it was 48 kt too weak on
-  average over the first two days, against 10 kt off for CHIPS. Two storms prove little, but the gap is large. It is as published, where its author found an average error of about 18 kt over the 2004 Atlantic season.
-  The ocean below the surface is a fixed guess (a mixed layer of 40 m), and drag over land is doubled so that storms weaken inland as observed.
-  The potential intensity matches the tcpyPI package. Vortex winds are for open water.
+- **Tropics.** 780 forecasts of 220 storms from 2021 to 2023 chose four settings; 983 forecasts of 267 later storms scored them, once. Truth is the wind analyzed at the time, not
+  the later best track. The intensity model still runs a few kt too weak, by about 5 kt in storms that start at 96 kt or more; as published it was 24 kt too weak in those after two days.
+  The comparison flatters it a little: it uses the newest GFS run and official track, which CHIPS does not have in time. In the North Indian Ocean there were only 11 storms, too few to judge.
+  The ocean below the surface is the usual one for the month (World Ocean Atlas 2023), so warm and cold eddies are missed. Drag over land is doubled so that storms weaken inland as observed.
+  The potential intensity matches the tcpyPI package. Vortex winds are for open water, and have not been scored.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a straight-line
   estimate. The share explained is tested on members left out of the search.
 - **Dynamics.** Written here in NumPy and SciPy, and tested for second-order accuracy against exact solutions on the sphere.
@@ -291,7 +303,7 @@ Each claim in the app gives its number of storms and the date its record runs to
 </details>
 
 The numbers behind the charts: [days and similar forecasts](https://github.com/krober10nd/SynopticCharts/blob/record/scores.txt),
-[radar](evaluation/scores/radar.txt), [trends](evaluation/scores/trends.txt), [wind mixing](evaluation/scores/storms.txt).
+[radar](evaluation/scores/radar.txt), [trends](evaluation/scores/trends.txt), [tropical cyclones](evaluation/scores/cyclones.txt), [wind mixing](evaluation/scores/storms.txt).
 How each was scored is in [evaluation](evaluation/).
 
 ## If something fails

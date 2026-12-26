@@ -147,7 +147,7 @@ function drawMap() {
   el("source").disabled = sea;
   const v = storm.vortex, given = winds.sources().includes(state.source) && !storm.models[state.source];
   el("caption").textContent = {
-    now: "Knots, 1-minute wind at 10 m over water." + (given ? " As strong as " + (v.from === "the intensity model" ? v.from + " says" : (v.from === "CHIPS" ? "" : "the ") + v.from + " forecasts") + "." : " As the model has it, on its grid of about 25 km.") + (state.source === "complete" || state.source === "holland" ? " Lines around the storm: reported radii of 34, 50 and 64 kt." : ""),
+    now: "Knots, 1-minute wind at 10 m over water." + (given ? " As strong as " + (v.from === "the intensity model" ? v.from + " says" : "the " + v.from + " forecasts") + "." : " As the model has it, on its grid of about 25 km.") + (state.source === "complete" || state.source === "holland" ? " Lines around the storm: reported radii of 34, 50 and 64 kt." : ""),
     peak: "Knots. Strongest wind at each point over the forecast, hour by hour, with the storm on " + (given ? "the track followed" : "the model's own track") + ".",
     arrival: "Hours from the latest position until 34 kt first comes.",
     potential: "Knots, at 10 m. The strongest wind the sea and air could sustain, by the method of Bister and Emanuel, from the GFS.",
@@ -326,6 +326,12 @@ el("in").onclick = () => chart.zoom(1.6); el("out").onclick = () => chart.zoom(1
 el("zstorm").onclick = () => { const c = winds.at(state.source, now()) || winds.at("complete", now()); if (!c) return; const [u, v] = chart.view.forward(...c.center); chart.k = Math.max(1, chart.view.kilometers / 900); chart.x = u; chart.y = v; chart.moving(); };
 for (const [id, card] of [["card1", CARDS.intensity], ["card2", CARDS.vortex]]) el(id).replaceChildren(...Object.entries(card).flatMap(([k, t]) => [make("dt", k), make("dd", t)]));
 
+// What the past says about the intensity model, with how many storms that rests on.
+function record() {
+  const r = storm.record, say = h => { const k = r.hours.indexOf(h); return r.error[k].toFixed(0) + " kt at " + h + " hours (" + r.storms[k] + " storms)"; };
+  return "On storms of 2024 to 2026, which it was not fitted to, the intensity model was off by " + say(24) + ", " + say(48) + " and " + say(72) + " on average, and a few kt too weak. " +
+    (storm.series.official ? "The official forecast has been closer: go by it. " : "") + "Warnings come only from the official centers.";
+}
 function use(found) {
   const same = storm && storm.code === found.code; stop();
   storm = found; winds = new Vortex.Winds(storm, Charts.unpack || (f => f)); if (!same) spot = null;
@@ -339,7 +345,7 @@ function use(found) {
   el("ticks").replaceChildren(...hours.map((h, i) => [h, i]).filter(([h]) => h % 24 === 0).map(([h, i]) => { const d = new Date(time(h)), s = make("span", DAY[d.getUTCDay()] + " " + d.getUTCDate()); s.style.left = "calc(" + 100 * i / Math.max(1, last) + "% + " + (8 - 16 * i / Math.max(1, last)) + "px)"; if (i === last) { s.style.left = "auto"; s.style.right = 0; s.style.transform = "none"; } return s; }));
   el("title").textContent = (storm.name || "Cyclone " + storm.code) + ", " + storm.basin;
   el("facts").textContent = utc(Date.parse(storm.now)) + ": " + kt(storm.wind) + (storm.pressure ? ", " + storm.pressure + " mb" : "") + ", at " + degrees(storm.lat, "N", "S") + " " + degrees(storm.lon, "E", "W") + ", moving " + storm.motion.toward + " at " + kt(storm.motion.speed) + ".";
-  el("text").replaceChildren(...storm.text.map(t => make("p", t)), make("p", "Do not rely on this intensity model yet. In the two strong past storms looked at so far it was 31 to 64 kt too weak over the first two days, where CHIPS was 1 to 27 kt off. It has not been scored on more. Warnings come only from the official centers.", "soft notice"));
+  el("text").replaceChildren(...storm.text.map(t => make("p", t)), make("p", record(), "soft notice"));
   el("credit").textContent = "Track followed: " + (storm.followed === "GFS" ? "the GFS model" : storm.followed) + ". Sea, air and wind from the GFS run of " + utc(Date.parse(storm.cycle)) + (storm.models.ECMWF ? ", and wind from the European model" : "") + ". Forecasts by way of NCAR's Tropical Cyclone Guidance Project and the National Hurricane Center.";
   knobs(); drawTime(); drawMap(); drawRings(); drawStrength(); drawNumbers(); drawBudget(); drawMatters(); drawPlace();
   for (const b of el("storms").children) b.setAttribute("aria-pressed", b.dataset.code === storm.code);

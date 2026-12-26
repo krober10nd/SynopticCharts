@@ -19,7 +19,7 @@ function simulate(path, wind, moisture) {
     v = Math.max(v, WEAKEST); m = Math.max(0, Math.min(1, m));
     const vp = set.potential * here.potential * (1 - here.land), a = ocean(v, here, set), cube = m ** 3, rate = RATE * set.pace;
     const dry = set.ventilation * here.shear * (Math.max(here.deficit, 0.05) / USUAL_DEFICIT) ** set.dryness;
-    return [rate * (a * BETA * vp * vp * cube - (1 + (LAND_DRAG - 1) * here.land) * (1 - (EFFICIENCY + a * KAPPA) * cube) * v * v), rate * ((1 - m) * v - dry * m)];
+    return [rate * (a * BETA * vp * vp * cube - (1 + (LAND_DRAG / set.pace - 1) * here.land) * (1 - (EFFICIENCY + a * KAPPA) * cube) * v * v), rate * ((1 - m) * v - dry * m)];
   };
   for (let k = 0, c = meet(0); k < n; k++) {
     const a = c, b = meet(2 * k + 1); c = meet(2 * k + 2);

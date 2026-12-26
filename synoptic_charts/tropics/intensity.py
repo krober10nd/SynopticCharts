@@ -1,7 +1,7 @@
 """How strong a cyclone becomes along a given track, by two equations (Emanuel 2017, FAST).
 
     dV/dt = (Cd / 2h) [alpha beta Vp^2 m^3 - (1 - gamma m^3) V^2]
-    dm/dt = (Cd / 2h) [(1 - m) V - 2.2 S m]
+    dm/dt = (Cd / 2h) [(1 - m) V - 2.2 S m]        (2.2 as published)
 
 ``V`` is the circling wind at the surface, in m/s, and ``m`` how close the core is to saturation, 0 to 1. The
 sea warms the storm up to its potential intensity ``Vp``; friction slows it. The storm moistens its own core,
@@ -11,8 +11,12 @@ where the storm stirs up cold water: slow storms, over a thin warm layer.
 Over land ``Vp`` is zero and the drag is higher. The paper does not say by how much; it is doubled here, because
 storms then weaken inland at the observed rate of Kaplan and DeMaria (1995), which the tests check.
 
-The model sees no eyewall replacement, no interaction with troughs beyond their shear, and no dry air except
-through shear, for which the paper uses one constant everywhere. Its author's error over the 2004 Atlantic season was about 18 kt.
+The mixed layer and the cooling below it are the usual ones for the month (World Ocean Atlas 2023).
+
+The paper's constants made strong storms far too weak here: by 24 kt after two days, over 54 storms. So four numbers
+(``Settings``) were fitted to past storms, and scored on later ones: see ``evaluation/intensity.py``. The dryness of the air at
+600 mb did not help, so shear counts alike everywhere. The model sees no eyewall replacement, and no interaction with
+troughs beyond their shear.
 
 ``intensity.js`` repeats this for the what-if sliders, and the tests hold the two together.
 """
@@ -32,7 +36,7 @@ RATE = DRAG / (2 * DEPTH_M)  # per m
 LAYER_M, STRATIFICATION = 40.0, 10.0  # depth of the mixed layer; cooling below it, K per 100 m
 STEP_S = 600.0
 WEAKEST = 5.0  # m/s
-LAND_DRAG = 2.0  # times the drag over water
+LAND_DRAG = 2.0  # times the paper's drag over water, whatever the pace, since it is set by the observed decay
 
 
 @dataclass(frozen=True)
@@ -41,13 +45,14 @@ class Settings:
 
     ventilation: float = 2.2  # how much dry air shear brings in
     potential: float = 1.0  # times the potential intensity at 10 m
-    pace: float = 1.0  # times Cd / 2h, for both equations
+    pace: float = 1.0  # times Cd / 2h over water, for both equations
     stirring: float = 1.0  # times the exponent of alpha: above one, less cold water comes up
     dryness: float = 0.0  # 0: shear counts alike everywhere; 1: in proportion to the entropy deficit of the air at 600 mb
 
 
 PUBLISHED = Settings()
-SETTINGS = PUBLISHED
+# Fitted to 220 storms in all oceans, 2021 to 2023, by evaluation/intensity.py, and scored on later ones.
+SETTINGS = Settings(ventilation=1.35, potential=0.93, pace=0.68, stirring=2.8)
 USUAL_DEFICIT = 0.6
 
 
@@ -93,7 +98,7 @@ def slopes(wind, moisture, here, settings: Settings = SETTINGS):
     vp = settings.potential * here["potential"] * (1 - here["land"])
     # Over land there is no water to stir.
     a = ocean(wind, here, settings)
-    cube, drag, rate = moisture**3, 1 + (LAND_DRAG - 1) * here["land"], RATE * settings.pace
+    cube, drag, rate = moisture**3, 1 + (LAND_DRAG / settings.pace - 1) * here["land"], RATE * settings.pace
     return (rate * (a * BETA * vp**2 * cube - drag * (1 - (EFFICIENCY + a * KAPPA) * cube) * wind**2),
             rate * ((1 - moisture) * wind - shearing(here, settings) * moisture))
 
@@ -138,7 +143,7 @@ def moisture_from_change(wind, change, here, settings: Settings = SETTINGS):
     """
     vp = settings.potential * here["potential"] * (1 - here["land"])
     a = ocean(wind, here, settings)
-    drag = 1 + (LAND_DRAG - 1) * here["land"]
+    drag = 1 + (LAND_DRAG / settings.pace - 1) * here["land"]
     gain = a * BETA * vp**2 + drag * (EFFICIENCY + a * KAPPA) * wind**2
     return np.clip((change / 3600 / (RATE * settings.pace) + drag * wind**2) / gain, 0, 1) ** (1 / 3)
 

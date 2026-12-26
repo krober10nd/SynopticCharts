@@ -117,15 +117,16 @@ def path(potential=70.0, shear=0.0, motion=5.0, land=0.0, hours=240, **more):
 
 
 def test_without_shear_or_cold_water_a_storm_reaches_its_potential():
-    assert fast.simulate(path(layer=1e6), 15, 0.8).wind[-1] == pytest.approx(70, rel=1e-3)
+    for settings in (fast.PUBLISHED, fast.SETTINGS):
+        assert fast.simulate(path(layer=1e6), 15, 0.8, settings=settings).wind[-1] == pytest.approx(70 * settings.potential, rel=1e-3)
 
 
 def test_it_settles_where_its_equations_balance():
     run = fast.simulate(path(shear=5, hours=1200), 30, 0.8)
     here = path(shear=5).at(0)
     assert abs(fast.terms(run.wind[-1], run.moisture[-1], here)["total"]) < 1e-6
-    # Moisture where drying and moistening balance: m = V / (V + 2.2 S).
-    assert run.moisture[-1] == pytest.approx(run.wind[-1] / (run.wind[-1] + 2.2 * 5), rel=1e-4)
+    # Moisture where drying and moistening balance: m = V / (V + ventilation S).
+    assert run.moisture[-1] == pytest.approx(run.wind[-1] / (run.wind[-1] + fast.SETTINGS.ventilation * 5), rel=1e-4)
 
 
 def test_fourth_order_in_time(monkeypatch):
@@ -171,6 +172,45 @@ def test_the_parts_add_up():
     t = fast.terms(40, 0.8, path(shear=5, land=0.4).at(0))
     assert t["sea"] + t["cooling"] + t["dryness"] + t["land"] == pytest.approx(t["total"])
     assert t["sea"] > 0 > max(t["cooling"], t["dryness"], t["land"])
+
+
+ROOT = Path(__file__).parent.parent
+
+
+def test_what_the_page_claims_is_what_was_scored():
+    scores = json.loads((ROOT / "evaluation" / "scores" / "cyclones.json").read_text())["all oceans"]
+    for n, hour in enumerate(scene.RECORD["hours"]):
+        k = hour // 12 - 1
+        assert scene.RECORD["storms"][n] == scores["storms"][k]
+        for what in ("error", "bias"):
+            assert scene.RECORD[what][n] == pytest.approx(scores["this model"][what][k], abs=0.051)
+
+
+@pytest.fixture(scope="module")
+def scoring():
+    sys.path.insert(0, str(ROOT / "evaluation"))
+    import intensity
+
+    return intensity
+
+
+def test_no_storm_is_in_both_samples(scoring):
+    cases = scoring.load()
+    year = scoring.year_of(cases)
+    early, late = ({c["code"] for c, y in zip(cases, year) if (y <= 2023) == before} for before in (True, False))
+    assert len(early) == 220 and len(late) == 267 and not early & late
+
+
+def test_the_scoring_runs_the_same_model(scoring):
+    cases = [c for c in scoring.load() if len(c["lat"]) == 21][:40]
+    batch = scoring.Batch(cases)
+    together = batch.run(fast.SETTINGS)
+    for n in (0, 13, 39):
+        clock = np.arange(batch.met["shear"].shape[1]) * scoring.STEP_H / 2
+        way = fast.Path(clock, *(batch.met[k][n] for k in fast.MET))
+        wet = fast.moisture_from_change(batch.wind[n], batch.change[n], way.at(0)) if np.isfinite(batch.change[n]) else fast.moisture_from_humidity(batch.humidity[n])
+        alone = fast.simulate(way, batch.wind[n], float(wet))
+        np.testing.assert_allclose(together[n], (np.interp(scoring.LEADS, alone.hours, alone.wind) + batch.added[n]) * KNOTS, atol=0.3)
 
 
 # ---- Forecast files
@@ -413,11 +453,12 @@ def test_a_storm_nobody_forecasts_follows_the_model():
     assert found["vortex"]["strongest"][-1] == pytest.approx(found["series"]["fast"]["wind"][-1], abs=0.5)
 
 
-def test_without_an_official_forecast_the_wind_follows_chips():
+def test_without_an_official_forecast_the_wind_follows_the_intensity_model():
     text = "\n".join(line for line in case.lines("WP99", case.WEST).splitlines() if "JTWC" not in line)
     found = scene.work_out(storms.read_storm("WP992026", text), case.fields(case.WEST))
     v = found["vortex"]
-    assert v["from"] == "CHIPS" and v["strongest"][v["hours"].index(72)] == pytest.approx(0.95 * 115, abs=1)
+    series = found["series"]["fast"]
+    assert v["from"] == "the intensity model" and v["strongest"][v["hours"].index(72)] == pytest.approx(series["wind"][series["hours"].index(72)], abs=0.5)
     assert "lat" not in found["series"]["CHIPS"] and any("no official forecast" in t for t in found["text"])
 
 
