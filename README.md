@@ -77,6 +77,11 @@ words are assembled from the same numbers the charts draw; no language model is 
 - The strongest examples on each map are outlined, with their values and what the other maps
   show there.
 - "Remind me" opens a short card: what it shows, the equation, what to look for, and when it fails.
+- Under that card, "Derivation, meaning and limits" opens a full document: the physics and math step by step, a worked
+  example, what the app computes, and where it fails. They can be read here too:
+  [surface](docs/theory/surface.md), [rising and sinking](docs/theory/ascent.md), [Q-vectors](docs/theory/q_vector.md),
+  [waves at 500 mb](docs/theory/waves.md), [temperature advection](docs/theory/temperature_advection.md),
+  [frontogenesis](docs/theory/frontogenesis.md), [wind mixing](docs/theory/mixing.md).
 - Tap anywhere for the low-level wind and stability profile.
 
 ![Wind mixing centered on Montauk, with the low-level temperature and wind profile there](docs/images/place.png)
@@ -365,7 +370,8 @@ pytest -m network   # also downloads real forecasts
 ```
 
 Plans are in the [roadmap](docs/ROADMAP.md), and past work, branch by branch, in the
-[changelog](CHANGELOG.md). `docs/make_images.py` remakes the pictures of the app (or start the "pictures" workflow on GitHub), and
+[changelog](CHANGELOG.md). After changing a document in `docs/theory`, run `docs/make_theory.py`
+(needs [pandoc](https://pandoc.org) 3) to rebuild its page and figure. `docs/make_images.py` remakes the pictures of the app (or start the "pictures" workflow on GitHub), and
 `docs/make_charts.py` the charts.
 
 Data access is by [Herbie](https://github.com/blaylockbk/Herbie) and NOAA's grib filter.
