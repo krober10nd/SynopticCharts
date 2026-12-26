@@ -7,10 +7,10 @@ SynopticCharts explains a forecast instead of only plotting it. It marks the fea
 that matter on each map, shows what drives the uncertainty, and reminds you of the
 dynamics when you ask. It is written for experienced meteorologists.
 
-![The app showing Q-vector forcing over the Northeast. The strongest area of forced ascent is outlined, and its values and a reminder card are beside the map.](docs/images/maps.png)
+![The app showing where air is made to rise and sink over the Northeast. The strongest area of rising air is outlined, and its values and a reminder card are beside the map.](docs/images/maps.png)
 
-*The Christmas Eve 2026 storm in the 00 UTC GFS run of 22 December, 60 hours ahead. All
-pictures here are from that run.*
+*The Christmas Eve 2026 storm in the 00 UTC GFS run of 22 December, 60 hours ahead. The time bar,
+wind mixing and question below are from the same run.*
 
 ## Start
 
@@ -37,7 +37,7 @@ be offered are deleted.
 
 ## What the app does
 
-![Moving through the storm with the time bar](docs/images/time.gif)
+![Moving through the storm with the time bar: rain and pressure over the Northeast from 24 to 84 hours](docs/images/time.gif)
 
 **Time.** Drag along the bar, press play, or use the arrow keys.
 
@@ -122,6 +122,8 @@ model set against the numerical ones.
 - Maps of potential intensity and shear.
 
 It looks again when a new run is out, while you have it open. With no storm anywhere it downloads next to nothing; with any, roughly 150 MB for each run.
+
+![Hurricane Erin on 16 August 2025, two days ahead: its wind on the map, the official, American and European tracks with the ensemble's, and the intensity model against the other forecasts.](docs/images/tropics.jpg)
 
 **Trend.** d(prog)/dt: the last nine runs of the American and European models and the American
 ensemble mean, all valid at one time. The maps show the change since the previous or first run,
@@ -363,7 +365,7 @@ pytest -m network   # also downloads real forecasts
 ```
 
 Plans are in the [roadmap](docs/ROADMAP.md), and past work, branch by branch, in the
-[changelog](CHANGELOG.md). `docs/make_images.py` remakes the pictures, and
+[changelog](CHANGELOG.md). `docs/make_images.py` remakes the pictures of the app (or start the "pictures" workflow on GitHub), and
 `docs/make_charts.py` the charts.
 
 Data access is by [Herbie](https://github.com/blaylockbk/Herbie) and NOAA's grib filter.

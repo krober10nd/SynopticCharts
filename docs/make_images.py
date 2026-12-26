@@ -51,7 +51,18 @@ def wait_for(ready, minutes: float = 20) -> None:
 def open_app(p, width: int = 1360, height: int = 930):
     page = p.chromium.launch(channel="chrome").new_page(viewport={"width": width, "height": height}, device_scale_factor=1.5, timezone_id="America/New_York")
     page.set_default_timeout(1_200_000)
+    # Official warnings are those of today, not of the date pictured.
+    page.route("**/official*", lambda route: route.abort())
     return page
+
+
+def hide_warnings(page) -> None:
+    page.add_style_tag(content="#official { display:none !important; }")
+
+
+def hide_preparing(page) -> None:
+    """The bar for maps prepared ahead, when none are."""
+    page.add_style_tag(content="#ahead { display:none !important; } #place { outline:none !important; }")
 
 
 def shoot(page, path: Path) -> None:
@@ -78,12 +89,13 @@ def capture_maps(folder: Path) -> None:
     print(f"All {len(times())} times of the run ready after {time.time() - begun:.0f} s", flush=True)
 
     with sync_playwright() as p:
-        page = open_app(p)
+        page = open_app(p, height=1040)
 
         def go(lead):
             page.evaluate("h => go(times().indexOf(h))", lead)
 
         page.goto(ADDRESS)
+        hide_warnings(page)
         page.wait_for_function("typeof options === 'object' && status.stages.length")
         frame = next(f for f in page.frames if f.url.endswith("/view"))
         tab = lambda title: frame.locator("#tabs button", has_text=title).click()  # noqa: E731
@@ -96,14 +108,14 @@ def capture_maps(folder: Path) -> None:
         find_place(page, PLACE)
         tab("Wind mixing")
         frame.locator("#reminder summary").click()
-        page.set_viewport_size({"width": 1360, "height": 1010})
+        page.set_viewport_size({"width": 1360, "height": 1075})
         frame.evaluate("window.scrollTo(0, 0)")
         shoot(page, folder / "place.png")
         print("Wind mixing |", frame.locator("#profile").inner_text().replace("\n", " "), flush=True)
 
         page.click("#clear")
         tab("Surface")
-        page.set_viewport_size({"width": 1100, "height": 760})
+        page.set_viewport_size({"width": 1280, "height": 930})
         page.wait_for_timeout(4000)
         frames = []
         for lead in range(24, 85, 3):
@@ -160,6 +172,7 @@ def capture_radar(folder: Path) -> None:
             page.clock.set_fixed_time(when.replace(tzinfo=timezone.utc))
             page.goto(ADDRESS)
             page.wait_for_function("typeof options === 'object'")
+            hide_preparing(page)
             page.click("#radar")
             find_place(page, place)
             page.wait_for_function("!document.querySelector('#radarframe').hidden")
@@ -189,12 +202,13 @@ def capture_tropics(folder: Path) -> None:
         page.clock.set_fixed_time(STORM_TIME.replace(tzinfo=timezone.utc))
         page.goto(ADDRESS)
         page.wait_for_function("typeof options === 'object'")
+        hide_preparing(page)
         page.click("#tropics")
         page.wait_for_function("!document.querySelector('#tropicsframe').hidden")
         frame = next(f for f in page.frames if f.url.endswith("/tropics"))
         page.wait_for_timeout(4000)
         frame.evaluate("""h => { const step = document.querySelector("#step");
-          step.value = hours.findIndex(x => x >= h - 0.01); step.dispatchEvent(new Event("input")); }""", STORM_LEAD)
+          step.value = hours.findIndex(x => x >= storm.start + h - 0.01); step.dispatchEvent(new Event("input")); }""", STORM_LEAD)
         shoot(page, folder / "tropics.jpg")
         print("tropics.jpg |", frame.locator("#shown").inner_text().replace("\n", " ")[:3000], flush=True)
 
