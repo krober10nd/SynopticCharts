@@ -1,0 +1,51 @@
+# Remakes the README's pictures of the app from past forecasts. They come out as files attached to the run,
+# and also as text in its log.
+name: pictures
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/images.yml
+permissions:
+  contents: read
+jobs:
+  take:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [maps, radar, tropics]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install . playwright
+      - name: The font that most systems have
+        run: |
+          sudo apt-get install -y -q fonts-inter
+          mkdir -p ~/.config/fontconfig
+          printf '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>%s%s</fontconfig>' \
+            '<match target="pattern"><test name="family"><string>system-ui</string></test><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match>' \
+            '<match target="pattern"><test name="family"><string>sans-serif</string></test><edit name="family" mode="prepend" binding="strong"><string>Inter</string></edit></match>' > ~/.config/fontconfig/fonts.conf
+          fc-cache -f; fc-match system-ui
+      - run: python docs/make_images.py pictures ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-${{ matrix.part }}
+          path: pictures
+      - name: As text
+        if: always()
+        run: |
+          python - <<'END'
+          import base64, hashlib, pathlib
+          for path in sorted(pathlib.Path("pictures").glob("*")):
+              data = path.read_bytes()
+              text = base64.b64encode(data).decode()
+              lines = [text[i:i + 4000] for i in range(0, len(text), 4000)]
+              for k, line in enumerate(lines):
+                  print("ARCHIVE", path.name, k, line)
+              print("ARCHIVE-END", path.name, len(lines), hashlib.sha256(data).hexdigest())
+          END
