@@ -498,7 +498,8 @@ def test_radar(config, when):
     lands, kind = g.lands[6], g.kind[6]
     echo = R.echo_around(R.coarser(scene.images[-1])) >= 10
     print("RADAR ground: RAP", g.run, "of echoes from 10 dBZ", (lands[echo] >= 50).mean().round(2), "probably land; types",
-          np.bincount(kind[echo & (lands != 255)], minlength=4), "could turn to ice", g.ice[6].mean().round(4), "weakest that lands", np.percentile(g.air[0, 3][g.air[0, 3] > -32768] / 10, [10, 50, 90]))
+          np.bincount(kind[echo & (lands != 255)], minlength=4), "ice 30% or more", (g.ice[6] >= 30).mean().round(4), "airports", g.airports, "weakest that lands", np.percentile(g.air[0, 3][g.air[0, 3] > -32768] / 10, [10, 50, 90]))
+    assert g.airports and g.airports[0] > 1200
     assert 0.1 < (lands[echo] >= 50).mean() < 1 and (lands[echo] != 255).mean() > 0.9
     out = os.path.join(os.environ.get("CHART_DIR", str(config.output_dir)), f"radar_{'past' if when else 'now'}.html")
     R.create_radar_page(out, REGIONS["CONUS"], config, now=when)

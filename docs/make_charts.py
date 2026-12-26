@@ -260,6 +260,42 @@ def draw_ground(theme, found):
     return d
 
 
+def read_ice(text: str) -> dict:
+    out = {"cases": re.search(r"tested on (\d+) on (\d+)", text).groups(), "record": [], "calls": {}}
+    for low, high, count, dates, share, said in re.findall(r"ROW ice record \((\d+), (\d+), (\d+), (\d+), (\d+)\); said (\d+)", text):
+        out["record"].append((int(said) / 100, int(share) / 100, int(count)))
+    for name, right, found in re.findall(r"ROW ice calls, (.+?): .*?right (\d+)%.*?found (\d+)%", text):
+        out["calls"][name] = int(right) / 100, int(found) / 100
+    return out
+
+
+def draw_ice(theme, found):
+    count, dates = found["cases"]
+    d = Drawing(theme, 404, "When evaporation turns rain to ice or snow, against airport reports",
+                f"{int(count):,} times rain was due to begin, on {dates} winter dates since July 2024 kept for testing. Within 3 hours.")
+    blue, orange, aqua = d.c["hues"]
+    left, bottom = 66, 344
+    d.text(left, 98, "How often a chance came true", weight=600)
+    p = Panel(d, (left, 144, left + 200, bottom), (0, 1), (0, 1), xticks=(0, 0.5, 1), yticks=(0, 0.5, 1), xwords=percent, ywords=percent, xname="Chance said")
+    p.curve([(0, 0), (1, 1)], d.c["soft"], dots=False, width=1.5, dash="5 4")
+    p.curve([(said, came) for said, came, _ in found["record"]], blue)
+    left = 336
+    d.text(left, 98, "Calls that ice or snow could follow", weight=600)
+    kinds = [("With airports, chance of 30% or more", "with airports, 30% or more", blue), ("Model alone, chance of 30% or more", "without airports, 30% or more", aqua),
+             ("The first version's yes or no", "the rule it replaces", orange)]
+    for n, (words, _, color) in enumerate(kinds):
+        d.legend(left, 124 + 21 * n, [(words, color, "dot")])
+    p = Panel(d, (left + 130, 200, 730, bottom), (0, 1), (0, 1), xticks=(0, 0.25, 0.5, 0.75, 1), xwords=percent)
+    for row, words in enumerate(("Came true", "Of all cases, found")):
+        y = 200 + (bottom - 200) * (row + 0.5) / 2
+        d.text(left, y + 5, words)
+        shares = [found["calls"][key][row] for _, key, _ in kinds]
+        d.line([(p.x(min(shares)), y), (p.x(max(shares)), y)], d.c["axis"], 1.5)
+        for n, ((_, _, color), share) in reversed(list(enumerate(zip(kinds, shares)))):
+            d.dot(p.x(share), y + (n - 1) * 9, color, r=5)
+    return d
+
+
 FIELDS = {"z500": "500 mb height", "mslp": "Sea-level pressure", "t850": "850 mb temperature"}
 
 
@@ -339,8 +375,9 @@ def write(folder, charts):
 
 def scores(folder):
     found = {name: read((SCORES / f"{name}.txt").read_text()) for name, read in (("radar", read_radar), ("trends", read_trends), ("storms", read_storms), ("ground", read_ground))}
+    found["ice"] = read_ice((SCORES / "ground.txt").read_text())
     write(folder, {"trust-radar": lambda t: draw_radar(t, found["radar"]), "trust-trends": lambda t: draw_trends(t, found["trends"]),
-                   "trust-ground": lambda t: draw_ground(t, found["ground"]), "trust-wind": lambda t: draw_wind(t, found["storms"])})
+                   "trust-ground": lambda t: draw_ground(t, found["ground"]), "trust-ice": lambda t: draw_ice(t, found["ice"]), "trust-wind": lambda t: draw_wind(t, found["storms"])})
 
 
 if __name__ == "__main__":

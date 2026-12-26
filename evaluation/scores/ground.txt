@@ -1,99 +1,111 @@
-ROW dates fit 95 cases 68769
-ROW dates test 95 cases 75293
-ROW 0 h echo fitted: [-2.969, 0.143]
-ROW 0 h echo and air fitted: [-2.16, 0.088, 0.076]
-ROW 0 h with lowest beam fitted: [-1.255, 0.092, 0.059, 0.168]
-ROW 0 h, 15718 cases, 48% landed; skill: echo 0.243, echo and air 0.440, with lowest beam 0.513, the app 0.513
+ROW dates fit 94 cases 68101
+ROW dates test 95 cases 74905
+ROW 0 h echo fitted: [-3.015, 0.145]
+ROW 0 h echo and air fitted: [-2.184, 0.089, 0.076]
+ROW 0 h with lowest beam fitted: [-1.27, 0.092, 0.059, 0.168]
+ROW 0 h, 15628 cases, 48% landed; skill: echo 0.244, echo and air 0.441, with lowest beam 0.513, the app 0.513
 ROW 0 h echo and air less echo: +0.169 to +0.224
-ROW 0 h with lowest beam less echo and air: +0.063 to +0.082
-ROW 0 h the app less echo: +0.242 to +0.295
+ROW 0 h with lowest beam less echo and air: +0.062 to +0.082
+ROW 0 h the app less echo: +0.242 to +0.296
 ROW 0 h percent said/landed: 4/4 14/15 24/24 34/38 44/47 55/54 65/61 75/74 85/86 95/92
-ROW 0 h, 10 to 20 dBZ, hatched: 6327 cases on 95 dates, 12% landed
-ROW 0 h, 10 to 20 dBZ, not hatched: 2162 cases on 89 dates, 74% landed
-ROW 0 h, 20 to 30 dBZ, hatched: 1508 cases on 93 dates, 28% landed
-ROW 0 h, 20 to 30 dBZ, not hatched: 3096 cases on 93 dates, 81% landed
+ROW 0 h, 10 to 20 dBZ, hatched: 6291 cases on 95 dates, 12% landed
+ROW 0 h, 10 to 20 dBZ, not hatched: 2155 cases on 89 dates, 74% landed
+ROW 0 h, 20 to 30 dBZ, hatched: 1499 cases on 93 dates, 28% landed
+ROW 0 h, 20 to 30 dBZ, not hatched: 3079 cases on 93 dates, 81% landed
 ROW 0 h, 30 to 80 dBZ, hatched: 102 cases on 47 dates, 36% landed
-ROW 0 h, 30 to 80 dBZ, not hatched: 2523 cases on 89 dates, 89% landed
-ROW 0 h, calls by echo alone: right at the airport 72%, within 40 km and an hour 87%; of 6736 to land 74% and 89%, of 8982 to evaporate 71% and 87%
-ROW 0 h, calls by the app: right at the airport 83%, within 40 km and an hour 95%; of 7781 to land 82% and 94%, of 7937 to evaporate 84% and 96%
-ROW 0 h type: 7407 cases, 97% right; anything but rain: hits over hits, misses and false alarms 0.85; table [[6207, 20, 10, 58], [5, 16, 3, 1], [2, 0, 1, 1], [85, 21, 16, 961]]
-ROW 1 h echo fitted: [-2.665, 0.117]
-ROW 1 h echo and air fitted: [-1.873, 0.061, 0.07]
-ROW 1 h with lowest beam fitted: [-1.414, 0.062, 0.06, 0.083]
-ROW 1 h, 16603 cases, 45% landed; skill: echo 0.187, echo and air 0.380, with lowest beam 0.399, the app 0.399
-ROW 1 h echo and air less echo: +0.166 to +0.219
-ROW 1 h with lowest beam less echo and air: +0.016 to +0.024
+ROW 0 h, 30 to 80 dBZ, not hatched: 2502 cases on 89 dates, 89% landed
+ROW 0 h, calls by echo alone: right at the airport 72%, within 40 km and an hour 91%; of 6691 to land 74% and 92%, of 8937 to evaporate 71% and 91%
+ROW 0 h, calls by the app: right at the airport 83%, within 40 km and an hour 97%; of 7736 to land 82% and 96%, of 7892 to evaporate 84% and 99%
+ROW 0 h type: 7360 cases, 97% right; anything but rain: hits over hits, misses and false alarms 0.86; table [[6178, 9, 10, 58], [6, 15, 3, 1], [2, 0, 1, 1], [83, 23, 16, 954]]
+ROW 1 h echo fitted: [-2.704, 0.118]
+ROW 1 h echo and air fitted: [-1.892, 0.061, 0.07]
+ROW 1 h with lowest beam fitted: [-1.43, 0.063, 0.06, 0.083]
+ROW 1 h, 16509 cases, 45% landed; skill: echo 0.187, echo and air 0.379, with lowest beam 0.399, the app 0.398
+ROW 1 h echo and air less echo: +0.166 to +0.220
+ROW 1 h with lowest beam less echo and air: +0.015 to +0.023
 ROW 1 h the app less echo: +0.184 to +0.240
 ROW 1 h percent said/landed: 5/4 14/16 24/26 34/39 45/44 55/48 64/61 75/74 85/85 93/91
-ROW 1 h, 10 to 20 dBZ, hatched: 6883 cases on 95 dates, 15% landed
-ROW 1 h, 10 to 20 dBZ, not hatched: 1816 cases on 84 dates, 72% landed
-ROW 1 h, 20 to 30 dBZ, hatched: 2110 cases on 94 dates, 33% landed
-ROW 1 h, 20 to 30 dBZ, not hatched: 2792 cases on 94 dates, 72% landed
+ROW 1 h, 10 to 20 dBZ, hatched: 6840 cases on 95 dates, 15% landed
+ROW 1 h, 10 to 20 dBZ, not hatched: 1807 cases on 84 dates, 72% landed
+ROW 1 h, 20 to 30 dBZ, hatched: 2094 cases on 94 dates, 33% landed
+ROW 1 h, 20 to 30 dBZ, not hatched: 2784 cases on 94 dates, 72% landed
 ROW 1 h, 30 to 80 dBZ, hatched: 142 cases on 53 dates, 46% landed
-ROW 1 h, 30 to 80 dBZ, not hatched: 2860 cases on 91 dates, 81% landed
-ROW 1 h, calls by echo alone: right at the airport 70%, within 40 km and an hour 91%; of 6187 to land 69% and 92%, of 10416 to evaporate 70% and 91%
-ROW 1 h, calls by the app: right at the airport 78%, within 40 km and an hour 97%; of 7468 to land 75% and 95%, of 9135 to evaporate 81% and 98%
-ROW 1 h type: 7231 cases, 97% right; anything but rain: hits over hits, misses and false alarms 0.85; table [[5973, 17, 12, 64], [3, 14, 1, 1], [5, 1, 0, 4], [89, 18, 18, 1011]]
-ROW 2 h echo fitted: [-2.111, 0.088]
-ROW 2 h echo and air fitted: [-1.396, 0.033, 0.064]
-ROW 2 h with lowest beam fitted: [-1.124, 0.033, 0.058, 0.051]
-ROW 2 h, 15505 cases, 44% landed; skill: echo 0.136, echo and air 0.314, with lowest beam 0.322, the app 0.322
+ROW 1 h, 30 to 80 dBZ, not hatched: 2842 cases on 91 dates, 81% landed
+ROW 1 h, calls by echo alone: right at the airport 70%, within 40 km and an hour 91%; of 6091 to land 70% and 92%, of 10418 to evaporate 70% and 91%
+ROW 1 h, calls by the app: right at the airport 78%, within 40 km and an hour 97%; of 7433 to land 75% and 95%, of 9076 to evaporate 81% and 98%
+ROW 1 h type: 7190 cases, 97% right; anything but rain: hits over hits, misses and false alarms 0.85; table [[5951, 9, 12, 64], [6, 11, 1, 1], [6, 0, 0, 4], [89, 17, 18, 1001]]
+ROW 2 h echo fitted: [-2.12, 0.088]
+ROW 2 h echo and air fitted: [-1.389, 0.033, 0.064]
+ROW 2 h with lowest beam fitted: [-1.117, 0.033, 0.058, 0.051]
+ROW 2 h, 15423 cases, 44% landed; skill: echo 0.136, echo and air 0.314, with lowest beam 0.322, the app 0.322
 ROW 2 h echo and air less echo: +0.153 to +0.205
 ROW 2 h with lowest beam less echo and air: +0.005 to +0.012
 ROW 2 h the app less echo: +0.161 to +0.214
-ROW 2 h percent said/landed: 6/5 14/17 24/27 34/35 44/44 54/52 65/63 75/76 84/88 91/78
-ROW 2 h, 10 to 20 dBZ, hatched: 6314 cases on 95 dates, 18% landed
-ROW 2 h, 10 to 20 dBZ, not hatched: 1768 cases on 81 dates, 68% landed
-ROW 2 h, 20 to 30 dBZ, hatched: 2276 cases on 90 dates, 34% landed
-ROW 2 h, 20 to 30 dBZ, not hatched: 2350 cases on 94 dates, 72% landed
-ROW 2 h, 30 to 80 dBZ, hatched: 302 cases on 59 dates, 42% landed
-ROW 2 h, 30 to 80 dBZ, not hatched: 2495 cases on 89 dates, 78% landed
-ROW 2 h, calls by echo alone: right at the airport 67%, within 40 km and an hour 90%; of 5181 to land 67% and 90%, of 10324 to evaporate 67% and 90%
-ROW 2 h, calls by the app: right at the airport 75%, within 40 km and an hour 96%; of 6613 to land 73% and 94%, of 8892 to evaporate 77% and 97%
-ROW 2 h type: 6713 cases, 97% right; anything but rain: hits over hits, misses and false alarms 0.86; table [[5501, 17, 9, 55], [2, 12, 1, 2], [5, 0, 1, 2], [82, 18, 10, 996]]
-ROW 3 h echo fitted: [-1.971, 0.079]
-ROW 3 h echo and air fitted: [-1.42, 0.03, 0.059]
-ROW 3 h with lowest beam fitted: [-1.297, 0.032, 0.055, 0.031]
-ROW 3 h, 14635 cases, 43% landed; skill: echo 0.111, echo and air 0.276, with lowest beam 0.281, the app 0.281
-ROW 3 h echo and air less echo: +0.141 to +0.191
+ROW 2 h percent said/landed: 6/5 14/17 24/27 34/35 44/45 54/52 65/63 75/76 84/88 91/78
+ROW 2 h, 10 to 20 dBZ, hatched: 6287 cases on 95 dates, 18% landed
+ROW 2 h, 10 to 20 dBZ, not hatched: 1761 cases on 81 dates, 68% landed
+ROW 2 h, 20 to 30 dBZ, hatched: 2262 cases on 90 dates, 34% landed
+ROW 2 h, 20 to 30 dBZ, not hatched: 2333 cases on 94 dates, 72% landed
+ROW 2 h, 30 to 80 dBZ, hatched: 299 cases on 59 dates, 42% landed
+ROW 2 h, 30 to 80 dBZ, not hatched: 2481 cases on 89 dates, 78% landed
+ROW 2 h, calls by echo alone: right at the airport 67%, within 40 km and an hour 90%; of 5095 to land 67% and 90%, of 10328 to evaporate 67% and 90%
+ROW 2 h, calls by the app: right at the airport 75%, within 40 km and an hour 96%; of 6575 to land 73% and 94%, of 8848 to evaporate 77% and 97%
+ROW 2 h type: 6682 cases, 97% right; anything but rain: hits over hits, misses and false alarms 0.87; table [[5487, 8, 9, 55], [4, 10, 1, 2], [5, 0, 1, 2], [77, 23, 10, 988]]
+ROW 3 h echo fitted: [-1.99, 0.08]
+ROW 3 h echo and air fitted: [-1.432, 0.031, 0.058]
+ROW 3 h with lowest beam fitted: [-1.307, 0.032, 0.055, 0.031]
+ROW 3 h, 14561 cases, 43% landed; skill: echo 0.111, echo and air 0.276, with lowest beam 0.281, the app 0.281
+ROW 3 h echo and air less echo: +0.140 to +0.190
 ROW 3 h with lowest beam less echo and air: +0.003 to +0.007
-ROW 3 h the app less echo: +0.146 to +0.196
+ROW 3 h the app less echo: +0.145 to +0.195
 ROW 3 h percent said/landed: 7/5 14/15 24/25 34/35 44/45 54/54 65/64 74/79 82/85
-ROW 3 h, 10 to 20 dBZ, hatched: 6043 cases on 95 dates, 19% landed
-ROW 3 h, 10 to 20 dBZ, not hatched: 1574 cases on 84 dates, 68% landed
-ROW 3 h, 20 to 30 dBZ, hatched: 2259 cases on 93 dates, 33% landed
-ROW 3 h, 20 to 30 dBZ, not hatched: 2086 cases on 91 dates, 69% landed
-ROW 3 h, 30 to 80 dBZ, hatched: 328 cases on 68 dates, 43% landed
-ROW 3 h, 30 to 80 dBZ, not hatched: 2345 cases on 90 dates, 74% landed
-ROW 3 h, calls by echo alone: right at the airport 66%, within 40 km and an hour 89%; of 4595 to land 65% and 89%, of 10040 to evaporate 67% and 89%
-ROW 3 h, calls by the app: right at the airport 74%, within 40 km and an hour 95%; of 6005 to land 71% and 93%, of 8630 to evaporate 76% and 96%
-ROW 3 h type: 6131 cases, 96% right; anything but rain: hits over hits, misses and false alarms 0.84; table [[4961, 9, 8, 44], [3, 7, 0, 0], [6, 1, 0, 1], [123, 21, 5, 942]]
-ROW 6 h echo fitted: [-1.532, 0.061]
+ROW 3 h, 10 to 20 dBZ, hatched: 6015 cases on 95 dates, 19% landed
+ROW 3 h, 10 to 20 dBZ, not hatched: 1565 cases on 84 dates, 68% landed
+ROW 3 h, 20 to 30 dBZ, hatched: 2244 cases on 93 dates, 33% landed
+ROW 3 h, 20 to 30 dBZ, not hatched: 2078 cases on 91 dates, 69% landed
+ROW 3 h, 30 to 80 dBZ, hatched: 325 cases on 68 dates, 43% landed
+ROW 3 h, 30 to 80 dBZ, not hatched: 2334 cases on 90 dates, 74% landed
+ROW 3 h, calls by echo alone: right at the airport 66%, within 40 km and an hour 89%; of 4574 to land 65% and 89%, of 9987 to evaporate 67% and 89%
+ROW 3 h, calls by the app: right at the airport 74%, within 40 km and an hour 95%; of 5977 to land 71% and 93%, of 8584 to evaporate 76% and 96%
+ROW 3 h type: 6102 cases, 96% right; anything but rain: hits over hits, misses and false alarms 0.84; table [[4945, 7, 8, 44], [3, 7, 0, 0], [6, 1, 0, 1], [120, 24, 5, 931]]
+ROW 6 h echo fitted: [-1.536, 0.061]
 ROW 6 h echo and air fitted: [-1.049, 0.011, 0.056]
-ROW 6 h with lowest beam fitted: [-1.047, 0.011, 0.056, 0.0]
-ROW 6 h, 12832 cases, 45% landed; skill: echo 0.062, echo and air 0.198, with lowest beam 0.198, the app 0.198
-ROW 6 h echo and air less echo: +0.106 to +0.166
+ROW 6 h with lowest beam fitted: [-1.046, 0.011, 0.055, 0.001]
+ROW 6 h, 12784 cases, 45% landed; skill: echo 0.062, echo and air 0.197, with lowest beam 0.197, the app 0.197
+ROW 6 h echo and air less echo: +0.105 to +0.164
 ROW 6 h with lowest beam less echo and air: -0.000 to +0.000
-ROW 6 h the app less echo: +0.105 to +0.165
-ROW 6 h percent said/landed: 8/7 15/19 24/27 34/37 44/44 55/50 66/65 72/76
-ROW 6 h, 10 to 20 dBZ, hatched: 5044 cases on 95 dates, 23% landed
-ROW 6 h, 10 to 20 dBZ, not hatched: 1710 cases on 80 dates, 66% landed
-ROW 6 h, 20 to 30 dBZ, hatched: 1860 cases on 90 dates, 38% landed
-ROW 6 h, 20 to 30 dBZ, not hatched: 1950 cases on 88 dates, 64% landed
+ROW 6 h the app less echo: +0.105 to +0.164
+ROW 6 h percent said/landed: 8/7 15/19 24/27 34/37 44/44 55/50 66/65 72/75
+ROW 6 h, 10 to 20 dBZ, hatched: 5025 cases on 95 dates, 24% landed
+ROW 6 h, 10 to 20 dBZ, not hatched: 1697 cases on 80 dates, 66% landed
+ROW 6 h, 20 to 30 dBZ, hatched: 1855 cases on 90 dates, 38% landed
+ROW 6 h, 20 to 30 dBZ, not hatched: 1944 cases on 88 dates, 64% landed
 ROW 6 h, 30 to 80 dBZ, hatched: 368 cases on 62 dates, 38% landed
-ROW 6 h, 30 to 80 dBZ, not hatched: 1900 cases on 92 dates, 70% landed
-ROW 6 h, calls by echo alone: right at the airport 62%, within 40 km and an hour 84%; of 3713 to land 61% and 84%, of 9119 to evaporate 62% and 84%
-ROW 6 h, calls by the app: right at the airport 70%, within 40 km and an hour 91%; of 5560 to land 67% and 88%, of 7272 to evaporate 72% and 93%
-ROW 6 h type: 5578 cases, 96% right; anything but rain: hits over hits, misses and false alarms 0.83; table [[4298, 7, 3, 58], [6, 2, 0, 3], [0, 0, 0, 2], [143, 17, 4, 1035]]
-ROW onsets 13449 on 358 dates
-ROW onsets, observed air above 0.3 C, wet bulb at or below 0: 2803 on 320 dates; within 3 hours 78% (75% to 80%) had snow, sleet or freezing rain, 3.5% freezing rain
-ROW onsets, wet bulb 0 to 0.5: 1458 on 305 dates; within 3 hours 68% (65% to 72%) had snow, sleet or freezing rain, 2.4% freezing rain
-ROW onsets, wet bulb 0.5 to 1: 1794 on 309 dates; within 3 hours 51% (47% to 54%) had snow, sleet or freezing rain, 0.7% freezing rain
-ROW onsets, wet bulb above 1: 4475 on 343 dates; within 3 hours 29% (27% to 31%) had snow, sleet or freezing rain, 0.4% freezing rain
-ROW onsets, the app: could turn to ice: 1233 on 273 dates; within 3 hours 45% (40% to 50%) had snow, sleet or freezing rain, 4.5% freezing rain
-ROW onsets, the app: rain either way: 3960 on 330 dates; within 3 hours 22% (20% to 24%) had snow, sleet or freezing rain, 2.1% freezing rain
-ROW onsets above freezing, type by the air as it was: found 60% of what turned to ice or snow; 81% of its calls came true
-ROW onsets above freezing, type by the wet bulb: found 86% of what turned to ice or snow; 68% of its calls came true
-ROW cooling toward the wet bulb after 1 h, where 2 C or more apart: 2853 cases, median 0.48, middle half 0.22 to 0.77
-ROW cooling toward the wet bulb after 2 h, where 2 C or more apart: 2351 cases, median 0.63, middle half 0.31 to 0.92
-ROW cooling toward the wet bulb after 3 h, where 2 C or more apart: 2015 cases, median 0.69, middle half 0.37 to 1.00
+ROW 6 h, 30 to 80 dBZ, not hatched: 1895 cases on 92 dates, 70% landed
+ROW 6 h, calls by echo alone: right at the airport 62%, within 40 km and an hour 84%; of 3704 to land 61% and 83%, of 9080 to evaporate 62% and 84%
+ROW 6 h, calls by the app: right at the airport 70%, within 40 km and an hour 91%; of 5536 to land 67% and 88%, of 7248 to evaporate 72% and 93%
+ROW 6 h type: 5558 cases, 96% right; anything but rain: hits over hits, misses and false alarms 0.83; table [[4288, 8, 3, 57], [6, 2, 0, 3], [0, 0, 0, 2], [144, 16, 4, 1025]]
+ROW ice, onsets the model would begin as rain: fitted on 19120 on 203 dates, tested on 14272 on 154; 8.2% of these had snow, sleet or freezing rain within 3 hours
+ROW ice, without airports, fitted: [2.066, -0.27, -0.343, -0.411]
+ROW ice, with airports, fitted: [2.321, -0.292, -0.36, -0.403, -0.331, -0.392]
+ROW ice skill: the rule it replaces 0.065, without airports 0.275, with airports 0.295
+ROW ice skill, without airports less the rule it replaces: +0.176 to +0.242
+ROW ice skill, with airports less without airports: +0.009 to +0.029
+ROW ice calls, the rule it replaces: 563 on 119 dates; right 43%, within 40 km 50%; found 21% of 1171 that turned, within 40 km 22%
+ROW ice calls, without airports, 30% or more: 1282 on 142 dates; right 49%, within 40 km 56%; found 53% of 1171 that turned, within 40 km 56%
+ROW ice calls, with airports, 30% or more: 1284 on 141 dates; right 49%, within 40 km 57%; found 54% of 1171 that turned, within 40 km 57%
+ROW ice calls, with airports, 50% or more: 569 on 124 dates; right 66%, within 40 km 73%; found 32% of 1171 that turned, within 40 km 35%
+ROW ice record (0, 10, 10877, 154, 2); said 2
+ROW ice record (10, 20, 1429, 142, 13); said 14
+ROW ice record (20, 30, 682, 131, 23); said 25
+ROW ice record (30, 40, 422, 112, 30); said 35
+ROW ice record (40, 50, 293, 107, 43); said 45
+ROW ice record (50, 60, 243, 95, 60); said 55
+ROW ice record (60, 100, 326, 105, 71); said 71
+ROW freezing rain within 3 hours of an onset, type by the model's air, before July 2024: 169 found, 224 missed, 746 false alarms
+ROW freezing rain within 3 hours of an onset, type by the model's air, since: 99 found, 185 missed, 621 false alarms
+ROW freezing rain within 3 hours of an onset, type with airports, before July 2024: 172 found, 221 missed, 621 false alarms
+ROW freezing rain within 3 hours of an onset, type with airports, since: 95 found, 189 missed, 518 false alarms
+ROW cooling toward the wet bulb after 1 h, where 2 C or more apart: 2889 cases, median 0.48, middle half 0.22 to 0.77
+ROW cooling toward the wet bulb after 2 h, where 2 C or more apart: 2384 cases, median 0.63, middle half 0.32 to 0.91
+ROW cooling toward the wet bulb after 3 h, where 2 C or more apart: 2038 cases, median 0.68, middle half 0.36 to 1.00

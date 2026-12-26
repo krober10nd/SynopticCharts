@@ -74,7 +74,8 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
 9. **Radar.** The latest echoes, carried ahead by their measured motion and the changing steering wind, and handed over to
    the HRRR out to 12 hours. Doubtful echoes fade. Scored on past dates with `evaluation/radar.py`: the blend beats both
    of its parts to 6 hours. Growth and decay are the main error left. What lands, and as what, comes from the air below the echoes
-   and the lowest beam, scored against airport reports with `evaluation/ground.py`. Later: echo tops and lightning for growth.
+   and the lowest beam, scored against airport reports with `evaluation/ground.py`. Airport readings correct the
+   air near the ground. Later: echo tops and lightning for growth.
 10. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
    maps, radar, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
    zoom over a base map, and maps centered on a place. To come: the discussion reader and

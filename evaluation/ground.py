@@ -10,8 +10,11 @@ How it was done, settled before any result was seen except where noted:
 * Echoes: the two sets of 96 dates of ``radar.py``, 10 minutes before the hour, when most airports report. Every airport in
   the lower 48 whose weather sensor was working and that had a mean echo of 10 dBZ or more within about 5 km. Landed means it reported
   precipitation of any kind. What the app uses was chosen and fitted on the first set; the scores come from the second.
-* Onsets: every second day from mid-November to March since 2021, at hours that move through the day. Precipitation that began
-  within 6 hours in air from -1 to 12 C with a wet bulb up to 2.5 C, with the profile of the hour before from a run that was out.
+* Onsets: every second day from mid-November to March since 2021, at hours that move through the day. Precipitation that began at an
+  airport within 6 hours, where the model had -8 to 16 C at 2 m. The chance of ice is for those the model would begin as rain in air
+  above freezing. It was chosen and fitted on dates before July 2024; the scores come from later ones.
+* Airport readings are those out by the time of the forecast. The airport being judged is left out, so its neighbors speak for it, as
+  they would for any place without one.
 * Each call to land or not, at even odds, is also judged leniently: right if any airport within 40 km agrees within an hour.
   This was added after the first run, and changes nothing the app uses.
 * Resampling is by date, since airports on one date are not independent.
@@ -62,7 +65,7 @@ def stations():
     for f in json.loads(_get(STATIONS))["features"]:
         lon, lat = f["geometry"]["coordinates"][:2]
         if f["properties"].get("country") == "US" and 24.5 < lat < 49.5 and -125 < lon < -66.5:
-            out[f["properties"]["sid"]] = lat, lon
+            out[f["properties"]["sid"]] = lat, lon, float(f["properties"].get("elevation") or 0)
     return out
 
 
@@ -111,10 +114,21 @@ def reports(names, start, end):
     return {k: np.array(sorted(v)) for k, v in out.items()}
 
 
+def neighbors_say(seen, names, start, when, below, ids):
+    """How much warmer than the model the airports around each of these have the air and its wet bulb, C, (airport, 2), as of a time."""
+    from synoptic_charts.data import airports
+
+    rows = [(*names[k], start + timedelta(minutes=float(m)), t, d) for k, r in seen.items() for m, t, d in r[:, :3] if np.isfinite(t + d)]
+    readings = airports.make_readings(rows, when)
+    off, good = airports.errors(readings, *below.at_airports(readings))
+    lat, lon = (np.array([names[k][n] for k in ids]) for n in (0, 1))
+    return airports.spread(readings.lat[good], readings.lon[good], off[good], lat, lon, but_itself=True)
+
+
 def under_echoes(t0, names, config):
     """One date: for each airport with an echo, what the app has to go by and says, and what was reported."""
     from synoptic_charts import radar as R
-    from synoptic_charts.below import COOLED, kinds
+    from synoptic_charts.below import COOLED, kinds, shifted
     from synoptic_charts.data import mrms
 
     t0 = t0 - timedelta(minutes=10)
@@ -128,26 +142,37 @@ def under_echoes(t0, names, config):
     around = R.fetch_surroundings(times[0], t0 + timedelta(hours=12), config, now=t0)
     below = R.fetch_below(times[0], t0)
     scene = R.work_out(images, times, around, R.fetch_hrrr(times[-1], 12), below, [None] * 6 + [lowest])
-    seen = reports(names, t0 - timedelta(minutes=10), t0 + timedelta(hours=6, minutes=20))
+    start = t0 - timedelta(minutes=70)
+    seen = reports(names, start, t0 + timedelta(hours=6, minutes=20))
+    everyone = seen
     seen = {k: r for k, r in seen.items() if not (r[:, 4].astype(int) & INOPERATIVE).any()}
     ids = sorted(seen)
+    neighbors = neighbors_say(everyone, names, start, t0, below, ids)
     i, j = (np.array([int(np.argmin(abs(axis - names[k][n]))) for k in ids]) for n, axis in enumerate((R.CHANCE_LAT, R.CHANCE_LON)))
     out = []
     # Reports as (minutes, whether anything fell) by airport, and the airports within 40 km of each.
-    fell = {k: np.column_stack([r[:, 0] - 10, (r[:, 4].astype(int) & 31) > 0]) for k, r in seen.items()}
+    fell = {k: np.column_stack([r[:, 0] - 70, (r[:, 4].astype(int) & 31) > 0]) for k, r in seen.items()}
     lat, lon = (np.array([names[k][n] for k in ids]) for n in (0, 1))
     close = {k: [ids[q] for q in np.flatnonzero(R._distance_km(y, x, lat, lon) <= NEAR_KM)] for k, y, x in zip(ids, lat, lon)}
     for h in LEADS:
         n = scene.minutes.index(60 * h) + 1 if h else 0
         column, echo, margin, fading = R.under(scene, n, R.fading_down(images[-1], lowest), below)
-        kind, said = kinds(column, COOLED), scene.ground.lands[len(scene.images) - 1 + n]
-        for k, a, b in zip(ids, i, j):
+        said = scene.ground.lands[len(scene.images) - 1 + n]
+        here = _pick(column, i, j)
+        kind = kinds(shifted(here, *neighbors.T), COOLED)
+        for k, a, b, what in zip(ids, i, j, kind):
             r = seen[k]
-            off = np.abs(r[:, 0] - 10 - 60 * h - 3)
+            off = np.abs(r[:, 0] - 70 - 60 * h - 3)
             if off.min() <= 9 and np.isfinite(margin[a, b]) and echo[a, b] >= 10:
                 out.append([h, *(None if v != v else round(float(v), 1) for v in (echo[a, b], margin[a, b], fading[a, b])),
-                            int(said[a, b]), int(kind[a, b]), int(r[off.argmin(), 4]) & 31, *nearby([fell[q] for q in close[k]], 60 * h)])
+                            int(said[a, b]), int(what), int(r[off.argmin(), 4]) & 31, *nearby([fell[q] for q in close[k]], 60 * h)])
     return out
+
+
+def _pick(column, i, j):
+    from synoptic_charts.below import FIELDS, Column
+
+    return Column(*(getattr(column, f)[..., i, j] for f in FIELDS))
 
 
 def nearby(reports, minute):
@@ -157,39 +182,48 @@ def nearby(reports, minute):
 
 
 def onsets(t0, names):
-    """One winter date: precipitation that began in air near freezing, whether evaporation could turn it to ice, and what came."""
-    from synoptic_charts.below import humidity_of, kinds, turns_to_ice, wet_bulb
-    from synoptic_charts.data import rapid
+    """One winter date: precipitation that began within 6 hours, what the app would have said of ice, and what came."""
+    from synoptic_charts import radar as R
+    from synoptic_charts.below import COOLED, chance_of_ice, humidity_of, ice_signs, kinds, shifted, wet_bulb
     from synoptic_charts.mixing import saturation_vapor_pressure
 
-    out, run = [], rapid.newest_run(t0)
-    columns = {}
-    for k, r in reports(names, t0 - timedelta(hours=1), t0 + timedelta(hours=10)).items():
-        bits, t = r[:, 4].astype(int), r[:, 0]
+    start = t0 - timedelta(minutes=75)
+    seen, below = reports(names, start, t0 + timedelta(hours=10)), R.fetch_below(t0, t0)
+    cases = []
+    for k, r in seen.items():
+        bits, t = r[:, 4].astype(int), r[:, 0] - 75
         first = np.flatnonzero(bits & 31)
-        if (bits & INOPERATIVE).any() or not first.size or not 60 < t[first[0]] <= 420:
+        if (bits & INOPERATIVE).any() or not first.size or not 0 < t[first[0]] <= 360:
             continue
         n = first[0]
-        before = [m for m in range(n) if np.isfinite(r[m, 1:3]).all() and t[n] - t[m] <= 80]
-        if not before:
-            continue
-        air, dew = r[before[-1], 1:3]
-        wet = float(wet_bulb(air + 273.15, humidity_of(saturation_vapor_pressure(dew + 273.15), 990.0), 990.0)) - 273.15
         after = (t >= t[n]) & (t <= t[n] + 185)
         came = int(np.bitwise_or.reduce(bits[after])) & 15
-        if not (-1 <= air <= 12 and wet <= 2.5 and came):
+        if not (t[:n] >= t[n] - 80).any() or not came:
             continue
-        # Air temperature 1, 2 and 3 hours later, if it was still falling.
-        later = []
+        # What the airport itself had just before, and its temperature 1, 2 and 3 hours later if it was still falling.
+        own, later = [None, None], []
+        before = [m for m in range(n) if np.isfinite(r[m, 1:3]).all() and t[n] - t[m] <= 80]
+        if before:
+            air, dew = r[before[-1], 1:3]
+            own = [round(air, 1), round(float(wet_bulb(air + 273.15, humidity_of(saturation_vapor_pressure(dew + 273.15), 990.0), 990.0)) - 273.15, 1)]
         for h in (1, 2, 3):
             m = [q for q in np.flatnonzero(after) if abs(t[q] - t[n] - 60 * h) <= 20 and bits[q] & 31 and np.isfinite(r[q, 1])]
             later.append(round(float(r[m[0], 1]), 1) if m else None)
-        lead = round((t0 - run).total_seconds() / 3600) + int((t[n] - 60) // 60)
-        if lead not in columns:
-            columns[lead] = rapid.fetch_column(run, lead)
-        c = rapid.spread_out(columns[lead], *(np.array([v]) for v in names[k]))
-        if np.isfinite(c.now).all():
-            out.append([round(air, 1), round(wet, 1), int(kinds(c, 0)[0]), int(kinds(c)[0]), int(turns_to_ice(c)[0]), came, int(bits[n]) & 15, *later])
+        cases.append((k, float(t[n]), came, int(bits[n]) & 15, own, later))
+    if not cases:
+        return []
+    neighbors = neighbors_say(seen, names, start, t0, below, [c[0] for c in cases])
+    out = []
+    for (k, minute, came, first, own, later), off in zip(cases, neighbors):
+        lat, lon = names[k][:2]
+        i, j = (np.array([int(np.argmin(abs(axis - v)))]) for axis, v in ((R.CHANCE_LAT, lat), (R.CHANCE_LON, lon)))
+        c, off = _pick(below.at(t0 + timedelta(minutes=minute)), i, j), off[:, None]
+        if not np.isfinite(c.now).all() or not -8 <= c.now[3, 0] <= 16:
+            continue
+        chances = [None if np.isnan(p[0]) else round(float(p[0]), 3) for p in (chance_of_ice(c), chance_of_ice(c, off))]
+        could = bool(kinds(c, 0)[0] == 0 and c.now[3, 0] > 0 >= c.cooled[3, 0] and kinds(c)[0] != 0)
+        out.append([round(minute), came, first, *chances, int(could), int(kinds(c, COOLED)[0]), int(kinds(shifted(c, *off), COOLED)[0]),
+                    *(round(float(v), 3) for v in (*ice_signs(c)[:, 0], *off[:, 0])), round(lat, 3), round(lon, 3), *own, *later])
     return out
 
 
@@ -272,26 +306,63 @@ def score(folder):
         print(f"ROW {h} h type: {len(typed)} cases, {(typed[:, 6] == seen).mean():.0%} right; anything but rain: hits over hits, misses and false alarms "
               f"{((typed[:, 6] > 0) & (seen > 0)).sum() / cold.sum():.2f}; table", [[int(((seen == i) & (typed[:, 6] == j)).sum()) for j in range(4)] for i in range(4)])
 
+    score_ice(folder, random)
+
+
+SINCE = datetime(2024, 7, 1)  # winter dates from here on are for testing
+
+
+def score_ice(folder, random):
     rows = np.array([[n, *r] for n, t in enumerate(WINTER) for r in _read(folder, "onsets", t)], dtype=float)
-    dates, air, wet, now, cooled, ice, came = rows[:, :7].T
-    frozen, freezing = (came.astype(int) & 14) > 0, (came.astype(int) & FREEZING) > 0
-    print("ROW onsets", len(rows), "on", len(set(dates)), "dates")
-    groups = {"observed air above 0.3 C, wet bulb at or below 0": (air > 0.3) & (wet <= 0), "wet bulb 0 to 0.5": (air > 0.3) & (wet > 0) & (wet <= 0.5),
-              "wet bulb 0.5 to 1": (air > 0.3) & (wet > 0.5) & (wet <= 1), "wet bulb above 1": (air > 0.3) & (wet > 1),
-              "the app: could turn to ice": ice > 0, "the app: rain either way": (now == 0) & (cooled == 0)}
-    for words, m in groups.items():
-        each = np.array([[(m & (dates == d)).sum(), (m & frozen & (dates == d)).sum()] for d in np.unique(dates)])
-        again = each[random.integers(0, len(each), (2000, len(each)))].sum(1)
-        low, high = np.quantile(again[:, 1] / np.maximum(again[:, 0], 1), [0.05, 0.95])
-        print(f"ROW onsets, {words}: {m.sum()} on {len(set(dates[m]))} dates; within 3 hours {frozen[m].mean():.0%} ({low:.0%} to {high:.0%}) had snow, sleet or freezing rain, {freezing[m].mean():.1%} freezing rain")
-    above = air > 0.3
-    for words, k in (("type by the air as it was", now), ("type by the wet bulb", cooled)):
-        hit = above & (k > 0) & frozen
-        print(f"ROW onsets above freezing, {words}: found {hit.sum() / (above & frozen).sum():.0%} of what turned to ice or snow; {hit.sum() / (above & (k > 0)).sum():.0%} of its calls came true")
-    wide = air - wet >= 2
-    for n, h in enumerate((1, 2, 3)):
-        part = ((air - rows[:, 8 + n]) / (air - wet))[wide & np.isfinite(rows[:, 8 + n])]
-        print(f"ROW cooling toward the wet bulb after {h} h, where 2 C or more apart: {len(part)} cases, median {np.median(part):.2f}, middle half {np.quantile(part, 0.25):.2f} to {np.quantile(part, 0.75):.2f}")
+    date, came, first = rows[:, 0].astype(int), rows[:, 2].astype(int), rows[:, 3].astype(int)
+    plain, said, could, signs, off = rows[:, 4], rows[:, 5], rows[:, 6] > 0, rows[:, 9:12], rows[:, 12:14]
+    late, rain = np.array([t >= SINCE for t in WINTER])[date], np.isfinite(said)
+    y = ((came & 14) > 0).astype(float)
+    a, b = rain & ~late, rain & late
+    print(f"ROW ice, onsets the model would begin as rain: fitted on {a.sum()} on {len(set(date[a]))} dates, tested on {b.sum()} on {len(set(date[b]))}; "
+          f"{y[b].mean():.1%} of these had snow, sleet or freezing rain within 3 hours")
+    for words, x in (("without airports", signs), ("with airports", np.column_stack([signs, off]))):
+        print(f"ROW ice, {words}, fitted:", fit(x[a], y[a]).round(3).tolist())
+    rule = np.where(could, y[a & could].mean(), y[a & ~could].mean())
+    chances = {"the rule it replaces": rule, "without airports": plain, "with airports": said}
+    dates = np.unique(date[b])
+    none = np.array([((y[a].mean() - y[b & (date == d)]) ** 2).sum() for d in dates])
+    miss = {k: np.array([((p - y)[b & (date == d)] ** 2).sum() for d in dates]) for k, p in chances.items()}
+    again = random.integers(0, len(dates), (2000, len(dates)))
+    skill = {k: 1 - m[again].sum(1) / none[again].sum(1) for k, m in miss.items()}
+    print("ROW ice skill:", ", ".join(f"{k} {1 - m.sum() / none.sum():.3f}" for k, m in miss.items()))
+    for one, other in (("without airports", "the rule it replaces"), ("with airports", "without airports")):
+        low, high = np.quantile(skill[one] - skill[other], [0.05, 0.95])
+        print(f"ROW ice skill, {one} less {other}: {low:+.3f} to {high:+.3f}")
+    place = np.radians(rows[:, 14:16])
+    where = 6371 * np.stack([np.cos(place[:, 0]) * np.cos(place[:, 1]), np.cos(place[:, 0]) * np.sin(place[:, 1]), np.sin(place[:, 0])], axis=1)
+
+    def around(what, calls):
+        """For each onset of the test, whether anything like this was within 40 km on that date."""
+        out = np.zeros(len(rows), bool)
+        for d in dates:
+            m, c = np.flatnonzero(b & (date == d)), np.flatnonzero(late & (date == d) & what)
+            out[m] = (np.linalg.norm(where[m][:, None] - where[c][None], axis=2) <= NEAR_KM).any(axis=1) if c.size else False
+        return out[calls]
+
+    for words, call in (("the rule it replaces", could), ("without airports, 30% or more", plain >= 0.3), ("with airports, 30% or more", said >= 0.3), ("with airports, 50% or more", said >= 0.5)):
+        yes, turned = b & call, b & (y > 0)
+        print(f"ROW ice calls, {words}: {yes.sum()} on {len(set(date[yes]))} dates; right {y[yes].mean():.0%}, within 40 km {around(y > 0, yes).mean():.0%}; "
+              f"found {call[turned].mean():.0%} of {turned.sum()} that turned, within 40 km {around(b & call, turned).mean():.0%}")
+    for low, high in ((0, 10), (10, 20), (20, 30), (30, 40), (40, 50), (50, 60), (60, 100)):
+        m = b & (said >= low / 100) & (said < high / 100 + (high == 100))
+        print(f"ROW ice record ({low}, {high}, {m.sum()}, {len(set(date[m]))}, {100 * y[m].mean():.0f}); said {100 * said[m].mean():.0f}")
+    freezing = (came & FREEZING) > 0
+    for words, k in (("by the model's air", rows[:, 7]), ("with airports", rows[:, 8])):
+        for name, m in (("before July 2024", ~late), ("since", late)):
+            print(f"ROW freezing rain within 3 hours of an onset, type {words}, {name}: {((k == 1) & freezing & m).sum()} found, {((k != 1) & freezing & m).sum()} missed, "
+                  f"{((k == 1) & ~freezing & m).sum()} false alarms")
+    air, wet = rows[:, 16], rows[:, 17]
+    with np.errstate(invalid="ignore"):
+        wide = (air - wet >= 2) & (air >= -1) & (air <= 12) & (wet <= 2.5)
+        for n, h in enumerate((1, 2, 3)):
+            part = ((air - rows[:, 18 + n]) / (air - wet))[wide & np.isfinite(rows[:, 18 + n])]
+            print(f"ROW cooling toward the wet bulb after {h} h, where 2 C or more apart: {len(part)} cases, median {np.median(part):.2f}, middle half {np.quantile(part, 0.25):.2f} to {np.quantile(part, 0.75):.2f}")
 
 
 def _read(folder, name, t):

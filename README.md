@@ -93,9 +93,11 @@ gradually to the High-Resolution Rapid Refresh (HRRR), NOAA's hourly 3 km model.
 - Draw the echo motion, steering wind or propagation as arrows, and rising air, Q-vector forcing or
   frontogenesis as lines.
 - **At the ground** shows what is left of the echoes after the fall, as rain, freezing rain, sleet or snow, now and ahead. Stripes mark
-  echoes that dry air below probably evaporates first. A dashed line marks where the air is above freezing but evaporation could cool it to
-  freezing, so that rain could turn to ice or snow. "Weakest echo that lands" draws, in dBZ, how strong an echo must be to survive the fall.
-- With a place chosen, it says when precipitation would reach the ground rather than only pass overhead, as what, and whether to watch for ice.
+  echoes that dry air below probably evaporates first. Inside a dashed line, rain that begins has a 30% chance
+  or more of turning to snow, sleet or freezing rain within 3 hours, as evaporation cools the air. "Weakest echo that lands" draws, in dBZ, how strong an echo must be to survive the fall.
+- With a place chosen, it says when precipitation would reach the ground rather than only pass overhead, as what, and the chance of ice or snow, with how
+  often such chances came true.
+- Temperatures near the ground are the model's, corrected by the latest readings of some 2,000 airports.
 - "An hour ago" shows how well the method did here in the last hour, against leaving the echoes in place.
 
 ![The ice storm of 6 February 2025 at the ground: snow over New York, sleet and freezing rain over Pennsylvania, rain to the south, and stripes where echoes probably evaporate first.](docs/images/ground.jpg)
@@ -132,6 +134,7 @@ it says so.
 | Multi-Radar Multi-Sensor mosaics (MRMS) | Radar | The last 2 hours |
 | High-Resolution Rapid Refresh (HRRR) | Radar | 12 hours |
 | Rapid Refresh (RAP) | Radar: the air below the echoes | 12 hours |
+| Airport readings, from the Aviation Weather Center | Radar: temperature near the ground | Latest |
 
 Regions: `CONUS` (the lower 48), `NORTHEAST`, `SOUTHEAST`, `MIDWEST`, `SOUTH_CENTRAL`, `WEST`.
 
@@ -232,11 +235,16 @@ Each claim in the app gives its number of storms and the date its record runs to
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-ground-dark.svg">
-  <img src="docs/images/trust-ground-light.svg" alt="Left: share of right calls on whether an echo reaches the ground, now to 6 hours ahead. At the airport itself the app goes from 83 to 70 percent and echo strength alone from 72 to 62; within 40 km and an hour, 95 to 91 against 87 to 84. Right: chances said against how often they came true, close to the diagonal." width="760">
+  <img src="docs/images/trust-ground-light.svg" alt="Left: share of right calls on whether an echo reaches the ground, now to 6 hours ahead. At the airport itself the app goes from 83 to 70 percent and echo strength alone from 72 to 62; within 40 km and an hour, 97 to 91 against 91 to 84. Right: chances said against how often they came true, close to the diagonal." width="760">
 </picture>
 
-Of 1,233 airports marked for rain turning to ice, on 273 dates, 45% had snow, sleet or freezing rain within 3 hours, mostly snow.
-Where rain was expected either way, 22% of 3,960 did.
+**When rain could turn to ice or snow, a chance of 30% or more finds about half of the cases, and about half of these calls come true.
+The first version found a fifth. Airport readings add a little; they mostly cut false calls of freezing rain, which stay too common.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-ice-dark.svg">
+  <img src="docs/images/trust-ice-light.svg" alt="Left: chances of ice or snow said against how often they came true, close to the diagonal. Right: calls of 30 percent or more came true 49 percent of the time and found 54 percent of cases, against 43 and 21 percent for the first version's yes or no." width="760">
+</picture>
 
 ### Trends
 

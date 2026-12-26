@@ -94,9 +94,23 @@ def test_the_demand_is_the_water_that_saturates_the_column():
 def test_evaporation_turns_rain_to_ice():
     dam, cold, moist = (COLUMNS[k] for k in ("damming", "dry cold", "moist"))
     names = lambda c, x: B.KINDS[int(B.kinds(c, x)[0])]  # noqa: E731
-    assert names(dam, 0) == "rain" and names(dam, 1) == "freezing rain" and B.turns_to_ice(dam)[0]
-    assert names(cold, 0) == "rain" and names(cold, 1) == "snow" and B.turns_to_ice(cold)[0]
-    assert names(moist, 0) == names(moist, 1) == "rain" and not B.turns_to_ice(moist)[0]
+    assert names(dam, 0) == "rain" and names(dam, 1) == "freezing rain"
+    assert names(cold, 0) == "rain" and names(cold, 1) == "snow"
+    assert names(moist, 0) == names(moist, 1) == "rain"
+    chance = {k: float(B.chance_of_ice(c)[0]) for k, c in COLUMNS.items()}
+    # Under a warm nose about a fifth turned on past dates, fewer than the wet bulb alone suggests.
+    assert chance["dry cold"] > 0.4 > chance["damming"] > 0.15 and chance["moist"] < 0.05 and chance["desert"] < 0.01
+
+
+def test_airports_move_the_chance_of_ice_and_the_type():
+    dam = COLUMNS["damming"]
+    colder, warmer = (float(B.chance_of_ice(dam, np.array([[d], [d]]))[0]) for d in (-1.5, 1.5))
+    assert colder > float(B.chance_of_ice(dam, np.zeros((2, 1)))[0]) > warmer
+    # Not where it is too cold for rain to begin with.
+    assert np.isnan(B.chance_of_ice(B.examine(sounding(-3, -4, ([0, 9000], [-3, -50]), ([0, 9000], [90, 80])))))[0]
+    up = B.shifted(dam, np.array([4.0]), np.array([5.0]))
+    assert B.KINDS[int(B.kinds(up)[0])] == "rain" and up.cooled[3, 0] <= up.now[3, 0]
+    assert dam.now[3, 0] == pytest.approx(1.5, abs=0.01)  # the original is left alone
 
 
 def test_types_agree_with_the_day_view():

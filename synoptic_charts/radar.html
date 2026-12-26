@@ -114,8 +114,9 @@ const showing = () => state.kind === "ground" ? data.ground ? "ground" : "radar"
 function under(dbz, x, y) {
   if (dbz < 10) return "No echo";
   const g = data.ground, [lat, lon] = chart.ground(x, y), share = chart.sample(g.lands[at], lat, lon, g.grid), [i, j] = chart.cell(lat, lon, g.grid);
+  const turn = g.ice[at] ? chart.sample(g.ice[at], lat, lon, g.grid) : 0;
   const kind = g.kinds[g.kind[at].raw[Math.round(j) * g.grid.columns + Math.round(i)]];
-  return Math.round(dbz) + " dBZ" + (kind && Number.isFinite(share) ? " · " + kind + " · " + Math.round(share) + "% likely to land" : "");
+  return Math.round(dbz) + " dBZ" + (kind && Number.isFinite(share) ? " · " + kind + " · " + Math.round(share) + "% likely to land" : "") + (turn >= 5 ? " · if rain begins, " + 5 * Math.round(turn / 5) + "% chance of ice or snow" : "");
 }
 // Single echo areas are followed for 3 hours; after that they have changed too much to be the same ones.
 const FOLLOWED = 180, step = () => Math.min(18, Math.max(0, Math.round(frame().minutes / 10))), followed = () => frame().minutes >= 0 && frame().minutes <= FOLLOWED;
@@ -137,7 +138,7 @@ function sheet() {
     lines.push(...made);
   }
   const arrows = state.arrows && data.arrows[state.arrows];
-  if (ground && g.ice[at]) { g.made = g.made || {}; lines.push(g.made[at] = g.made[at] || {data: g.ice[at], grid: g.grid, values: [50], color: ICE, width: 2.6, dashed: true, name: "rain to ice"}); }
+  if (ground && g.ice[at]) { g.made = g.made || {}; lines.push(g.made[at] = g.made[at] || {data: g.ice[at], grid: g.grid, values: [g.ice_shown], color: ICE, width: 2.6, dashed: true, name: g.ice_shown + "% ice"}); }
   // Pale where the chance of 20 dBZ is small. The chances themselves are not faded.
   const veil = state.fade && ahead() && !chance ? {data: data.chances["20"][n], grid: data.chance_grid} : null;
   return {title: "Radar", veil, grid: chance ? data.chance_grid : data.grid, fields: {shown: chance ? data.chances[kind][n] : f},
@@ -165,7 +166,7 @@ function draw() {
   const key = [];
   const item = (color, dashed, words) => { const s = make("span"), i = make("i"); i.style.borderColor = color; if (dashed) i.style.borderTopStyle = "dashed"; s.append(i, words); key.push(s); };
   if (state.lines === "weakest" && data.ground) item(DRY, false, "Weakest echo that reaches the ground through the air below, dBZ");
-  if (ground && data.ground.ice[at]) item(ICE, true, "Rain could turn to ice or snow: above freezing now, but evaporation could cool it to freezing");
+  if (ground && data.ground.ice[at]) item(ICE, true, "Rain beginning here has a " + data.ground.ice_shown + "% chance or more of turning to snow, sleet or freezing rain within 3 hours");
   if (LIFT[state.lines]) { const [up, down, unit, step] = LIFT[state.lines]; item(UP, false, up + ", " + step + " and more " + unit); item(DOWN, true, down); }
   if (state.arrows) key.push(make("span", {motion: "Arrows: measured motion of the echoes now", steering: "Arrows: mean wind from 850 to 300 mb now", propagation: "Arrows: echo motion less steering wind, now, drawn 1.7 times longer"}[state.arrows]));
   el("key").replaceChildren(...key);
@@ -264,7 +265,7 @@ function landing() {
   const lands = g.lands.slice(now), kind = g.kind.slice(now), dbz = data.place.dbz.slice(now), falls = lands.map(v => v !== null && v >= 50), echo = dbz.map(v => v !== null && v >= 20);
   const t = n => { const loose = when[n].minutes > FOLLOWED ? 30 : 10; return clock(Math.round(new Date(when[n].at) / (loose * 6e4)) * loose * 6e4); };
   const nearest = m => g.air.reduce((best, a) => Math.abs(a.minutes - m) < Math.abs(best.minutes - m) ? a : best), air = nearest(0), names = data.ground.kinds;
-  out.air = "Air at 2 m now: " + air.air + ", wet bulb " + air.wet + "." + (air.demand >= 0.3 ? " It would take " + air.demand + " mm of evaporation to bring the lowest 3 km to its wet bulb." : "");
+  out.air = (data.ground.airports ? "Air at 2 m now, by the model and airports: " : "Air at 2 m now, by the model: ") + air.air + ", wet bulb " + air.wet + "." + (air.demand >= 0.3 ? " It would take " + air.demand + " mm of evaporation to bring the lowest 3 km to its wet bulb." : "");
   const first = falls.indexOf(true), comes = echo.indexOf(true);
   if (first < 0 && comes < 0) return out;
   const passes = n => { const w = nearest(when[n].minutes).weakest; return w >= 10 && w > dbz[n] - 8 ? " Only echoes stronger than about " + w + " dBZ would survive the fall." : ""; };
@@ -280,9 +281,12 @@ function landing() {
     for (let n = first + 1; n < falls.length && turns.length < 2; n++) if (falls[n] && kind[n] !== was && (n + 1 >= falls.length || kind[n + 1] === kind[n])) { turns.push(names[kind[n]] + " about " + t(n)); was = kind[n]; }
     out.landing = begins + (turns.length ? ", turning to " + turns.join(", then ") : "") + ".";
   }
-  const start = Math.max(0, first < 0 ? comes : first), then = nearest(when[start].minutes), [count, dates, share] = g.past;
-  if (then.cools) out.cooling = "Watch for ice: rain could turn to snow, sleet or freezing rain. The air is " + then.air + (when[start].minutes ? " about " + t(start) : "") + ", above freezing, but evaporation could cool it to " + then.wet
-    + ". Of " + count.toLocaleString() + " past cases like this at airports, on " + dates + " dates, " + share + "% had one of these within 3 hours, mostly snow. Where rain was expected even after cooling, " + g.usual + "% did.";
+  const start = Math.max(0, first < 0 ? comes : first), then = nearest(when[start].minutes);
+  if (then.ice !== null && then.ice >= g.shown) {
+    const [low, high, count, dates, share] = g.record.find(r => then.ice < r[1]) || g.record[g.record.length - 1];
+    out.cooling = "Watch for ice: the air " + (when[start].minutes ? "about " + t(start) : "now") + " would give rain as it is, but evaporation could cool it from " + then.air + " toward " + then.wet
+      + ". The chance of snow, sleet or freezing rain within 3 hours of the first precipitation is about " + then.ice + "%. On past dates kept for testing, this happened in " + share + "% of " + count.toLocaleString() + " cases given " + low + " to " + high + "%, on " + dates + " dates.";
+  }
   return out;
 }
 // Chances against time: light for 20 dBZ, dark for 35.
@@ -296,7 +300,7 @@ function strip() {
     const known = when.map((f, i) => [X(f.minutes), p[name][i]]).filter(q => q[1] !== null);
     if (known.length > 1) parts.push(svg("polygon", {points: [[known[0][0], 0], ...known, [known[known.length - 1][0], 0]].map(([x, v]) => x.toFixed(1) + "," + Y(v).toFixed(1)).join(" "), fill: color}));
   }
-  for (let h = most > 200 ? 3 : 1; h * 60 <= most; h += most > 200 ? 3 : 1) parts.push(svg("text", {x: X(h * 60), y: T + H + 16, "text-anchor": h * 60 === most ? "end" : "middle"}, clock(Date.parse(data.time) + h * 36e5)));
+  for (let h = most > 200 ? 3 : 1; h * 60 <= most - (most > 200 ? 60 : 0); h += most > 200 ? 3 : 1) parts.push(svg("text", {x: X(h * 60), y: T + H + 16, "text-anchor": h * 60 === most ? "end" : "middle"}, clock(Date.parse(data.time) + h * 36e5)));
   if (ahead()) parts.push(svg("line", {x1: X(frame().minutes), x2: X(frame().minutes), y1: T, y2: T + H, stroke: "#0b0b0b", "stroke-width": 1.5}));
   const hit = svg("rect", {x: L, y: T, width: W - L, height: H, fill: "transparent"}); hit.style.cursor = "pointer";
   hit.onclick = e => { const b = el("strip").getBoundingClientRect(), m = ((e.clientX - b.left) / b.width * W - L) / (W - L - 16) * most; stop(); go(now + 1 + when.reduce((best, f, i) => Math.abs(f.minutes - m) < Math.abs(when[best].minutes - m) ? i : best, 0)); };
@@ -340,7 +344,7 @@ function use(found, projection, where, same) {
   el("checked").hidden = !data.check;
   if (data.check) el("check").textContent = "Echoes carried from an hour ago, with only what was known then, have " + data.check.forecast + "% overlap with what radar shows here now. Leaving the echoes where they were has " + data.check.still + "%. The HRRR is not part of this check.";
   const run = data.cycle;
-  el("source").textContent = "Radar from " + clock(data.time) + " (" + utc(data.time) + "). Wind from the GFS run of " + run.slice(8) + " UTC. " + (data.hrrr ? "HRRR run of " + utc(data.hrrr) + ". " : "") + (data.ground ? "Air below the echoes from the Rapid Refresh model run of " + utc(data.ground.run) + "." : "What reaches the ground is not known: the Rapid Refresh model could not be reached.");
+  el("source").textContent = "Radar from " + clock(data.time) + " (" + utc(data.time) + "). Wind from the GFS run of " + run.slice(8) + " UTC. " + (data.hrrr ? "HRRR run of " + utc(data.hrrr) + ". " : "") + (data.ground ? "Air below the echoes from the Rapid Refresh model run of " + utc(data.ground.run) + (data.ground.airports ? ", with temperatures from " + data.ground.airports[0].toLocaleString() + " airports up to " + clock(data.ground.airports[1]) : "") + "." : "What reaches the ground is not known: the Rapid Refresh model could not be reached.");
   list(); draw();
 }
 
