@@ -6,7 +6,8 @@
 A forecast is taken every 30 hours from April 2021 to December 2026, so that all four hours of the day are met
 equally. At each, every numbered storm in the world of 34 kt or more is a case, if there is a track to follow
 for a day: the official one, or else that of the American model (GFS). The sea, air and shear along it come from
-the GFS run of the same hour. What then happened is the wind analyzed at the time by the responsible center, not
+the GFS run of the same hour. From early 2026 the files for most oceans no longer hold the GFS track; there the
+control run of its ensemble (AC00) is followed. What then happened is the wind analyzed at the time by the responsible center, not
 the later best track, since only the former is public for all oceans in one place.
 
 Nothing is scored here. ``intensity.py`` does that from the saved table, without downloading anything.
@@ -31,7 +32,7 @@ CYCLES = [datetime(2021, 4, 1) + timedelta(hours=30 * k) for k in range(1670)]  
 LEADS = list(range(12, 121, 12))
 SOURCES = {"official": ("OFCL",), "CHIPS": ("CHIP",), "GFS": ("AVNO", "AVNX"), "HAFS-A": ("HFSA",), "HWRF": ("HWRF",), "COAMPS-TC": ("CTCX",),
            "SHIPS with land": ("DSHP",), "LGEM": ("LGEM",), "climate and persistence": ("OCD5",)}
-USED = {"CARQ", "OFCL", "AVNO", "AVNX", *(n for names in SOURCES.values() for n in names)}
+USED = {"CARQ", "OFCL", "AVNO", "AVNX", "AC00", *(n for names in SOURCES.values() for n in names)}
 
 
 def candidates(first: datetime, last: datetime):
@@ -80,6 +81,7 @@ def rounded(values, digits=1):
 
 def one_case(code, name, lines, cycle, air, land):
     """Everything about one storm at one time, or why it is left out."""
+    from synoptic_charts.data.fields import DataFetchError
     from synoptic_charts.mixing import KNOTS
     from synoptic_charts.tropics import scene, storms
 
@@ -91,7 +93,13 @@ def one_case(code, name, lines, cycle, air, land):
         return None
     if storm.now.kind in ("EX", "LO", "WV", "DB", "PT"):
         return None
-    who, fixes = scene.choose_track(storm, {}, cycle)
+    try:
+        who, fixes = scene.choose_track(storm, {}, cycle)
+    except DataFetchError:
+        ahead = storm.members.get("AC00", [])
+        if not ahead or ahead[-1].time < cycle + timedelta(hours=24):
+            raise
+        who, fixes = "GFS ensemble control", storms.join(storm.now, ahead)
     track = storms.make_track(fixes, cycle, storm.now.lon)
     fields = scene.Fields(cycle, {}, air, land)
     path, met, at = scene.meet([track], 0.0, fields)[0]

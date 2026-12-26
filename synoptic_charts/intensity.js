@@ -1,24 +1,25 @@
 // The intensity model of tropics/intensity.py, for the what-if sliders. The tests hold the two together.
 (function (root) {
 "use strict";
-const DRAG = 1.2e-3, DEPTH = 1400, EFFICIENCY = 0.33, KAPPA = 0.1, VENTILATION = 2.2, BETA = 1 - EFFICIENCY - KAPPA, RATE = DRAG / (2 * DEPTH), STEP = 600, WEAKEST = 5, LAND_DRAG = 2;
+const DRAG = 1.2e-3, DEPTH = 1400, EFFICIENCY = 0.33, KAPPA = 0.1, BETA = 1 - EFFICIENCY - KAPPA, RATE = DRAG / (2 * DEPTH), STEP = 600, WEAKEST = 5, LAND_DRAG = 2, USUAL_DEFICIT = 0.6, MET = ["potential", "shear", "motion", "land", "layer", "cooling", "deficit"];
 const between = (x, xs, ys) => {
   if (x <= xs[0]) return ys[0];
   for (let i = 1; i < xs.length; i++) if (x <= xs[i]) return ys[i - 1] + (ys[i] - ys[i - 1]) * (x - xs[i - 1]) / (xs[i] - xs[i - 1]);
   return ys[ys.length - 1];
 };
-const ocean = (potential, wind, motion, layer, stratification) => 1 - 0.87 * Math.exp(-0.01 * stratification ** -0.4 * layer * Math.max(motion, 0) * potential / Math.max(wind, WEAKEST));
+const ocean = (wind, here, set) => 1 - 0.87 * Math.exp(-set.stirring * 0.01 * here.cooling ** -0.4 * here.layer * Math.max(here.motion, 0) * set.potential * here.potential / Math.max(wind, WEAKEST));
 
-// path: {hours, potential, shear, motion, land, layer, stratification}. Gives {hours, wind, moisture}, every 10 minutes.
+// path: {hours, potential, shear, motion, land, layer, cooling, deficit, settings}. Gives {hours, wind, moisture}, every 10 minutes.
 function simulate(path, wind, moisture) {
   const start = path.hours[0], n = Math.round((path.hours[path.hours.length - 1] - start) * 3600 / STEP);
   let v = Math.max(wind, WEAKEST), m = Math.max(0, Math.min(1, moisture));
   const out = {hours: [start], wind: [v], moisture: [m]};
-  const meet = k => { const h = start + k * STEP / 7200, at = name => between(h, path.hours, path[name]); return {potential: at("potential"), shear: at("shear"), motion: at("motion"), land: at("land")}; };
+  const meet = k => { const h = start + k * STEP / 7200, at = name => between(h, path.hours, path[name]); return Object.fromEntries(MET.map(name => [name, at(name)])); }, set = path.settings;
   const slope = (v, m, here) => {
     v = Math.max(v, WEAKEST); m = Math.max(0, Math.min(1, m));
-    const vp = here.potential * (1 - here.land), a = ocean(here.potential, v, here.motion, path.layer, path.stratification), cube = m ** 3;
-    return [RATE * (a * BETA * vp * vp * cube - (1 + (LAND_DRAG - 1) * here.land) * (1 - (EFFICIENCY + a * KAPPA) * cube) * v * v), RATE * ((1 - m) * v - VENTILATION * here.shear * m)];
+    const vp = set.potential * here.potential * (1 - here.land), a = ocean(v, here, set), cube = m ** 3, rate = RATE * set.pace;
+    const dry = set.ventilation * here.shear * (Math.max(here.deficit, 0.05) / USUAL_DEFICIT) ** set.dryness;
+    return [rate * (a * BETA * vp * vp * cube - (1 + (LAND_DRAG - 1) * here.land) * (1 - (EFFICIENCY + a * KAPPA) * cube) * v * v), rate * ((1 - m) * v - dry * m)];
   };
   for (let k = 0, c = meet(0); k < n; k++) {
     const a = c, b = meet(2 * k + 1); c = meet(2 * k + 2);

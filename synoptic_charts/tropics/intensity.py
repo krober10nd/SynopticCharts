@@ -26,10 +26,9 @@ DRAG = 1.2e-3
 DEPTH_M = 1400.0  # of the boundary layer
 EFFICIENCY = 0.33  # (sea - outflow) / sea
 KAPPA = 0.1
-VENTILATION = 2.2
 BETA = 1 - EFFICIENCY - KAPPA
 RATE = DRAG / (2 * DEPTH_M)  # per m
-# A usual tropical ocean. The paper takes these from a monthly climatology, which is not in yet.
+# A usual tropical ocean, for where none is given.
 LAYER_M, STRATIFICATION = 40.0, 10.0  # depth of the mixed layer; cooling below it, K per 100 m
 STEP_S = 600.0
 WEAKEST = 5.0  # m/s
@@ -37,19 +36,39 @@ LAND_DRAG = 2.0  # times the drag over water
 
 
 @dataclass(frozen=True)
+class Settings:
+    """What the equations leave to be chosen. The defaults are the paper's."""
+
+    ventilation: float = 2.2  # how much dry air shear brings in
+    potential: float = 1.0  # times the potential intensity at 10 m
+    pace: float = 1.0  # times Cd / 2h, for both equations
+    stirring: float = 1.0  # times the exponent of alpha: above one, less cold water comes up
+    dryness: float = 0.0  # 0: shear counts alike everywhere; 1: in proportion to the entropy deficit of the air at 600 mb
+
+
+PUBLISHED = Settings()
+SETTINGS = PUBLISHED
+USUAL_DEFICIT = 0.6
+
+
+@dataclass(frozen=True)
 class Path:
-    """What a storm meets, at given hours."""
+    """What a storm meets, at given hours. The ocean and the dryness of the air may be one value or one for each hour."""
 
     hours: np.ndarray
     potential: np.ndarray  # m/s at 10 m
     shear: np.ndarray  # m/s
     motion: np.ndarray  # m/s
     land: np.ndarray  # share of land under the center, 0 to 1
-    layer: float = LAYER_M
-    stratification: float = STRATIFICATION
+    layer: np.ndarray = LAYER_M  # m
+    cooling: np.ndarray = STRATIFICATION  # K per 100 m below the layer
+    deficit: np.ndarray = USUAL_DEFICIT
 
     def at(self, hour: float) -> Dict[str, float]:
-        return {k: float(np.interp(hour, self.hours, getattr(self, k))) for k in ("potential", "shear", "motion", "land")}
+        return {k: float(np.interp(hour, self.hours, np.broadcast_to(getattr(self, k), np.shape(self.hours)))) for k in MET}
+
+
+MET = ("potential", "shear", "motion", "land", "layer", "cooling", "deficit")
 
 
 class Run(NamedTuple):
@@ -58,40 +77,40 @@ class Run(NamedTuple):
     moisture: np.ndarray
 
 
-def ocean(potential, wind, motion, layer=LAYER_M, stratification=STRATIFICATION):
+def ocean(wind, here, settings: Settings = SETTINGS):
     """alpha: how much of the sea's heating is left after the storm has stirred it."""
-    z = 0.01 * stratification**-0.4 * layer * np.maximum(motion, 0) * potential / np.maximum(wind, WEAKEST)
-    return 1 - 0.87 * np.exp(-z)
+    z = 0.01 * here["cooling"] ** -0.4 * here["layer"] * np.maximum(here["motion"], 0) * settings.potential * here["potential"] / np.maximum(wind, WEAKEST)
+    return 1 - 0.87 * np.exp(-settings.stirring * z)
 
 
-def terms(wind, moisture, here: Dict[str, float], layer=LAYER_M, stratification=STRATIFICATION) -> Dict[str, float]:
+def shearing(here, settings: Settings = SETTINGS):
+    """What dries the core: ventilation times shear."""
+    return settings.ventilation * here["shear"] * (np.maximum(here["deficit"], 0.05) / USUAL_DEFICIT) ** settings.dryness
+
+
+def slopes(wind, moisture, here, settings: Settings = SETTINGS):
+    """Rates of change of wind and moisture, per second. Works on single values and on arrays."""
+    vp = settings.potential * here["potential"] * (1 - here["land"])
+    # Over land there is no water to stir.
+    a = ocean(wind, here, settings)
+    cube, drag, rate = moisture**3, 1 + (LAND_DRAG - 1) * here["land"], RATE * settings.pace
+    return (rate * (a * BETA * vp**2 * cube - drag * (1 - (EFFICIENCY + a * KAPPA) * cube) * wind**2),
+            rate * ((1 - moisture) * wind - shearing(here, settings) * moisture))
+
+
+def terms(wind, moisture, here: Dict[str, float], settings: Settings = SETTINGS) -> Dict[str, float]:
     """What strengthens and weakens a storm now, in m/s per hour. ``total`` is their sum.
 
     ``sea``: heating with a saturated core and no cooling of the sea, less friction. The rest are what is lost
     to cold water stirred up, to dry air in the core, and to land.
     """
-    vp = here["potential"]
-    a = ocean(vp, wind, here["motion"], layer, stratification)
-
-    def tendency(a, m, land):
-        drag = 1 + (LAND_DRAG - 1) * land
-        return RATE * (a * BETA * (vp * (1 - land)) ** 2 * m**3 - drag * (1 - (EFFICIENCY + a * KAPPA) * m**3) * wind**2) * 3600
-
-    whole, stirred, dried = tendency(1.0, 1.0, 0.0), tendency(a, 1.0, 0.0), tendency(a, moisture, 0.0)
-    total = tendency(a, moisture, here["land"])
+    sea = {**here, "land": 0.0}
+    still = {**sea, "motion": 1e6}  # so fast that no cold water reaches the core
+    whole, stirred, dried, total = (3600 * float(slopes(wind, m, h, settings)[0]) for m, h in ((1.0, still), (1.0, sea), (moisture, sea), (moisture, here)))
     return {"sea": whole, "cooling": stirred - whole, "dryness": dried - stirred, "land": total - dried, "total": total}
 
 
-def _slopes(wind, moisture, here, layer, stratification):
-    vp = here["potential"] * (1 - here["land"])
-    # Over land there is no water to stir.
-    a = ocean(here["potential"], wind, here["motion"], layer, stratification)
-    cube, drag = moisture**3, 1 + (LAND_DRAG - 1) * here["land"]
-    return (RATE * (a * BETA * vp**2 * cube - drag * (1 - (EFFICIENCY + a * KAPPA) * cube) * wind**2),
-            RATE * ((1 - moisture) * wind - VENTILATION * here["shear"] * moisture))
-
-
-def simulate(path: Path, wind: float, moisture: float, until: Optional[float] = None) -> Run:
+def simulate(path: Path, wind: float, moisture: float, until: Optional[float] = None, settings: Settings = SETTINGS) -> Run:
     """Follow a storm along its path, from the first hour, with fourth-order Runge-Kutta steps of 10 minutes."""
     start, end = float(path.hours[0]), float(path.hours[-1] if until is None else until)
     n = int(round((end - start) * 3600 / STEP_S))
@@ -100,7 +119,7 @@ def simulate(path: Path, wind: float, moisture: float, until: Optional[float] = 
     meets = [path.at(start + k * STEP_S / 7200) for k in range(2 * n + 1)]  # every half step
     for k in range(n):
         a, b, c = meets[2 * k : 2 * k + 3]
-        slope = lambda v, m, here: _slopes(max(v, WEAKEST), min(max(m, 0), 1), here, path.layer, path.stratification)  # noqa: E731
+        slope = lambda v, m, here: slopes(max(v, WEAKEST), min(max(m, 0), 1), here, settings)  # noqa: E731
         k1 = slope(v, m, a)
         k2 = slope(v + STEP_S / 2 * k1[0], m + STEP_S / 2 * k1[1], b)
         k3 = slope(v + STEP_S / 2 * k2[0], m + STEP_S / 2 * k2[1], b)
@@ -112,16 +131,16 @@ def simulate(path: Path, wind: float, moisture: float, until: Optional[float] = 
     return Run(start + np.arange(n + 1) * STEP_S / 3600, np.array(winds), np.array(wet))
 
 
-def moisture_from_change(wind: float, change: float, here: Dict[str, float], layer=LAYER_M, stratification=STRATIFICATION) -> float:
+def moisture_from_change(wind, change, here, settings: Settings = SETTINGS):
     """The core moisture that explains how fast the wind has been changing (m/s per hour).
 
     Moisture cannot be observed directly, so the recent past tells it, as in the paper's own tests.
     """
-    vp = here["potential"] * (1 - here["land"])
-    a = ocean(here["potential"], wind, here["motion"], layer, stratification)
+    vp = settings.potential * here["potential"] * (1 - here["land"])
+    a = ocean(wind, here, settings)
     drag = 1 + (LAND_DRAG - 1) * here["land"]
     gain = a * BETA * vp**2 + drag * (EFFICIENCY + a * KAPPA) * wind**2
-    return float(np.clip((change / 3600 / RATE + drag * wind**2) / gain, 0, 1) ** (1 / 3))
+    return np.clip((change / 3600 / (RATE * settings.pace) + drag * wind**2) / gain, 0, 1) ** (1 / 3)
 
 
 def moisture_from_humidity(humidity: float) -> float:
@@ -130,6 +149,6 @@ def moisture_from_humidity(humidity: float) -> float:
 
 
 def changed(path: Path, potential: float = 0.0, shear: float = 0.0, layer: Optional[float] = None) -> Path:
-    """The same path with every value shifted: a what-if."""
+    """The same path with every value shifted, and the mixed layer so many times as deep: a what-if."""
     return replace(path, potential=np.maximum(path.potential + potential, 0), shear=np.maximum(path.shear + shear, 0),
-                   layer=path.layer if layer is None else layer)
+                   layer=path.layer if layer is None else path.layer * layer)

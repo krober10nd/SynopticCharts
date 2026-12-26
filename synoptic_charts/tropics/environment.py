@@ -8,6 +8,8 @@ import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -116,11 +118,15 @@ def fetch_many(work, leads: Sequence[int], workers: int = 3) -> Dict[int, object
         DataFetchError: If not even the first is there.
     """
     def one(lead):
-        try:
-            return work(lead)
-        except DataFetchError as error:
-            logger.info(f"{lead} h: {error}")
-            return error
+        for last in (False, True):
+            try:
+                return work(lead)
+            except DataFetchError as error:
+                logger.info(f"{lead} h: {error}")
+                return error
+            except OSError as error:  # a dropped connection
+                if last:
+                    return DataFetchError(f"Download failed: {type(error).__name__}")
 
     with ThreadPoolExecutor(workers) as pool:
         found = dict(zip(leads, pool.map(one, leads)))
@@ -259,6 +265,20 @@ def surroundings(grids: Dict[int, Grid], points: Sequence[Tuple[int, float, floa
     east, north = a[-2] - a[-4], a[-1] - a[-3]
     return Surroundings(limit.wind, a[0], limit.outflow, np.hypot(east, north), np.degrees(np.arctan2(east, north)) % 360, np.clip(humidity, 0, 1), a[1],
                         entropy_deficit(a[0], t[levels.index(950)], ratio[levels.index(950)], t[k], ratio[k], a[1]))
+
+
+@lru_cache(maxsize=1)
+def _ocean() -> Tuple[np.ndarray, np.ndarray, float, float]:
+    with np.load(Path(__file__).parent.parent / "base" / "ocean.npz") as file:
+        return file["layer"].astype(float), file["cooling"] / 10.0, float(file["south"]), float(file["west"])
+
+
+def ocean_along(lat, lon, month: int) -> Tuple[np.ndarray, np.ndarray]:
+    """Usual depth of the mixed layer (m), and cooling below it (K per 100 m), in a month: World Ocean Atlas 2023."""
+    layer, cooling, south, west = _ocean()
+    i = np.clip(np.atleast_1d(np.asarray(lat, dtype=float)) - south, 0, layer.shape[1] - 1)
+    j = (np.atleast_1d(np.asarray(lon, dtype=float)) - west) % 360
+    return tuple(map_coordinates(np.concatenate([v[month - 1], v[month - 1][:, :1]], axis=1), [i, j], order=1) for v in (layer, cooling))
 
 
 def land_share(land: Grid, lat, lon, km: float = 30.0) -> np.ndarray:

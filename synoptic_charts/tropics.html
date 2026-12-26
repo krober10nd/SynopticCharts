@@ -235,9 +235,9 @@ function drawNumbers() {
 
 // ---- What if
 const LONG = {"HAFS-A": "HAFS: Hurricane Analysis and Forecast System, in two versions", "HAFS-B": "HAFS: Hurricane Analysis and Forecast System, in two versions", "COAMPS-TC": "COAMPS-TC: the U.S. Navy's Coupled Ocean/Atmosphere Mesoscale Prediction System for Tropical Cyclones", "SHIPS with land": "SHIPS: Statistical Hurricane Intensity Prediction Scheme", LGEM: "LGEM: Logistic Growth Equation Model"};
-const KNOBS = [["shear", "Shear", -20, 20, 1, 0, "kt"], ["potential", "Potential intensity", -40, 40, 2, 0, "kt"], ["wind", "Wind now", -20, 20, 1, 0, "kt"], ["moisture", "Core moisture now", 0, 1, 0.02, null, ""], ["layer", "Ocean mixed layer", 5, 150, 5, null, "m"]];
+const KNOBS = [["shear", "Shear", -20, 20, 1, 0, "kt"], ["potential", "Potential intensity", -40, 40, 2, 0, "kt"], ["wind", "Wind now", -20, 20, 1, 0, "kt"], ["moisture", "Core moisture now", 0, 1, 0.02, null, ""], ["layer", "Ocean mixed layer", 0.2, 4, 0.1, null, "times as deep"]];
 function knobs() {
-  change = {shear: 0, potential: 0, wind: 0, moisture: storm.begin.moisture, layer: storm.path.layer}; guess = null; el("answer").textContent = "";
+  change = {shear: 0, potential: 0, wind: 0, moisture: storm.begin.moisture, layer: 1}; guess = null; el("answer").textContent = "";
   el("sliders").replaceChildren(...KNOBS.map(([name, label, low, high, step, , unit]) => {
     const box = make("label"), n = make("b"), i = make("input"); i.type = "range"; i.min = low; i.max = high; i.step = step; i.value = change[name];
     const tell = () => { n.textContent = (low < 0 && change[name] > 0 ? "+" : "") + (step < 1 ? change[name].toFixed(2) : change[name]) + " " + unit; };
@@ -245,7 +245,7 @@ function knobs() {
   }));
 }
 function whatIf() {
-  const p = storm.path, shifted = {...p, shear: p.shear.map(v => Math.max(0, v + change.shear / KNOTS)), potential: p.potential.map(v => Math.max(0, v + change.potential / KNOTS)), layer: change.layer};
+  const p = storm.path, shifted = {...p, shear: p.shear.map(v => Math.max(0, v + change.shear / KNOTS)), potential: p.potential.map(v => Math.max(0, v + change.potential / KNOTS)), layer: p.layer.map(v => v * change.layer)};
   const run = Intensity.simulate(shifted, storm.begin.wind + change.wind / KNOTS, change.moisture), fast = storm.series.fast;
   guess = fast.hours.map((h, i) => [h, (run.wind[Math.min(run.wind.length - 1, Math.round((h - run.hours[0]) * 6))] + storm.added[i]) * KNOTS]);
   drawStrength();
@@ -271,8 +271,8 @@ function drawBudget() {
   root.append(svg("polyline", {points: b.hours.map((h, i) => (L + wide * (i + 0.5)).toFixed(1) + "," + Y(b.total[i]).toFixed(1)).join(" "), fill: "none", stroke: "#fff", "stroke-width": 4.5, "pointer-events": "none"}), svg("polyline", {points: b.hours.map((h, i) => (L + wide * (i + 0.5)).toFixed(1) + "," + Y(b.total[i]).toFixed(1)).join(" "), fill: "none", stroke: "#0b0b0b", "stroke-width": 2, "pointer-events": "none"}));
   el("budget").replaceChildren(root, tip); key(el("budgetkey"), [...PARTS.map(([, name, color]) => [name, color, false, true]), ["Together", "#0b0b0b"]]);
   el("budgetnote").textContent = "Change in wind, kt per hour, at the strength the intensity model has then.";
-  const m = storm.met, t = make("table"), head = make("tr"); head.append(...["Along the track", "Sea °C", "Potential kt", "Shear kt", "Toward", "Humidity 600 mb"].map(v => make("th", v))); t.append(head);
-  m.hours.forEach((h, i) => { const r = make("tr"); r.append(...[utc(time(h)), m.sea[i] === null ? "" : m.sea[i].toFixed(1), m.potential[i] ?? "", m.shear[i], m.toward[i], m.humidity[i] === null ? "" : m.humidity[i] + "%"].map(v => make("td", v))); t.append(r); });
+  const m = storm.met, t = make("table"), head = make("tr"); head.append(...["Along the track", "Sea °C", "Potential kt", "Shear kt", "Toward", "Humidity 600 mb", "Mixed layer m"].map(v => make("th", v))); t.append(head);
+  m.hours.forEach((h, i) => { const r = make("tr"); r.append(...[utc(time(h)), m.sea[i] === null ? "" : m.sea[i].toFixed(1), m.potential[i] ?? "", m.shear[i], m.toward[i], m.humidity[i] === null ? "" : m.humidity[i] + "%", m.layer[i]].map(v => make("td", v))); t.append(r); });
   el("met").replaceChildren(t);
 }
 function drawMatters() {

@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -143,6 +144,13 @@ def test_storms_weaken_inland_as_observed(wind):
     for hour in (6, 12, 24):
         observed = 13.75 + (0.9 * wind - 13.75) * np.exp(-0.095 * hour)
         assert np.interp(hour, run.hours, run.wind) == pytest.approx(observed, abs=5)
+
+
+def test_the_ocean_under_the_storms():
+    layer, cooling = around.ocean_along([24, 15, -17], [-90, -107, 70], 9)
+    assert 25 < layer[0] < 60 and 15 < layer[1] < 35 and 40 < layer[2] < 130  # Gulf, eastern Pacific, southern winter
+    assert cooling[1] > 1.4 * cooling[0]
+    np.testing.assert_allclose(around.ocean_along([10], [179.9], 1), around.ocean_along([10], [-180.1], 1))
 
 
 def test_more_shear_and_slower_motion_weaken():
@@ -349,6 +357,15 @@ def test_a_run_still_being_published_ends_where_its_files_do():
         return lead
 
     assert around.fetch_many(work, [0, 12, 24, 36, 48]) == {0: 0, 12: 12, 24: 24}
+    tried = []
+
+    def shaky(lead):
+        tried.append(lead)
+        if tried.count(lead) < (2 if lead < 24 else 9):
+            raise ConnectionResetError("dropped")
+        return lead
+
+    assert around.fetch_many(shaky, [0, 12, 24]) == {0: 0, 12: 12}  # tried twice each
     with pytest.raises(DataFetchError):
         around.fetch_many(work, [36, 48])
 
@@ -449,7 +466,10 @@ def node(module, script, data):
 def test_the_what_if_is_the_same_model(result):
     p = result[0]["path"]
     start = result[0]["begin"]
-    mine = fast.simulate(fast.Path(*(np.array(p[k]) for k in ("hours", "potential", "shear", "motion", "land")), p["layer"], p["stratification"]), start["wind"], start["moisture"])
+    assert p["settings"] == asdict(fast.SETTINGS)
+    settings = fast.Settings(1.1, 1.2, 1.4, 1.5, 0.7)  # none of them neutral
+    mine = fast.simulate(fast.Path(*(np.array(p[k]) for k in ("hours", *fast.MET))), start["wind"], start["moisture"], settings=settings)
+    p = {**p, "settings": asdict(settings)}
     theirs = node("intensity.js", "console.log(JSON.stringify(M.simulate(D.path, D.wind, D.moisture)))", {"path": p, "wind": start["wind"], "moisture": start["moisture"]})
     np.testing.assert_allclose(theirs["wind"], mine.wind, rtol=1e-9)
     np.testing.assert_allclose(theirs["moisture"], mine.moisture, rtol=1e-9)

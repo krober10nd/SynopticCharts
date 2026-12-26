@@ -8,7 +8,7 @@ import base64
 import gzip
 import json
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -102,9 +102,16 @@ def meet(tracks: Sequence[Track], start: float, fields: Fields) -> List[Tuple[fa
         known = np.isfinite(potential)
         # Where there is no sea near, the last value stands: land takes care of the rest.
         filled = np.interp(mine, np.array(mine)[known], potential[known]) if known.any() else np.zeros(len(mine))
-        out.append((fast.Path(hours, np.interp(hours, mine, filled), np.interp(hours, mine, part.shear),
-                              np.array([np.hypot(*track.motion(h)) for h in hours]), around.land_share(fields.land, lat, lon)), part, np.array(mine)))
+        layer, cooling = around.ocean_along(lat, lon, fields.cycle.month)
+        out.append((fast.Path(hours, np.interp(hours, mine, filled), np.interp(hours, mine, part.shear), np.array([np.hypot(*track.motion(h)) for h in hours]),
+                              around.land_share(fields.land, lat, lon), layer, cooling, np.interp(hours, mine, _known(part.deficit))), part, np.array(mine)))
     return out
+
+
+def _known(values, otherwise: float = fast.USUAL_DEFICIT) -> np.ndarray:
+    """Gaps, where there is no sea near, filled along the track."""
+    good = np.isfinite(values)
+    return np.interp(np.arange(values.size), np.flatnonzero(good), values[good]) if good.any() else np.full(values.size, otherwise)
 
 
 def run_fast(storm: Storm, track: Track, path: fast.Path, humidity: float) -> Tuple[fast.Run, np.ndarray, dict]:
@@ -117,7 +124,7 @@ def run_fast(storm: Storm, track: Track, path: fast.Path, humidity: float) -> Tu
     if change is None:
         wet, how = fast.moisture_from_humidity(humidity), "humidity"
     else:
-        wet, how = fast.moisture_from_change(circling, change, path.at(start)), "past"
+        wet, how = float(fast.moisture_from_change(circling, change, path.at(start))), "past"
     run = fast.simulate(path, circling, wet)
     return run, run.wind + _added(track, run.hours, strongest - circling), {"wind": circling, "moisture": wet, "how": how, "change": change}
 
@@ -269,7 +276,7 @@ def what_matters(path: fast.Path, begin: dict, run: fast.Run) -> dict:
                                                                    for k, d in (("low", -0.1), ("high", 0.1))}},
         {"name": "Wind now", "by": "5 kt less or more", **{k: at(fast.simulate(path, begin["wind"] + d / KNOTS, begin["moisture"], end)) - base
                                                            for k, d in (("low", -5), ("high", 5))}},
-        {"name": "Ocean mixed layer", "by": "half or twice as deep", "low": moved(layer=0.5 * path.layer), "high": moved(layer=2 * path.layer)},
+        {"name": "Ocean mixed layer", "by": "half or twice as deep", "low": moved(layer=0.5), "high": moved(layer=2.0)},
     ]
     for f in found:
         f["low"], f["high"] = round(f["low"], 1), round(f["high"], 1)
@@ -338,12 +345,12 @@ def work_out(storm: Storm, fields: Fields) -> dict:
     # What the storm meets, and what each part does to it.
     every = np.arange(run.hours[0], run.hours[-1] + 0.1, 6.0)
     budget: Dict[str, list] = {"hours": _list(every, 2)}
-    parts = [fast.terms(float(np.interp(h, run.hours, run.wind)), float(np.interp(h, run.hours, run.moisture)), path.at(h), path.layer, path.stratification) for h in every]
+    parts = [fast.terms(float(np.interp(h, run.hours, run.wind)), float(np.interp(h, run.hours, run.moisture)), path.at(h)) for h in every]
     for name in ("sea", "cooling", "dryness", "land", "total"):
         budget[name] = _list([p[name] * KNOTS for p in parts], 2)
     mine = at <= track.hours[-1] + 0.1
     met_with = {"hours": _list(at[mine], 0), "potential": _list(sampled.potential[mine] * KNOTS, 0), "shear": _list(sampled.shear[mine] * KNOTS, 0),
-                "toward": [compass(d) for d in sampled.shear_toward[mine]], "sea": _list(sampled.sea[mine] - 273.15), "humidity": _list(100 * sampled.humidity[mine], 0),
+                "toward": [compass(d) for d in sampled.shear_toward[mine]], "sea": _list(sampled.sea[mine] - 273.15), "humidity": _list(100 * sampled.humidity[mine], 0), "layer": _list(np.interp(at[mine], path.hours, path.layer), 0),
                 "outflow": _list(sampled.outflow[mine] - 273.15, 0)}
 
     # The wind: as strong as the official forecast says where there is one, then as CHIPS does, which has been used in
@@ -390,7 +397,7 @@ def work_out(storm: Storm, fields: Fields) -> dict:
         "series": series, "plume": plume,
         "members": [{"lat": _list(t.lat, 2), "lon": _list(t.lon, 2), "hours": _list(t.hours, 1)} for t in members.values()],
         "path": {"hours": _list(path.hours, 2), "potential": _list(path.potential, 2), "shear": _list(path.shear, 2), "motion": _list(path.motion, 2),
-                 "land": _list(path.land, 3), "layer": path.layer, "stratification": path.stratification},
+                 "land": _list(path.land, 3), "layer": _list(path.layer), "cooling": _list(path.cooling), "deficit": _list(path.deficit, 3), "settings": asdict(fast.SETTINGS)},
         "begin": {"wind": round(begin["wind"], 3), "moisture": round(begin["moisture"], 4), "how": begin["how"], "change": begin["change"] and round(begin["change"] * KNOTS * 12)},
         "added": _list(strongest[six] - run.wind[six], 3),
         "budget": budget, "met": met_with, "matters": what_matters(path, begin, run), "vortex": vortices,
