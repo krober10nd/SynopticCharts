@@ -327,6 +327,36 @@ def draw_tropics(theme, found):
     return d
 
 
+def draw_radii(theme, found):
+    """The reach of 34 kt wind, days ahead."""
+    storms = found["ahead, all oceans"]["storms"][0]
+    d = Drawing(theme, 452, "How far off the reach of 34 kt wind was", f"{storms} storms of 2024 to 2026, average of the four quadrants. This app's sizes here use no official radii.\n"
+                "Each side compares the same forecasts. Bars: 90% range of this app, by storm.")
+    blue, orange, _ = d.c["hues"]
+    own, still = ("This app", "this app", blue, ""), ("No change", "left as it is", d.c["soft"], "5 4")
+    sides = (("All oceans", "ahead, all oceans", 66, (still, own)),
+             ("Atlantic, eastern and central Pacific", "ahead, American waters, with the official forecast", 432, (still, ("GFS", "GFS", orange, ""), ("Official", "official", d.c["ink"], ""), own)))
+    for n, (words, key, left, models) in enumerate(sides):
+        scores = found[key]
+        d.text(left, 104, words, weight=600)
+        p = Panel(d, (left, 122, left + 224, 360), (0, 126), (0, 110), xticks=(24, 48, 72, 96, 120), yticks=(0, 25, 50, 75, 100), xname="Hours ahead", yname="Average error, km" if n == 0 else "")
+        for name, source, color, dash in models:
+            if source == "this app":
+                for k, (low, high) in enumerate(zip(*scores[source]["range"])):
+                    d.line([(p.x(24 * k + 24), p.y(low)), (p.x(24 * k + 24), p.y(high))], color, 1.5)
+            p.curve([(24 * k + 24, e) for k, e in enumerate(scores[source]["error"])], color, dots=source == "this app", dash=dash, width=2.5 if source in ("this app", "official") else 2)
+        ends = sorted((scores[source]["error"][-1], name) for name, source, *_ in models)
+        y = [p.y(e) + 5 for e, _ in ends]
+        for k in range(1, len(y)):
+            y[k] = min(y[k], y[k - 1] - 16)
+        for at, (_, name) in zip(y, ends):
+            d.text(p.x(126) + 4, at, name, size=13)
+        for k, count in enumerate(scores["storms"]):
+            d.text(p.x(24 * k + 24), 424, str(count), size=13, soft=True, at="middle")
+        d.text(p.x(126) + 4, 424, "storms", size=13, soft=True)
+    return d
+
+
 def write(folder, charts):
     Path(folder).mkdir(parents=True, exist_ok=True)
     for name, draw in charts.items():
@@ -338,7 +368,8 @@ def scores(folder):
     found = {name: read((SCORES / f"{name}.txt").read_text()) for name, read in (("radar", read_radar), ("trends", read_trends), ("storms", read_storms))}
     write(folder, {"trust-radar": lambda t: draw_radar(t, found["radar"]), "trust-trends": lambda t: draw_trends(t, found["trends"]),
                    "trust-wind": lambda t: draw_wind(t, found["storms"]),
-                   "trust-tropics": lambda t: draw_tropics(t, json.loads((SCORES / "cyclones.json").read_text()))})
+                   "trust-tropics": lambda t: draw_tropics(t, json.loads((SCORES / "cyclones.json").read_text())),
+                   "trust-radii": lambda t: draw_radii(t, json.loads((SCORES / "radii.json").read_text()))})
 
 
 if __name__ == "__main__":

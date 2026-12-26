@@ -101,7 +101,7 @@ const WIND = {levels: [20, 34, 50, 64, 83, 96, 113, 137], colors: ["#eceae4", "#
 const ARRIVAL = {levels: [12, 24, 36, 48, 72, 96, 121], colors: ["#0d366b", "#1c5cab", "#3987e5", "#6ba8ee", "#9cc5f4", "#c3dcf8", "#dfeafa", "#eceae4"]};
 const POTENTIAL = {levels: [40, 60, 80, 100, 120, 140, 160, 180], colors: ["#eceae4", "#fbe3d6", "#f7c9a9", "#f0a878", "#e2854f", "#c9632f", "#a34719", "#782f0e", "#4d1c07"]};
 const SHEAR = {levels: [5, 10, 15, 20, 30, 40, 60], colors: ["#eceae4", "#e2ddf2", "#cbc1e8", "#ab9bda", "#8a73c9", "#6a4eb3", "#4c3192", "#301a68"]};
-const state = {source: "complete", kind: "now", ensemble: true};
+const state = {source: "quadrants", kind: "now", ensemble: true};
 try { Object.assign(state, JSON.parse(localStorage.getItem("tropics"))); } catch (e) { /* nothing kept */ }
 const keep = () => { try { localStorage.setItem("tropics", JSON.stringify(state)); } catch (e) { /* not kept */ } };
 let storm = null, winds = null, hours = [], at = 0, spot = null, playing = 0, list = [], change = {}, guess = null, busy = 0;
@@ -332,20 +332,27 @@ function record() {
   return "On storms of 2024 to 2026, which it was not fitted to, the intensity model was off by " + say(24) + ", " + say(48) + " and " + say(72) + " on average, and a few kt too weak. " +
     (storm.series.official ? "The official forecast has been closer: go by it. " : "") + "Warnings come only from the official centers.";
 }
+// The same for the wind away from the center.
+function widths() {
+  const r = storm.radii_record, v = storm.vortex, given = v.reported[v.reported.length - 1], fit = SOURCES.quadrants[0], full = SOURCES.complete[0];
+  return "Wind radii, checked on the same storms: " + fit + " was off by " + r.now.quadrants[0] + " km at 50 kt and " + r.now.quadrants[1] + " km at 64 kt. " + full + " was " + r["too wide"] + "% too wide at 64 kt. " +
+    (given ? "" : "This storm has no official radii ahead, so its size is kept as it is now. That is no better than leaving today's radii unchanged: off by " + r.ahead.this[0] + " km at 24 hours and " + r.ahead.this[1] + " at 72. By then the GFS was closer where both could be checked, " +
+      r["American, 72 h"].GFS + " km against " + r["American, 72 h"].this + " in American waters.");
+}
 function use(found) {
   const same = storm && storm.code === found.code; stop();
   storm = found; winds = new Vortex.Winds(storm, Charts.unpack || (f => f)); if (!same) spot = null;
   hours = []; for (let h = Math.max(0, Math.ceil(storm.start / EVERY) * EVERY); h <= storm.vortex.hours[storm.vortex.hours.length - 1] + 0.01; h += EVERY) hours.push(h);
   if (!hours.length || hours[0] > storm.start + 0.01) hours.unshift(storm.start);
   at = same ? Math.min(at, hours.length - 1) : 0;
-  const sources = winds.sources(); if (!sources.includes(state.source)) state.source = "complete";
+  const sources = winds.sources(); if (!sources.includes(state.source)) state.source = "quadrants";
   el("source").replaceChildren(...sources.map(n => new Option(SOURCES[n][0], n))); el("source").value = state.source; el("kind").value = state.kind; el("ensemble").checked = state.ensemble; el("ensemble").parentNode.hidden = !storm.members.length;
   el("shown").hidden = false; chart.base = null; chart.region(storm.projection); chart.cities = storm.cities; chart.under(storm.base);
   el("step").max = hours.length - 1; const last = hours.length - 1;
   el("ticks").replaceChildren(...hours.map((h, i) => [h, i]).filter(([h]) => h % 24 === 0).map(([h, i]) => { const d = new Date(time(h)), s = make("span", DAY[d.getUTCDay()] + " " + d.getUTCDate()); s.style.left = "calc(" + 100 * i / Math.max(1, last) + "% + " + (8 - 16 * i / Math.max(1, last)) + "px)"; if (i === last) { s.style.left = "auto"; s.style.right = 0; s.style.transform = "none"; } return s; }));
   el("title").textContent = (storm.name || "Cyclone " + storm.code) + ", " + storm.basin;
   el("facts").textContent = utc(Date.parse(storm.now)) + ": " + kt(storm.wind) + (storm.pressure ? ", " + storm.pressure + " mb" : "") + ", at " + degrees(storm.lat, "N", "S") + " " + degrees(storm.lon, "E", "W") + ", moving " + storm.motion.toward + " at " + kt(storm.motion.speed) + ".";
-  el("text").replaceChildren(...storm.text.map(t => make("p", t)), make("p", record(), "soft notice"));
+  el("text").replaceChildren(...storm.text.map(t => make("p", t)), make("p", record(), "soft notice"), make("p", widths(), "soft notice"));
   el("credit").textContent = "Track followed: " + (storm.followed === "GFS" ? "the GFS model" : storm.followed) + ". Sea, air and wind from the GFS run of " + utc(Date.parse(storm.cycle)) + (storm.models.ECMWF ? ", and wind from the European model" : "") + ". Forecasts by way of NCAR's Tropical Cyclone Guidance Project and the National Hurricane Center.";
   knobs(); drawTime(); drawMap(); drawRings(); drawStrength(); drawNumbers(); drawBudget(); drawMatters(); drawPlace();
   for (const b of el("storms").children) b.setAttribute("aria-pressed", b.dataset.code === storm.code);

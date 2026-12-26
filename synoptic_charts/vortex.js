@@ -32,7 +32,7 @@ function between(hours, h) {
 class Winds {
   // storm: as from the server; unpack: turns a packed field into {raw, scale, offset}.
   constructor(storm, unpack) { this.storm = storm; this.unpack = unpack; this.kept = new Map(); }
-  sources() { return ["complete", "quadrants", "holland", ...(this.storm.models.GFS ? ["set"] : []), ...Object.keys(this.storm.models)]; }
+  sources() { return ["quadrants", "complete", "holland", ...(this.storm.models.GFS ? ["set"] : []), ...Object.keys(this.storm.models)]; }
   hours(source) { return source === "set" ? this.shared() : (this.storm.models[source] || this.storm.vortex).hours; }
   shared() { const v = this.storm.vortex.hours, end = this.storm.models.GFS.hours; return v.filter(h => h >= end[0] && h <= end[end.length - 1]); }
 

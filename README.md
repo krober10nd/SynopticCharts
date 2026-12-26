@@ -103,7 +103,7 @@ a few MB each time, and about 20 MB when a new HRRR run is out.
 model set against the numerical ones.
 
 - **Wind** from three vortex models: Holland (1980), the same fitted to the reported radii in each quadrant, and Chavas, Lin and
-  Emanuel (2015), whose outer wind is the more realistic. The last can also be set into the GFS. Beside them, the GFS and European
+  Emanuel (2015), built from the physics of the outer wind but too wide near the core. The last can also be set into the GFS. Beside them, the GFS and European
   models as they are. See the wind at any time, the strongest of the forecast, or when 34 kt first comes. Tap a place for its wind over time.
 - **Strength** by Emanuel's two-equation model (2017): one for the wind, one for the moisture of the core. It follows the official track through the
   potential intensity, shear, cold water and land it meets, and runs again on each ensemble track. The official forecast, his full model (the Coupled
@@ -262,6 +262,21 @@ Each claim in the app gives its number of storms and the date its record runs to
 
 CHIPS is Emanuel's Coupled Hurricane Intensity Prediction System. HAFS-A is the American Hurricane Analysis and Forecast System.
 
+**The wind now is drawn well by Holland's vortex fitted to the reported radii. Days ahead, how far the wind reaches is no better than today's radii left unchanged, and the GFS is closer from two days on.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-radii-dark.svg">
+  <img src="docs/images/trust-radii-light.svg" alt="Average error in the reach of 34 kt wind from 24 to 120 hours. In all oceans this app rises from 52 to 93 km, and no change from 47 to 92 km. In American waters this app rises from 41 to 86 km, no change from 40 to 88 km, the GFS from 42 to 48 km, and the official forecast from 27 to 38 km." width="760">
+</picture>
+
+| Radii now, average error | 50 kt | 64 kt | Width at 64 kt |
+|---|---|---|---|
+| Holland, fitted to the 34 kt radii | 21 km | 16 km | 9% too wide |
+| Holland (1980) | 24 km | 20 km | 30% too wide |
+| Chavas, Lin and Emanuel (2015) | 30 km | 34 km | 74% too wide |
+
+58 storms at 50 kt and 42 at 64 kt, all in American waters.
+
 ### Wind mixing
 
 **Better than the GFS gust with 50 kt or more aloft, worse with less. A fixed share of the wind aloft does nearly as well.**
@@ -295,7 +310,10 @@ CHIPS is Emanuel's Coupled Hurricane Intensity Prediction System. HAFS-A is the 
   the later best track. The intensity model still runs a few kt too weak, by about 5 kt in storms that start at 96 kt or more; as published it was 24 kt too weak in those after two days.
   The comparison flatters it a little: it uses the newest GFS run and official track, which CHIPS does not have in time. In the North Indian Ocean there were only 11 storms, too few to judge.
   The ocean below the surface is the usual one for the month (World Ocean Atlas 2023), so warm and cold eddies are missed. Drag over land is doubled so that storms weaken inland as observed.
-  The potential intensity matches the tcpyPI package. Vortex winds are for open water, and have not been scored.
+  The potential intensity matches the tcpyPI package.
+- **Wind radii.** Tested on the same storms, with the same split. Reported radii are estimates, good to about 20 to 40% where no aircraft flies. Outside American waters
+  the files held no complete 50 or 64 kt radii for the later storms, so there only the reach of 34 kt could be scored. Missing ones are drawn at their usual share of the 34 kt radius, 45% and 22%.
+  Size ahead is scored only where 34 kt radii were still being reported. Vortex winds are for open water.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a straight-line
   estimate. The share explained is tested on members left out of the search.
 - **Dynamics.** Written here in NumPy and SciPy, and tested for second-order accuracy against exact solutions on the sphere.

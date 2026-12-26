@@ -35,6 +35,9 @@ SHEAR_STEP, POTENTIAL_STEP = 5 / KNOTS, 10 / KNOTS
 FULL = "%Y-%m-%dT%H:%M:%SZ"
 # How far off the intensity model was on storms of 2024 to 2026, which it was not fitted to: from evaluation/scores/cyclones.json.
 RECORD = {"hours": (24, 48, 72, 96, 120), "error": (12.9, 16.9, 19.4, 20.5, 21.7), "bias": (-2.2, -3.9, -4.4, -6.1, -6.3), "storms": (237, 195, 148, 113, 87)}
+# Average error of wind radii in km (evaluation/scores/radii.txt): of 50 and 64 kt now, and of 34 kt at 24 and 72 hours without official radii.
+RADII_RECORD = {"now": {"quadrants": [21, 16], "complete": [30, 34]}, "too wide": 74, "ahead": {"this": [52, 76], "unchanged": [47, 79]},
+                "American, 72 h": {"this": 69, "GFS": 44, "official": 35}, "storms": [58, 114, 39]}
 
 
 @dataclass
@@ -139,19 +142,12 @@ def _added(track: Track, hours, now: float) -> np.ndarray:
 
 # ---- The wind
 
-def usual_radii(profile, level: int, pattern: Sequence[float]) -> Tuple[float, ...]:
-    """Reported-style radii for a profile, uneven in the way last reported."""
-    far = vortex.reach(profile, level / KNOTS) / vortex.QUADRANT_MEAN
-    return tuple(far * p for p in pattern)
-
-
 def wind_profiles(storm: Storm, track: Track, hours: Sequence[float], strongest: Sequence[float], ahead: List[Fix], base: datetime) -> List[dict]:
-    """The three shapes at each hour. Radii are the official ones where given, and otherwise keep the storm's outer size."""
+    """The three shapes at each hour. Radii are the official ones where given, and otherwise follow from the storm's size."""
     now = storm.now
     reported = {round((f.time - base).total_seconds() / 3600, 2): f for f in [now, *ahead] if f.radii.get(34) and all(f.radii[34])}
     known = sorted(reported)
-    first = reported[known[0]].radii[34] if known else (1.0,) * 4
-    edge, pattern, out = None, np.array(first) / np.mean(first), []
+    size, since, out = vortex.Size(), 0.0, []
     core = press = None
     for h, wind in zip(hours, strongest):
         lat, lon = map(float, track.at(h))
@@ -165,12 +161,14 @@ def wind_profiles(storm: Storm, track: Track, hours: Sequence[float], strongest:
             for level in vortex.LEVELS_KT:
                 if level in a.radii and level in b.radii:
                     radii[level] = tuple((1 - share) * x + share * y for x, y in zip(a.radii[level], b.radii[level]))
-        if 34 in radii and peak * KNOTS > 42:  # nearer to 34 kt its radius says little about the outer size
-            shape = vortex.complete(peak, lat, vortex.QUADRANT_MEAN * float(np.mean(radii[34])))
-            edge, pattern = shape.edge, np.array(radii[34]) / np.mean(radii[34])
+        if 34 in radii and wind * KNOTS >= 34:
+            size, since = vortex.size_from_radii(peak, lat, radii[34], motion), h
+            shape = vortex.complete_from_edge(peak, size.edge, lat)
+            radii = vortex.usual_shares(radii, wind)
         else:
-            shape = vortex.complete_from_edge(peak, edge or vortex.TYPICAL_OUTER_KM, lat)
-            radii = {k: usual_radii(shape, k, pattern) for k in vortex.LEVELS_KT if peak * KNOTS > 1.03 * k}
+            then = size.later(h - since)
+            shape = vortex.complete_from_edge(peak, then.edge, lat)
+            radii = then.radii(wind, shape, motion)
         if core is None:  # how the report differs from what is usual, once, at the start
             core = float(np.clip((now.radius or shape.radius) / shape.radius, 0.3, 3))
             press = float(np.clip((now.around - now.pressure) / vortex.usual_deficit(max(wind, 10)), 0.5, 2)) if now.around and now.pressure else 1.0
@@ -402,7 +400,7 @@ def work_out(storm: Storm, fields: Fields) -> dict:
         "begin": {"wind": round(begin["wind"], 3), "moisture": round(begin["moisture"], 4), "how": begin["how"], "change": begin["change"] and round(begin["change"] * KNOTS * 12)},
         "added": _list(strongest[six] - run.wind[six], 3),
         "budget": budget, "met": met_with, "matters": what_matters(path, begin, run), "vortex": vortices,
-        "record": RECORD, "models": {name: model_wind(fields.winds[name], found) for name, found in centers.items() if len(found) > 1},
+        "record": RECORD, "radii_record": RADII_RECORD, "models": {name: model_wind(fields.winds[name], found) for name, found in centers.items() if len(found) > 1},
         "air": {"grid": air_grid, "hours": sorted(air), "frames": [air[h] for h in sorted(air)]},
     }
     result["text"] = tell(result)

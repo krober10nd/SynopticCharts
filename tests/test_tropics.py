@@ -59,16 +59,15 @@ def test_potential_intensity_is_missing_over_land_and_cold_water():
 
 # ---- Vortex models
 
-@pytest.mark.parametrize("peak, lat, distance", [(25, 12, 180), (45, -20, 250), (70, 25, 300), (35, 32, 400)])
-def test_the_complete_profile_solves_its_equations(peak, lat, distance):
-    found = vortex.complete(peak, lat, distance)
+@pytest.mark.parametrize("peak, lat, edge", [(25, 12, 900), (45, -20, 1050), (70, 25, 1100), (35, 32, 1400)])
+def test_the_complete_profile_solves_its_equations(peak, lat, edge):
+    found = vortex.complete_from_edge(peak, edge, lat)
     r = np.arange(1, 1000, 0.5)
     v = found(r)
     # The inner solution leaves out part of the Coriolis force: large, weak storms peak a little inside the nominal radius.
     assert found(found.radius) == pytest.approx(peak) and v.max() == pytest.approx(peak, rel=0.01)
     assert 0.88 * found.radius < r[v.argmax()] < found.radius + 1
-    assert found(float(distance)) * KNOTS == pytest.approx(34, abs=0.3)
-    assert found.radius < found.joint < distance < found.edge
+    assert found.radius < found.joint < found.edge == edge
     # Outside: dM/dr = (2 Cd / w) (rV)^2 / (r0^2 - r^2), here by finite differences of the finished profile.
     out = np.arange(found.joint + 20, 0.9 * found.edge, 1.0) * 1e3
     rv = out * found(out / 1e3)
@@ -175,6 +174,49 @@ def test_the_parts_add_up():
 
 
 ROOT = Path(__file__).parent.parent
+
+
+def test_radii_are_read_off_the_wind_as_drawn():
+    """A wind that falls as 1/r and does not move reaches the same known distance everywhere; motion lifts the right side."""
+    speed = lambda r, a: 50 / KNOTS * np.minimum(100 / r, 1)  # noqa: E731
+    np.testing.assert_allclose(vortex.drawn_radii(speed, 50 / KNOTS, 20, 20, (0, 0), (34, 50)), [[5000 / 34] * 4, [100] * 4], atol=4)
+    northeast, southeast, southwest, northwest = vortex.drawn_radii(speed, 50 / KNOTS, 20, 20, (0, 5), (34,))[0]
+    assert min(northeast, southeast) > max(southwest, northwest) + 10
+
+
+@pytest.mark.parametrize("peak, lat, radii, motion", [(50, 20, (260, 220, 180, 230), (-5, 2)), (35, -18, (150, 170, 190, 160), (-3, -3))])
+def test_the_size_gives_back_the_radii_it_came_from(peak, lat, radii, motion):
+    size = vortex.size_from_radii(peak, lat, radii, motion)
+    strongest = peak + 0.55 * np.hypot(*motion)
+    shape = vortex.complete_from_edge(peak, size.edge, lat)
+    back = size.radii(strongest, shape, motion)
+    np.testing.assert_allclose(back[34], radii, rtol=0.08)
+    assert set(back) == {34, 50, 64} and back[64][0] == pytest.approx(0.22 * back[34][0])
+    later = size.later(120)
+    assert later.edge == pytest.approx(size.edge) and np.allclose(later.lopsided, 1, atol=0.01)
+
+
+def test_radii_of_a_weak_storm_do_not_make_it_huge():
+    """At 40 kt the radius of 34 kt says little about the outer size: it stays near the usual one."""
+    found = [vortex.size_from_radii(38 / KNOTS, 15, (r,) * 4, (-4, 1)).edge for r in (80, 130, 200)]
+    assert 500 < min(found) and max(found) < 2000
+
+
+def test_only_missing_radii_are_filled_in():
+    given = {34: (200.0,) * 4, 50: (70.0,) * 4}
+    assert vortex.usual_shares(given, 45 / KNOTS * 1.0) == given
+    filled = vortex.usual_shares(given, 80 / KNOTS)
+    assert filled[50] == given[50] and filled[64] == pytest.approx((44.0,) * 4)
+
+
+def test_what_the_page_claims_about_radii_is_what_was_scored():
+    scores = json.loads((ROOT / "evaluation" / "scores" / "radii.json").read_text())
+    now, ahead, close = scores["now, all oceans"], scores["ahead, all oceans"], scores["ahead, American waters, with the official forecast"]
+    say = scene.RADII_RECORD
+    assert say["now"] == {k: [round(v) for v in now[k]["error"][1:]] for k in ("quadrants", "complete")} and say["too wide"] == round(now["complete"]["bias"][2])
+    assert say["ahead"] == {"this": [round(ahead["this app"]["error"][k]) for k in (0, 2)], "unchanged": [round(ahead["left as it is"]["error"][k]) for k in (0, 2)]}
+    assert say["American, 72 h"] == {name: round(close[key]["error"][2]) for name, key in (("this", "this app"), ("GFS", "GFS"), ("official", "official"))}
+    assert say["storms"] == [now["storms"][1], ahead["storms"][2], close["storms"][2]]
 
 
 def test_what_the_page_claims_is_what_was_scored():

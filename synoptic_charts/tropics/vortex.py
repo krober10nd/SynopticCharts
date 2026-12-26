@@ -16,7 +16,7 @@ fades outward with the storm's own wind. Distances are in km and winds in m/s.
 
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Dict, Optional, Sequence, Tuple
+from typing import Dict, Sequence, Tuple
 
 import numpy as np
 
@@ -26,10 +26,15 @@ from ..mixing import KNOTS
 AIR = 1.15  # kg/m3
 REDUCTION = 0.9  # 10 m wind over the wind above the boundary layer
 MOTION_SHARE, MOTION_TURN = 0.55, 20.0
-QUADRANT_MEAN = 0.85  # reported radii are the farthest in each quadrant, not its mean (Chavas and Knaff 2022)
 DRAG, SINKING = 1.5e-3, 2e-3  # outer region: drag coefficient, and radiative subsidence in m/s
 EXCHANGE = 1.0  # enthalpy over drag coefficient in the inner region
-TYPICAL_OUTER_KM = 900.0  # when no radius is known
+# Chosen on past storms (evaluation/radii.py): the usual outer size, how much it differs between storms, and how far 50 and
+# 64 kt usually reach as a share of 34 kt.
+TYPICAL_OUTER_KM, OUTER_SPREAD = 1100.0, 0.3
+SIZE_H = np.inf  # letting the size drift to the usual one gained no more than 2%, so it is kept
+LOPSIDED_H = 24.0  # makes no difference to the scores, but without it the wind would jump after the last report
+USUAL_SHARE = {50: 0.45, 64: 0.22}
+RADII_ERROR = 0.25  # of a reported radius, mostly from satellites
 LEVELS_KT = (34, 50, 64)
 QUADRANTS = (45.0, 135.0, 225.0, 315.0)  # NE, SE, SW, NW, degrees clockwise from north
 KM = 111.195  # per degree
@@ -186,31 +191,13 @@ def complete_from_edge(peak: float, edge: float, lat: float) -> Complete:
     r, outer = _outer(edge, lat)
     r, outer = r[1:-1], outer[1:-1]
     low, high = 0.5, 0.6 * edge
-    for _ in range(45):
+    for _ in range(26):  # to a few meters
         middle = 0.5 * (low + high)
         # Beyond the peak only, since inside it the outer solution means nothing.
         above = np.any((_inner(r, peak, middle, lat) > outer) & (r > middle))
         low, high = (low, middle) if above else (middle, high)
     gap = np.where(r > low, (outer - _inner(r, peak, low, lat)) / outer, np.inf)
     return Complete(peak, lat, low, float(r[int(np.argmin(gap))]), edge)
-
-
-def complete(peak: float, lat: float, distance: Optional[float] = None, wind: float = 34 / KNOTS) -> Complete:
-    """The profile that has ``wind`` at ``distance``; of a typical size if none is given."""
-    if not distance or wind >= 0.9 * peak:
-        return complete_from_edge(peak, TYPICAL_OUTER_KM, lat)
-    low, high = distance * 1.02, 3000.0
-    for _ in range(40):
-        middle = 0.5 * (low + high)
-        low, high = (middle, high) if complete_from_edge(peak, middle, lat)(distance) < wind else (low, middle)
-    return complete_from_edge(peak, 0.5 * (low + high), lat)
-
-
-def reach(profile, wind: float, most: float = 1500.0) -> float:
-    """The farthest distance with at least this wind, km; 0 if there is none."""
-    r = np.arange(1.0, most, 1.0)
-    found = np.flatnonzero(profile(r) >= wind)
-    return float(r[found[-1]]) if found.size else 0.0
 
 
 def usual_deficit(peak: float) -> float:
@@ -256,6 +243,58 @@ def on_map(speed, r, bearing, peak: float, radius: float, center_lat: float, mot
     share = np.clip(speed / peak, 0, 1)
     return (speed * (np.cos(i) * around_e + np.sin(i) * inward_e) + share * drift[0],
             speed * (np.cos(i) * around_n + np.sin(i) * inward_n) + share * drift[1])
+
+
+def drawn_radii(speed, peak: float, radius: float, lat: float, motion, levels: Sequence[float] = LEVELS_KT) -> np.ndarray:
+    """The farthest that each wind (kt) reaches in each quadrant, in km, read off the wind as it is drawn: (level, quadrant).
+
+    Args:
+        speed: Circling wind from distance and bearing.
+    """
+    r, bearing = np.meshgrid(np.concatenate([np.arange(2, 400, 4.0), np.arange(400, 1200, 10.0)]), np.arange(3.75, 360, 7.5), indexing="ij")
+    wind = np.hypot(*on_map(speed(r, bearing), r, bearing, peak, radius, lat, motion)) * KNOTS
+    quadrant = (bearing[0] // 90).astype(int)
+    far = np.stack([np.where(wind >= level, r, 0).max(axis=0) for level in levels])
+    return np.stack([far[:, quadrant == q].max(axis=1) for q in range(4)], axis=1)
+
+
+@dataclass
+class Size:
+    """What the reported 34 kt radii say about a storm. ``edge``: km; ``lopsided``: reported radii over drawn ones, by quadrant."""
+
+    edge: float = TYPICAL_OUTER_KM
+    lopsided: Tuple[float, ...] = (1.0,) * 4
+
+    def later(self, hours: float) -> "Size":
+        """The same storm some hours on: as large, and less lopsided."""
+        keep, fade = np.exp(-hours / SIZE_H), np.exp(-hours / LOPSIDED_H)
+        return Size(TYPICAL_OUTER_KM * (self.edge / TYPICAL_OUTER_KM) ** keep, tuple(x**fade for x in self.lopsided))
+
+    def radii(self, strongest: float, shape: Complete, motion) -> Dict[int, Tuple[float, ...]]:
+        """Reported-style radii for a profile, in km, of the winds (kt) that the storm has."""
+        far = drawn_radii(lambda r, a: shape(r), shape.peak, shape.radius, shape.lat, motion, (34,))[0] * self.lopsided
+        return usual_shares({34: tuple(map(float, far))}, strongest) if far.any() else {}
+
+
+def usual_shares(radii: Dict[int, Tuple[float, ...]], strongest: float) -> Dict[int, Tuple[float, ...]]:
+    """Radii with the missing ones of 50 and 64 kt filled in from those of 34 kt, where the storm has such wind (m/s)."""
+    return {**{k: tuple(share * x for x in radii[34]) for k, share in USUAL_SHARE.items() if strongest * KNOTS > k}, **radii}
+
+
+def size_from_radii(peak: float, lat: float, radii: Sequence[float], motion) -> Size:
+    """The outer size whose wind, as drawn, reaches as far as the 34 kt radii (km) on average.
+
+    In a weak storm the radius of 34 kt says little about the outer size, and a small error in it would mean a storm twice
+    as large. So it is weighed against the usual size, by how uncertain each of them is.
+    """
+    edges = np.geomspace(150, 3000, 14)
+    shapes = [complete_from_edge(peak, edge, lat) for edge in edges]
+    drawn = np.array([drawn_radii(lambda r, a: shape(r), peak, shape.radius, lat, motion, (34,))[0] for shape in shapes])
+    fine = np.linspace(np.log(edges[0]), np.log(edges[-1]), 300)
+    each = np.array([np.interp(fine, np.log(edges), d) for d in drawn.T])
+    miss = np.log((each.mean(axis=0) + 10) / (np.mean(radii) + 10)) / RADII_ERROR
+    best = int(np.argmin(miss**2 + ((fine - np.log(TYPICAL_OUTER_KM)) / OUTER_SPREAD) ** 2))
+    return Size(float(np.exp(fine[best])), tuple(np.clip((np.asarray(radii) + 10) / (each[:, best] + 10), 0.4, 2.5).tolist()))
 
 
 def set_into(vortex, field, r, within: float):
