@@ -1,0 +1,43 @@
+# Collects past forecasts of tropical cyclones. Only by hand: it downloads some 40 GB of model fields and hundreds of
+# storm files. The last job prints the table, for evaluation/cyclones.json.gz.
+name: past-cyclones
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: python evaluation/cyclones.py run ${{ matrix.part }} 16 results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cyclones-${{ matrix.part }}
+          path: results/*.json
+  join:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cyclones-*
+          path: results
+      - run: pip install numpy
+      - run: python evaluation/cyclones.py join results

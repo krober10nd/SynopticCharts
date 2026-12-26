@@ -110,4 +110,21 @@ REMINDERS = {
         "ground\" hatches what the air below probably evaporates. Evaporation also cools that air toward its wet bulb, so rain "
         "that begins at 36°F with a wet bulb of 30°F may not stay rain. Warm air drawn in at the surface can prevent it.",
     ),
+    "intensity": Reminder(
+        "How strong the storm would become along one track, by two equations: one for the wind and one for the moisture of its core.",
+        "dV/dt = (Cd/2h)[αβVp²m³ − (1 − γm³)V²];  dm/dt = (Cd/2h)[(1 − m)V − 2.2 S m]",
+        "Whether the storm is far below its potential intensity, and what keeps it there: shear with dry air (m well below 1), cold water "
+        "stirred up under a slow storm (α well below 1), or land. A gap to the numerical models that comes from one of these can be tested with the sliders.",
+        "Emanuel (2017). It sees no eyewall replacement, no trough beyond its shear, and dry air only through shear, with one constant for all "
+        "storms. The ocean below the surface is the usual one for the month, not an analysis: warm and cold eddies are missed. The present moisture is inferred from the "
+        "last 12 hours, so a wrong wind estimate then carries over. Its settings were fitted to storms of 2021 to 2023.",
+    ),
+    "vortex": Reminder(
+        "The wind field of the storm from a few numbers, by three models, beside what the global models have.",
+        "Holland: V² ∝ (Rm/r)^B exp(1 − (Rm/r)^B). Chavas, Lin and Emanuel, outside: dM/dr = (2Cd/w)(rV)²/(r0² − r²), with M = rV + ½fr²",
+        "The outer wind. Holland's falls off too fast far from the center, which matters for surge and for when 34 kt arrives. A global model often has "
+        "the outer wind about right and the core too weak and too wide: setting the vortex into it takes the better part of each.",
+        "All are for open water: no slowing over land, no rainbands, and only the unevenness that comes from motion and from the reported radii. After "
+        "transition to an extratropical storm none of them fits.",
+    ),
 }

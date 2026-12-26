@@ -76,7 +76,11 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    of its parts to 6 hours. Growth and decay are the main error left. What lands, and as what, comes from the air below the echoes
    and the lowest beam, scored against airport reports with `evaluation/ground.py`. Airport readings correct the
    air near the ground. Later: echo tops and lightning for growth.
-10. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
-   maps, radar, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
+10. **Tropics.** Every tropical cyclone, with winds from vortex and numerical models and Emanuel's intensity model, compared and explained. Its settings were chosen on 220 storms
+   and scored on 267 later ones. Wind radii were scored too: good now, but no better than unchanged radii days ahead.
+   Next: take the change in size from the GFS, which was closer from two days on; the present ocean in place of the usual one;
+   and chances of 34, 50 and 64 kt at a place from the ensemble tracks. Later: slowing of the wind over land, and storm surge.
+11. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
+   maps, radar, tropical cyclones, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
    zoom over a base map, and maps centered on a place. To come: the discussion reader and
    feature tracks inside it.

@@ -35,7 +35,7 @@ button { cursor:pointer; } button[aria-pressed=true] { background:var(--ink); co
 .strip button { flex:1 0 142px; white-space:nowrap; max-width:190px; display:grid; grid-template-columns:44px 1fr; gap:0 8px; align-items:center; text-align:left; padding:6px 10px; line-height:1.25; }
 .strip button { align-content:start; } .strip b { grid-column:1 / -1; font-size:.85rem; } .strip span { font-size:.85rem; font-variant-numeric:tabular-nums; } .strip small { display:block; font-size:.8rem; color:var(--soft); }
 .strip button.here { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); } .strip button[aria-pressed=true] small { color:#d5d4cf; } .strip button:disabled { cursor:default; color:var(--soft); border-style:dashed; }
-.strip svg { width:44px; height:44px; } .strip .two svg { width:30px; height:30px; } .strip .two { display:flex; margin-right:-18px; }
+.strip svg { width:44px; height:44px; } .strip .two svg { width:30px; height:30px; } .strip .two { display:grid; justify-items:center; }
 #official { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; font-size:.85rem; color:var(--soft); margin-bottom:6px; } #official button { min-height:32px; padding:3px 10px; font-size:.85rem; border:0; }
 .alert0 { background:#a3190f !important; color:#fff !important; } .alert1 { background:#f6c453 !important; color:#0b0b0b !important; } .alert2 { background:#fbe7b0 !important; color:#0b0b0b !important; } .alert3 { background:#e4e3dd !important; color:#0b0b0b !important; }
 #official button[aria-expanded=true] { outline:2px solid var(--ink); outline-offset:1px; } #notice { flex:0 0 100%; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:6px; padding:10px 14px; max-height:40vh; overflow:auto; } #notice p { margin:0 0 6px; white-space:pre-line; } #notice h2 { font-size:1rem; margin:0 0 4px; }
@@ -56,7 +56,7 @@ iframe { border:0; width:100%; height:100%; display:block; }
 <body>
 <header>
 <h1>SynopticCharts</h1>
-<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="radar" type="button">Radar</button><button id="trend" type="button">Trend</button><button id="ask" type="button">Ask</button></div>
+<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="radar" type="button">Radar</button><button id="tropics" type="button">Tropics</button><button id="trend" type="button">Trend</button><button id="ask" type="button">Ask</button></div>
 <label id="modelbox">Model<select id="model"></select></label>
 <label id="cyclebox">Run<select id="cycle"></select></label>
 <label id="regionbox">Region<select id="region"></select></label>
@@ -74,6 +74,7 @@ iframe { border:0; width:100%; height:100%; display:block; }
 <div id="message" role="status" hidden><p id="headline"></p><p id="detail" class="soft"></p><progress id="busy"></progress><button id="retry" type="button">Try again</button></div>
 <iframe id="frame" title="Maps" src="/view"></iframe>
 <iframe id="radarframe" title="Radar, and where it is going" hidden></iframe>
+<iframe id="tropicsframe" title="Tropical cyclones" hidden></iframe>
 <iframe id="askframe" title="Ask what drives the uncertainty" hidden></iframe>
 <iframe id="trendframe" title="Run to run" hidden></iframe>
 </div>
@@ -384,7 +385,7 @@ function soon() {
   settling = setTimeout(() => { if (view === "trend" && !dragging) showPage(); }, 400);
 }
 function tell(headline, detail, busy, retry) {
-  $("askframe").hidden = $("trendframe").hidden = $("radarframe").hidden = true; $("message").hidden = false;
+  $("askframe").hidden = $("trendframe").hidden = $("radarframe").hidden = $("tropicsframe").hidden = true; $("message").hidden = false;
   $("headline").textContent = headline; $("detail").textContent = detail; $("busy").hidden = !busy; $("retry").hidden = !retry;
 }
 async function showPage() {
@@ -443,24 +444,49 @@ async function lookRadar() {
   looking = setTimeout(lookRadar, next);
 }
 
+// ---- Tropical cyclones: looked for while the view is open
+let watching = 0;
+function quietTropics() { clearTimeout(watching); const w = $("tropicsframe").contentWindow; if (w && w.Tropics) w.Tropics.stop(); }
+async function lookTropics() {
+  clearTimeout(watching);
+  const frame = $("tropicsframe"), mine = ++turn;
+  if (!frame.getAttribute("src")) frame.src = "/tropics";
+  let next = 1000;
+  try {
+    const s = await (await fetch("/tropics/status")).json();
+    if (mine !== turn || view !== "tropics") return;
+    if (!s.key) {
+      if (s.message && !s.working) tell("The cyclones could not be prepared.", s.message + " It will be tried again in two minutes.", false, false);
+      else tell("Looking for tropical cyclones", "Their forecasts, and the wind, sea and air around them in the American and European models. With a storm anywhere, this takes a few minutes for each new run." + (s.seconds > 5 ? " " + s.seconds + " seconds so far." : ""), true, false);
+    } else if (frame.contentWindow.Tropics) {
+      // Shown first, so that the page knows how wide it is when it draws.
+      $("message").hidden = true; frame.hidden = false;
+      await frame.contentWindow.Tropics.show({key: s.key, status: s});
+      next = s.working ? 5000 : 60000;
+    }
+  } catch (error) { if (mine !== turn || view !== "tropics") return; tell("The cyclones could not be shown.", error.message || "The app is not responding.", false, false); next = 5000; }
+  if (mine === turn && view === "tropics") watching = setTimeout(lookTropics, next);
+}
+
 // ---- Choosing
-const VIEWS = ["maps", "radar", "trend", "ask"];
+const VIEWS = ["maps", "radar", "tropics", "trend", "ask"];
 function controls() {
-  const ensemble = view === "ask";
+  const ensemble = view === "ask", tropics = view === "tropics";
   for (const v of VIEWS) $(v).setAttribute("aria-pressed", v === view);
-  $("placebox").hidden = ensemble; $("timebox").hidden = ensemble || view === "radar"; $("cyclebox").hidden = view === "radar";
+  $("placebox").hidden = ensemble || tropics; $("timebox").hidden = ensemble || tropics || view === "radar"; $("cyclebox").hidden = tropics || view === "radar";
   $("modelbox").hidden = $("play").hidden = view !== "maps"; $("timebox").classList.toggle("still", view !== "maps");
-  $("regionbox").hidden = ensemble || !!place; $("radiusbox").hidden = ensemble || !place;
-  fill($("cycle"), options.cycles[{maps: $("model").value, radar: $("model").value, trend: "GFS", ask: "GEFS"}[view]].map(c => [c, day(start(c))]), $("cycle").value);
+  $("regionbox").hidden = ensemble || tropics || !!place; $("radiusbox").hidden = ensemble || tropics || !place;
+  fill($("cycle"), options.cycles[{maps: $("model").value, radar: $("model").value, tropics: $("model").value, trend: "GFS", ask: "GEFS"}[view]].map(c => [c, day(start(c))]), $("cycle").value);
 }
 // Keep the valid time wherever the new choice has it.
 const nearest = (t = when.last) => times().reduce((best, _, i) => Math.abs(when(i) - t) < Math.abs(when(best) - t) ? i : best, 0);
 function open(next, field) {
   variable = field || "";
   stop(); turn++; view = next; controls(); at = nearest();
-  $("frame").hidden = view !== "maps"; $("radarframe").hidden = $("askframe").hidden = $("trendframe").hidden = $("message").hidden = true;
+  $("frame").hidden = view !== "maps"; $("radarframe").hidden = $("tropicsframe").hidden = $("askframe").hidden = $("trendframe").hidden = $("message").hidden = true;
   if (view === "radar") lookRadar(); else quietRadar();
-  if (view === "ask") showPage(); else if (view !== "radar") { drawBar(); show(); want(); }
+  if (view === "tropics") lookTropics(); else quietTropics();
+  if (view === "ask") showPage(); else if (view !== "radar" && view !== "tropics") { drawBar(); show(); want(); }
   showDays();
 }
 for (const v of VIEWS) $(v).onclick = () => open(v);

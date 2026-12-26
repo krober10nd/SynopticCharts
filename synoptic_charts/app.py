@@ -333,6 +333,7 @@ def build_radar(folder: str, cache_dir: str) -> str:
 class RadarDesk:
     """The newest radar forecast. Made only while somebody looks at it, every 10 minutes."""
 
+    NAME, SUFFIX, STAMP = "radar", ".npz", "%Y%m%d%H%M%S"
     KEPT = 2  # the page may still be reading the one before
     REST_S = {True: 120, False: 60}  # before trying again, after success or failure
 
@@ -345,27 +346,36 @@ class RadarDesk:
         self.lock = threading.Lock()
 
     def newest(self) -> Optional[Path]:
-        return max(self.folder.glob("radar-*.npz"), default=None)
+        return max(self.folder.glob(f"{self.NAME}-*{self.SUFFIX}"), default=None)
 
     def path(self, key: str) -> Path:
-        return self.folder / f"{key}.npz"
+        return self.folder / f"{key}{self.SUFFIX}"
 
-    def look(self, now: Optional[datetime] = None) -> dict:
-        """What there is, and begin on newer radar if it is out."""
+    def when(self, path: Path) -> datetime:
+        return datetime.strptime(self.key(path).split("-")[1], self.STAMP)
+
+    def key(self, path: Path) -> str:
+        return path.name[: -len(self.SUFFIX)]
+
+    def due(self, made: datetime, now: datetime) -> bool:
         from .radar import newest_mark
 
+        return newest_mark(now) - made > timedelta(minutes=5)
+
+    def look(self, now: Optional[datetime] = None) -> dict:
+        """What there is, and begin on something newer if it is out."""
         now = now or datetime.now(timezone.utc).replace(tzinfo=None)
         with self.lock:
             newest = self.newest()
-            made = datetime.strptime(newest.stem[6:], "%Y%m%d%H%M%S") if newest else None
-            due = made is None or newest_mark(now) - made > timedelta(minutes=5)
+            made = self.when(newest) if newest else None
+            due = made is None or self.due(made, now)
             if due and self.job is None and time.time() - self.finished > (self.REST_S[not self.message] if self.finished else 0):
                 try:
                     self.job, self.started = self.executor.submit(self.builder, str(self.folder), str(self.cache_dir)), time.time()
                     self.job.add_done_callback(self._finished)
                 except RuntimeError:  # the app is closing
                     pass
-            return {"key": newest.stem if newest else None, "age": round((now - made).total_seconds() / 60) if made else None,
+            return {"key": self.key(newest) if newest else None, "age": round((now - made).total_seconds() / 60) if made else None,
                     "working": self.job is not None, "seconds": round(time.time() - self.started) if self.job else 0, "message": self.message}
 
     def _finished(self, job: Future) -> None:
@@ -373,11 +383,63 @@ class RadarDesk:
             return
         error = job.exception()
         if error:
-            logger.info(f"radar: {error}")
+            logger.info(f"{self.NAME}: {error}")
         # Outside look(), unless the job was over before the callback was added.
         self.job, self.finished, self.message = None, time.time(), str(error) if error else ""
-        for old in sorted(self.folder.glob("radar-*.npz"))[: -self.KEPT]:
+        for old in sorted(self.folder.glob(f"{self.NAME}-*{self.SUFFIX}"))[: -self.KEPT]:
             old.unlink(missing_ok=True)
+
+
+def build_tropics(folder: str, cache_dir: str) -> str:
+    """Work out every tropical cyclone there is now. Runs in a worker process."""
+    from .tropics.scene import make_scenes, save_scenes
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    scenes = make_scenes(Config(cache_dir=Path(cache_dir)), now)
+    path = Path(folder) / f"tropics-{now:{TropicsDesk.STAMP}}{TropicsDesk.SUFFIX}"
+    partial = path.with_suffix(".partial")
+    save_scenes(scenes, partial)
+    partial.replace(path)
+    return str(path)
+
+
+class TropicsDesk(RadarDesk):
+    """Tropical cyclones. Made only while somebody looks, when a new run is out and every 3 hours for new positions."""
+
+    NAME, SUFFIX, STAMP = "tropics", ".json.gz", "%Y%m%d%H%M"
+    REST_S = {True: 600, False: 120}
+
+    def __init__(self, folder: Path, cache_dir: Path, executor: Executor, builder: Callable = build_tropics):
+        super().__init__(folder, cache_dir, executor, builder)
+
+    def due(self, made: datetime, now: datetime) -> bool:
+        from .tropics.scene import cycles
+
+        return now - made > timedelta(hours=3) or cycles(now)[0] > cycles(made)[0]
+
+
+@lru_cache(maxsize=2)
+def _load_tropics(path: str) -> dict:
+    from .tropics.scene import load_scenes
+
+    return load_scenes(path)
+
+
+def tropics_list(path: str) -> dict:
+    """The storms there are, without their winds."""
+    scenes = _load_tropics(path)
+    return {**{k: scenes[k] for k in ("time", "note", "failed")}, "storms": [{k: s[k] for k in ("code", "name", "basin", "wind")} for s in scenes["storms"]]}
+
+
+@lru_cache(maxsize=4)
+def tropics_data(path: str, code: str) -> bytes:
+    """One storm for the page, as gzipped JSON; empty if there is none by that code."""
+    import gzip
+
+    from .tropics.scene import for_page
+
+    found = [s for s in _load_tropics(path)["storms"] if s["code"] == code]
+    return gzip.compress(json.dumps(for_page(found[0]), ensure_ascii=False).encode("utf-8"), 5, mtime=0) if found else b""
 
 
 @lru_cache(maxsize=2)
@@ -527,8 +589,8 @@ def towns() -> bytes:
     return gzip.compress(json.dumps(found, ensure_ascii=False).encode("utf-8"), mtime=0)
 
 
-def make_handler(library: Library, radar: Optional[RadarDesk] = None):
-    """Request handler bound to a library, and to the radar."""
+def make_handler(library: Library, radar: Optional[RadarDesk] = None, tropics: Optional[TropicsDesk] = None):
+    """Request handler bound to a library, to the radar and to the tropical cyclones."""
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "SynopticCharts"
@@ -611,6 +673,19 @@ def make_handler(library: Library, radar: Optional[RadarDesk] = None):
                 read_region(query)  # refuse a bad place before the work
                 wanted = {k: query[k] for k in ("region", "lat", "lon", "km") if k in query}
                 self._send(radar_data(str(radar.path(path[7:])), json.dumps(wanted, sort_keys=True)), "application/json", packed=True)
+            elif path == "/tropics" and tropics:
+                from .tropics.scene import render_page
+
+                self._send(render_page().encode(), "text/html; charset=utf-8")
+            elif path == "/tropics/status" and tropics:
+                self._json(tropics.look())
+            elif re.fullmatch(r"/tropics/tropics-\d{12}(/[A-Z]{2}\d{6})?", path) and tropics and tropics.path(path.split("/")[2]).exists():
+                _, _, key, *code = path.split("/")
+                body = tropics_data(str(tropics.path(key)), code[0]) if code else json.dumps(tropics_list(str(tropics.path(key)))).encode()
+                if body:
+                    self._send(body, "application/json", packed=bool(code))
+                else:
+                    self._json({"message": "There is no such storm now"}, 404)
             elif path == "/official":
                 from .official import warnings_at
 
@@ -683,7 +758,8 @@ def run(port: int = DEFAULT_PORT, open_browser: bool = True, config: Optional[Co
                 shutil.rmtree(old, ignore_errors=True)
         library = Library(config.cache_dir / "app" / __version__, config.cache_dir, executor, workers)
         radar = RadarDesk(config.cache_dir / "radar", config.cache_dir, executor)
-        server.RequestHandlerClass = make_handler(library, radar)
+        tropics = TropicsDesk(config.cache_dir / "tropics", config.cache_dir, executor)
+        server.RequestHandlerClass = make_handler(library, radar, tropics)
 
         def keep_ready():
             from . import past

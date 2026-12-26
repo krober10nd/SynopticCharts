@@ -1,6 +1,6 @@
 """Draw the README's charts of how far to trust the app.
 
-    python docs/make_charts.py scores docs/images          # radar, trends and wind mixing
+    python docs/make_charts.py scores docs/images          # radar, trends, wind mixing and tropical cyclones
     python docs/make_charts.py record folder [added.npz]   # the days, and similar past forecasts
 
 ``scores`` reads what the scoring printed, kept in ``evaluation/scores``. After scoring again, replace
@@ -9,6 +9,7 @@ that text (``python evaluation/radar.py score results > evaluation/scores/radar.
 Each chart is written twice, for light and dark pages.
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -366,6 +367,65 @@ def draw_wind(theme, found):
     return d
 
 
+def draw_tropics(theme, found):
+    d = Drawing(theme, 452, "How far off the strongest wind of tropical cyclones was", f"{found['total storms']} storms of 2024 to 2026. The intensity model was fitted to earlier ones only.\n"
+                "Each side compares the same forecasts. Bars: 90% range of the intensity model, by storm.")
+    blue, orange, aqua = d.c["hues"]
+    own, chips, still = ("Intensity model", "this model", blue, ""), ("CHIPS", "CHIPS", orange, ""), ("No change", "persistence", d.c["soft"], "5 4")
+    sides = (("All oceans", "all oceans", 66, (still, chips, own)),
+             ("Atlantic, eastern and central Pacific", "American waters", 432, (still, chips, ("HAFS-A", "HAFS-A", aqua, ""), ("Official", "official", d.c["ink"], ""), own)))
+    for n, (words, key, left, models) in enumerate(sides):
+        scores = found[key]
+        d.text(left, 104, words, weight=600)
+        p = Panel(d, (left, 122, left + 224, 360), (0, 126), (0, 41), xticks=(24, 48, 72, 96, 120), yticks=(0, 10, 20, 30, 40), xname="Hours ahead", yname="Average error, kt" if n == 0 else "")
+        for name, source, color, dash in models:
+            errors = scores[source]["error"]
+            if source == "this model":
+                for k, (low, high) in enumerate(zip(*scores[source]["range"])):
+                    d.line([(p.x(12 * k + 12), p.y(low)), (p.x(12 * k + 12), p.y(high))], color, 1.5)
+            p.curve([(12 * k + 12, e) for k, e in enumerate(errors)], color, dots=source == "this model", dash=dash, width=2.5 if source in ("this model", "official") else 2)
+        ends = sorted((scores[source]["error"][-1], name) for name, source, *_ in models)
+        y = [p.y(e) + 5 for e, _ in ends]
+        for k in range(1, len(y)):  # names keep apart where the lines end close together
+            y[k] = min(y[k], y[k - 1] - 16)
+        for at, (_, name) in zip(y, ends):
+            d.text(p.x(126) + 4, at, name, size=13)
+        for k in (1, 3, 5, 7, 9):
+            d.text(p.x(12 * k + 12), 424, str(scores["storms"][k]), size=13, soft=True, at="middle")
+        d.text(p.x(126) + 4, 424, "storms", size=13, soft=True)
+    return d
+
+
+def draw_radii(theme, found):
+    """The reach of 34 kt wind, days ahead."""
+    storms = found["ahead, all oceans"]["storms"][0]
+    d = Drawing(theme, 452, "How far off the reach of 34 kt wind was", f"{storms} storms of 2024 to 2026, average of the four quadrants. This app's sizes here use no official radii.\n"
+                "Each side compares the same forecasts. Bars: 90% range of this app, by storm.")
+    blue, orange, _ = d.c["hues"]
+    own, still = ("This app", "this app", blue, ""), ("No change", "left as it is", d.c["soft"], "5 4")
+    sides = (("All oceans", "ahead, all oceans", 66, (still, own)),
+             ("Atlantic, eastern and central Pacific", "ahead, American waters, with the official forecast", 432, (still, ("GFS", "GFS", orange, ""), ("Official", "official", d.c["ink"], ""), own)))
+    for n, (words, key, left, models) in enumerate(sides):
+        scores = found[key]
+        d.text(left, 104, words, weight=600)
+        p = Panel(d, (left, 122, left + 224, 360), (0, 126), (0, 110), xticks=(24, 48, 72, 96, 120), yticks=(0, 25, 50, 75, 100), xname="Hours ahead", yname="Average error, km" if n == 0 else "")
+        for name, source, color, dash in models:
+            if source == "this app":
+                for k, (low, high) in enumerate(zip(*scores[source]["range"])):
+                    d.line([(p.x(24 * k + 24), p.y(low)), (p.x(24 * k + 24), p.y(high))], color, 1.5)
+            p.curve([(24 * k + 24, e) for k, e in enumerate(scores[source]["error"])], color, dots=source == "this app", dash=dash, width=2.5 if source in ("this app", "official") else 2)
+        ends = sorted((scores[source]["error"][-1], name) for name, source, *_ in models)
+        y = [p.y(e) + 5 for e, _ in ends]
+        for k in range(1, len(y)):
+            y[k] = min(y[k], y[k - 1] - 16)
+        for at, (_, name) in zip(y, ends):
+            d.text(p.x(126) + 4, at, name, size=13)
+        for k, count in enumerate(scores["storms"]):
+            d.text(p.x(24 * k + 24), 424, str(count), size=13, soft=True, at="middle")
+        d.text(p.x(126) + 4, 424, "storms", size=13, soft=True)
+    return d
+
+
 def write(folder, charts):
     Path(folder).mkdir(parents=True, exist_ok=True)
     for name, draw in charts.items():
@@ -377,7 +437,10 @@ def scores(folder):
     found = {name: read((SCORES / f"{name}.txt").read_text()) for name, read in (("radar", read_radar), ("trends", read_trends), ("storms", read_storms), ("ground", read_ground))}
     found["ice"] = read_ice((SCORES / "ground.txt").read_text())
     write(folder, {"trust-radar": lambda t: draw_radar(t, found["radar"]), "trust-trends": lambda t: draw_trends(t, found["trends"]),
-                   "trust-ground": lambda t: draw_ground(t, found["ground"]), "trust-ice": lambda t: draw_ice(t, found["ice"]), "trust-wind": lambda t: draw_wind(t, found["storms"])})
+                   "trust-ground": lambda t: draw_ground(t, found["ground"]), "trust-ice": lambda t: draw_ice(t, found["ice"]),
+                   "trust-wind": lambda t: draw_wind(t, found["storms"]),
+                   "trust-tropics": lambda t: draw_tropics(t, json.loads((SCORES / "cyclones.json").read_text())),
+                   "trust-radii": lambda t: draw_radii(t, json.loads((SCORES / "radii.json").read_text()))})
 
 
 if __name__ == "__main__":

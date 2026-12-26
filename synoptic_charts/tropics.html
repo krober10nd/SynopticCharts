@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tropical cyclones</title>
+<style>
+:root { color-scheme: light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; --blue:#2a78d6; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+main { max-width:1400px; margin:auto; padding:16px; }
+h1 { font-size:1.25rem; margin:0 0 8px; } h2 { font-size:1.05rem; margin:0 0 4px; } p { margin:4px 0; }
+.soft { color:var(--soft); font-size:.9rem; }
+.row { display:flex; flex-wrap:wrap; gap:8px 12px; margin:0 0 12px; align-items:end; }
+.group { display:flex; flex-wrap:wrap; gap:8px; }
+label { display:grid; gap:2px; font-size:.85rem; color:var(--soft); }
+select, button { font:inherit; color:var(--ink); background:#fff; border:1px solid #8c8b86; border-radius:6px; padding:6px 12px; min-height:44px; cursor:pointer; }
+button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+:is(select, button, input, summary):focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+#storms button { text-align:left; line-height:1.25; } #storms small { display:block; font-size:.8rem; color:var(--soft); } #storms button[aria-pressed=true] small { color:#d5d4cf; }
+.tick { display:flex; align-items:center; gap:8px; min-height:44px; font-size:1rem; color:var(--ink); cursor:pointer; } .tick input { width:20px; height:20px; accent-color:var(--ink); }
+.time { display:grid; grid-template-columns:44px 230px 1fr; gap:0 14px; align-items:center; margin-bottom:10px; }
+#play { padding:0; } #when { font-weight:600; font-variant-numeric:tabular-nums; line-height:1.3; } #when small { display:block; font-weight:400; color:var(--soft); font-size:.85rem; }
+.track { position:relative; padding-bottom:20px; } input[type=range] { width:100%; margin:0; min-height:36px; accent-color:var(--ink); display:block; }
+.track span { position:absolute; bottom:0; transform:translateX(-50%); font-size:.8rem; color:var(--soft); white-space:nowrap; }
+.layout { display:grid; gap:20px; grid-template-columns:minmax(0, 1.25fr) minmax(340px, 1fr); }
+.map { position:relative; line-height:0; background:#e9e8e3; overflow:hidden; } .map canvas { position:absolute; inset:0; width:100%; height:100%; cursor:crosshair; }
+#over { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.zoom { position:absolute; right:8px; top:8px; display:grid; gap:4px; } .zoom button { width:44px; padding:0; font-size:1.2rem; line-height:1; opacity:.92; } #zstorm, #fit { font-size:.8rem !important; }
+.here { position:absolute; transform:translate(-50%,-50%) rotate(45deg); width:16px; height:16px; background:#eda100; border:2px solid var(--ink); pointer-events:none; }
+.tip { position:absolute; pointer-events:none; background:#fff; border:1px solid var(--line); border-radius:4px; padding:4px 8px; font-size:.85rem; line-height:1.35; white-space:nowrap; z-index:2; font-variant-numeric:tabular-nums; }
+.tip i, .key i { display:inline-block; width:18px; border-top:3px solid; vertical-align:middle; margin-right:6px; } .key i.block { height:12px; border:0; width:12px; border-radius:2px; }
+.stamp { position:absolute; left:8px; top:8px; background:#fff; border:1px solid var(--line); border-radius:6px; padding:4px 10px; font-size:.9rem; line-height:1.3; font-weight:600; pointer-events:none; max-width:calc(100% - 70px); }
+.bar { height:12px; margin-top:12px; } .scale { position:relative; height:1.4em; font-size:.85rem; color:var(--soft); } .scale span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
+.key { display:flex; flex-wrap:wrap; gap:2px 16px; font-size:.85rem; color:var(--soft); margin:4px 0; }
+section.card { border-top:1px solid var(--line); padding:14px 0; } .layout > div > section.card:first-child { border-top:0; padding-top:0; }
+.chart { position:relative; } .chart svg { display:block; width:100%; height:auto; touch-action:pan-y; } .chart text { font:12px system-ui, sans-serif; fill:var(--soft); } .chart text.name { fill:var(--ink); font-weight:600; }
+.sliders { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:4px 18px; } .sliders label { font-size:.85rem; } .sliders b { color:var(--ink); font-variant-numeric:tabular-nums; }
+table { border-collapse:collapse; font-size:.85rem; font-variant-numeric:tabular-nums; width:100%; } th, td { text-align:right; padding:3px 8px; border-bottom:1px solid var(--line); white-space:nowrap; } th:first-child, td:first-child { text-align:left; padding-left:0; } th { font-weight:600; color:var(--soft); } .wide { overflow-x:auto; }
+summary { cursor:pointer; font-weight:600; padding:10px 0; min-height:44px; } dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
+.notice { border-left:3px solid #c98a00; padding-left:12px; }
+.inside h1 { display:none; } .inside main { padding-top:0; }
+[hidden] { display:none !important; }
+@media (max-width:900px) { .layout { grid-template-columns:minmax(0,1fr); } .time { grid-template-columns:44px 1fr; } .track { grid-column:1 / -1; } .row label { flex:1 1 140px; min-width:0; } .row select { width:100%; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Tropical cyclones</h1>
+<p id="age" class="soft" role="status" hidden></p>
+<div id="none" hidden><h2>No tropical cyclones now</h2><p id="why"></p></div>
+<div id="storms" class="group" role="group" aria-label="Cyclone" style="margin-bottom:12px"></div>
+<div id="shown" hidden>
+<div class="row">
+<label>Wind from<select id="source"></select></label>
+<label>Map<select id="kind"><option value="now">Wind at this time</option><option value="peak">Strongest wind of the forecast</option><option value="arrival">When 34 kt first comes</option><option value="potential">Potential intensity of the sea and air</option><option value="shear">Shear, 250 against 850 mb</option></select></label>
+<label class="tick"><input id="ensemble" type="checkbox"> Ensemble tracks</label>
+</div>
+<div class="time"><button id="play" type="button" aria-label="Play">▶</button><div id="when"></div><div class="track"><input id="step" type="range" min="0" step="1" aria-label="Forecast time"><div id="ticks"></div></div></div>
+<div class="layout">
+<div>
+<section class="card">
+<div class="map" id="map"><svg id="over" aria-hidden="true"></svg><div class="stamp" id="stamp"></div>
+<div class="zoom" role="group" aria-label="Zoom"><button id="in" type="button" aria-label="Zoom in">+</button><button id="out" type="button" aria-label="Zoom out">−</button><button id="zstorm" type="button" aria-label="Zoom to the storm">Eye</button><button id="fit" type="button" hidden>Fit</button></div>
+<div class="tip" id="tip" hidden></div></div>
+<div class="bar" id="bar"></div><div class="scale" id="scale"></div><div class="key" id="key"></div>
+<p class="soft" id="caption"></p>
+</section>
+<section class="card" id="place" hidden><h2 id="where"></h2><p id="arrives"></p><div class="chart" id="placechart"></div></section>
+<section class="card"><h2>Wind against distance</h2><p class="soft" id="ringnote"></p><div class="chart" id="rings"></div><div class="key" id="ringkey"></div></section>
+<section class="card"><h2>What the intensity model feels</h2><div class="chart" id="budget"></div><div class="key" id="budgetkey"></div><p class="soft" id="budgetnote"></p>
+<div class="wide" id="met"></div></section>
+</div>
+<div>
+<section class="card"><h2 id="title"></h2><p class="soft" id="facts"></p><div id="text"></div></section>
+<section class="card"><h2>Strength</h2><div class="chart" id="strength"></div><div class="key" id="strengthkey"></div>
+<p class="soft" id="strengthnote"></p>
+<details><summary>What if?</summary><p class="soft">Changes hold along the whole track. The dotted line answers at once.</p><div class="sliders" id="sliders"></div><p id="answer"></p><button id="reset" type="button">Reset</button></details>
+<details><summary>All forecasts in numbers</summary><div class="wide" id="numbers"></div></details></section>
+<section class="card"><h2>What moves its answer most</h2><div class="chart" id="matters"></div><p class="soft" id="mattersnote"></p></section>
+<details><summary>Remind me: the intensity model</summary><dl id="card1"></dl></details>
+<details><summary>Remind me: the vortex models</summary><dl id="card2"></dl></details>
+<p class="soft" id="credit"></p>
+</div>
+</div>
+</div>
+</main>
+<script>$mapjs</script>
+<script>$intensityjs</script>
+<script>$vortexjs</script>
+<script>
+"use strict";
+const page = $data, CARDS = $cards;
+const el = id => document.getElementById(id), make = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+const svg = (tag, at, text) => { const n = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const [k, v] of Object.entries(at)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+if (window.parent !== window) document.body.className = "inside";
+const KNOTS = 1.943844, EVERY = 3;
+const SOURCES = {complete: ["Chavas–Lin–Emanuel", "#2a78d6"], quadrants: ["Holland, fitted to the radii", "#0f8a5f"], holland: ["Holland 1980", "#c98a00"], set: ["Chavas–Lin–Emanuel set into the GFS", "#2a78d6"], GFS: ["GFS model", "#c2410c"], ECMWF: ["European model", "#7b4fc9"]};
+const LINES = {fast: ["#2a78d6", 3.2], CHIPS: ["#0f8a5f", 2.6], official: ["#0b0b0b", 2.4, "7 4"], GFS: ["#c2410c", 2], ECMWF: ["#7b4fc9", 2]};
+const WIND = {levels: [20, 34, 50, 64, 83, 96, 113, 137], colors: ["#eceae4", "#fbe3d6", "#f7bfa6", "#ef9478", "#df6358", "#bf3a4d", "#942048", "#651041", "#380735"]};
+const ARRIVAL = {levels: [12, 24, 36, 48, 72, 96, 121], colors: ["#0d366b", "#1c5cab", "#3987e5", "#6ba8ee", "#9cc5f4", "#c3dcf8", "#dfeafa", "#eceae4"]};
+const POTENTIAL = {levels: [40, 60, 80, 100, 120, 140, 160, 180], colors: ["#eceae4", "#fbe3d6", "#f7c9a9", "#f0a878", "#e2854f", "#c9632f", "#a34719", "#782f0e", "#4d1c07"]};
+const SHEAR = {levels: [5, 10, 15, 20, 30, 40, 60], colors: ["#eceae4", "#e2ddf2", "#cbc1e8", "#ab9bda", "#8a73c9", "#6a4eb3", "#4c3192", "#301a68"]};
+const state = {source: "quadrants", kind: "now", ensemble: true};
+try { Object.assign(state, JSON.parse(localStorage.getItem("tropics"))); } catch (e) { /* nothing kept */ }
+const keep = () => { try { localStorage.setItem("tropics", JSON.stringify(state)); } catch (e) { /* not kept */ } };
+let storm = null, winds = null, hours = [], at = 0, spot = null, playing = 0, list = [], change = {}, guess = null, busy = 0;
+const time = h => Date.parse(storm.cycle) + h * 36e5, two = n => String(n).padStart(2, "0"), DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const utc = t => { const d = new Date(t); return DAY[d.getUTCDay()] + " " + d.getUTCDate() + ", " + two(d.getUTCHours()) + (d.getUTCMinutes() ? ":" + two(d.getUTCMinutes()) : "") + " UTC"; };
+const local = t => new Date(t).toLocaleString([], {weekday: "short", hour: "numeric"});
+const ahead = h => Math.round(h - storm.start), now = () => hours[at], kt = v => Math.round(v) + " kt";
+const near = (hs, vs, h) => { if (h < hs[0] - 0.01 || h > hs[hs.length - 1] + 0.01) return null; let k = 0; while (k < hs.length - 2 && hs[k + 1] < h) k++; const a = vs[k], b = vs[Math.min(k + 1, vs.length - 1)]; return a == null || b == null ? null : hs.length < 2 ? a : a + (b - a) * (h - hs[k]) / (hs[k + 1] - hs[k]); };
+const degrees = (v, a, b) => Math.abs(v).toFixed(1) + "°" + (v < 0 ? b : a), wrap = x => ((x + 540) % 360 + 360) % 360 - 180;
+
+const chart = new Charts.ChartMap(el("map"), {
+  hover: (x, y) => {
+    const tip = el("tip"), v = x === null || !storm ? NaN : chart.value(x, y);
+    tip.hidden = !Number.isFinite(v); if (tip.hidden) return;
+    tip.textContent = state.kind === "arrival" ? (v > 150 ? "34 kt does not come" : v < 0.5 ? "Now" : "In " + Math.round(v) + " hours") : kt(v);
+    tip.style.left = Math.min(x + 14, chart.width - tip.offsetWidth - 4) + "px"; tip.style.top = Math.max(y - 34, 4) + "px";
+  },
+  pick: (lat, lon) => { spot = {lat, lon}; drawPlace(); overlay(); },
+  moved: () => overlay(),
+});
+
+// ---- The map
+function sheet() {
+  const own = {lines: [], calm: true, title: ""};
+  if (state.kind === "potential" || state.kind === "shear") {
+    const a = storm.air, k = a.hours.reduce((best, h, i) => Math.abs(h - now()) < Math.abs(a.hours[best] - now()) ? i : best, 0), f = a.frames[k], look = state.kind === "shear" ? SHEAR : POTENTIAL;
+    return f["sheet" + state.kind] = f["sheet" + state.kind] || {...own, calm: false, grid: a.grid, fields: {shown: f[state.kind], east: f.east, north: f.north}, views: [{field: "shown", vectors: state.kind === "shear" ? 60 : 0}], ...look};
+  }
+  if (state.kind === "now") {
+    const f = winds.field(state.source, now());
+    return f && {...own, ...f, views: [{field: "shown", vectors: 90}], ...WIND, lines: [{field: "shown", values: [34, 50, 64], color: "#0b0b0b", width: 1.1}]};
+  }
+  const f = winds.over(state.source, storm.extent)[state.kind];
+  return f && (f.sheet = f.sheet || {...own, ...f, views: [{field: "shown", vectors: 0}], ...(state.kind === "peak" ? WIND : ARRIVAL), lines: state.kind === "peak" ? [{field: "shown", values: [34, 50, 64], color: "#0b0b0b", width: 1.1}] : []});
+}
+function drawMap() {
+  const s = sheet(), name = SOURCES[state.source][0], sea = state.kind === "potential" || state.kind === "shear";
+  chart.show(s || {lines: [], calm: true, grid: storm.air.grid, fields: {shown: storm.air.frames[0].shear}, views: [{field: "shown", vectors: 0}], levels: [1e4], colors: ["#eceae4", "#eceae4"]}, 0, []);
+  const look = {now: WIND, peak: WIND, arrival: ARRIVAL, potential: POTENTIAL, shear: SHEAR}[state.kind], n = look.colors.length;
+  el("bar").style.background = "linear-gradient(90deg, " + look.colors.map((c, i) => c + " " + 100 * i / n + "% " + 100 * (i + 1) / n + "%").join(", ") + ")";
+  el("scale").replaceChildren(...look.levels.map((v, i) => { const t = make("span", state.kind === "arrival" ? (v > 120 ? "never" : v) : v); t.style.left = 100 * (i + 1) / n + "%"; return t; }));
+  el("stamp").textContent = s ? {now: name + ", " + utc(time(now())), peak: "Strongest wind, " + name, arrival: "First 34 kt, " + name, potential: "Potential intensity", shear: "Shear"}[state.kind] : name + " has no storm at this time";
+  el("source").disabled = sea;
+  const v = storm.vortex, given = winds.sources().includes(state.source) && !storm.models[state.source];
+  el("caption").textContent = {
+    now: "Knots, 1-minute wind at 10 m over water." + (given ? " As strong as " + (v.from === "the intensity model" ? v.from + " says" : "the " + v.from + " forecasts") + "." : " As the model has it, on its grid of about 25 km.") + (state.source === "complete" || state.source === "holland" ? " Lines around the storm: reported radii of 34, 50 and 64 kt." : ""),
+    peak: "Knots. Strongest wind at each point over the forecast, hour by hour, with the storm on " + (given ? "the track followed" : "the model's own track") + ".",
+    arrival: "Hours from the latest position until 34 kt first comes.",
+    potential: "Knots, at 10 m. The strongest wind the sea and air could sustain, by the method of Bister and Emanuel, from the GFS.",
+    shear: "Knots, smoothed over about 300 km so that the storm's own wind counts little. Arrows point the way the shear does."}[state.kind] + " Tap the map for the wind there over time.";
+  overlay();
+}
+function overlay() {
+  if (!storm || !chart.width) return;
+  document.querySelectorAll(".here").forEach(n => n.remove());
+  el("fit").hidden = chart.k <= 1.001;
+  const parts = [], layer = el("over"), h = now();
+  layer.setAttribute("viewBox", "0 0 " + chart.width + " " + chart.height);
+  const points = (lat, lon, from = -1e9) => lat.map((y, i) => y == null || lon[i] == null ? null : chart.screen(y, lon[i])).filter(Boolean).map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
+  const line = (list, color, width, dash, ring = true) => { if (ring) parts.push(svg("polyline", {points: list, fill: "none", stroke: "#fff", "stroke-width": width + 2.5, "stroke-linejoin": "round", opacity: .8})); parts.push(svg("polyline", {points: list, fill: "none", stroke: color, "stroke-width": width, "stroke-linejoin": "round", ...(dash ? {"stroke-dasharray": dash} : {})})); };
+  if (state.ensemble) for (const m of storm.members) line(points(m.lat, m.lon), "rgba(60,60,60,.45)", 1, "", false);
+  const s = storm.series;
+  for (const name of ["GFS", "ECMWF"]) if (s[name] && s[name].lat) line(points(s[name].lat, s[name].lon), LINES[name][0], 2);
+  line(points(storm.vortex.lat, storm.vortex.lon), "#0b0b0b", 2.4, "7 4"); line(points(s.past.lat, s.past.lon), "#0b0b0b", 2.4);
+  // A dot each day along the track that is followed.
+  for (let d = 24; d <= 120; d += 24) { const y = near(storm.vortex.hours, storm.vortex.lat, d), x = near(storm.vortex.hours, storm.vortex.lon, d); if (y !== null) { const [a, b] = chart.screen(y, x); parts.push(svg("circle", {cx: a, cy: b, r: 4, fill: "#0b0b0b", stroke: "#fff", "stroke-width": 1.5})); } }
+  if (state.kind === "now" && (state.source === "complete" || state.source === "holland")) {
+    const v = storm.vortex, k = v.hours.reduce((best, t, i) => Math.abs(t - h) < Math.abs(v.hours[best] - h) ? i : best, 0), lat = near(v.hours, v.lat, h), lon = near(v.hours, v.lon, h);
+    if (lat !== null && v.reported[k]) for (const radii of Object.values(v.radii[k])) {
+      // The usual picture of reported radii: an arc for each quadrant.
+      const out = [];
+      radii.forEach((r, q) => { for (let a = 90 * q; a <= 90 * q + 90; a += 6) out.push(chart.screen(lat + r / 111.195 * Math.cos(a * Math.PI / 180), lon + r / 111.195 * Math.sin(a * Math.PI / 180) / Math.cos(lat * Math.PI / 180))); });
+      parts.push(svg("polygon", {points: out.map(p => p.map(v => v.toFixed(1)).join(",")).join(" "), fill: "none", stroke: "#0b0b0b", "stroke-width": 1, "stroke-dasharray": "2 3"}));
+    }
+  }
+  const center = winds.at(state.source, h);
+  if (center) { const [x, y] = chart.screen(...center.center); parts.push(svg("circle", {cx: x, cy: y, r: 7, fill: "none", stroke: "#fff", "stroke-width": 4.5}), svg("circle", {cx: x, cy: y, r: 7, fill: "none", stroke: "#0b0b0b", "stroke-width": 2})); }
+  layer.replaceChildren(...parts);
+  if (spot) { const [x, y] = chart.screen(spot.lat, spot.lon); if (x > 0 && y > 0 && x < chart.width && y < chart.height) { const n = make("div", null, "here"); n.style.left = x + "px"; n.style.top = y + "px"; el("map").append(n); } }
+}
+function key(box, entries) { box.replaceChildren(...entries.map(([name, color, dash, block]) => { const s = make("span"), i = make("i", null, block ? "block" : ""); if (block) i.style.background = color; else { i.style.borderColor = color; if (dash) i.style.borderTopStyle = "dashed"; } s.append(i, name); return s; })); }
+
+// ---- Line charts, with a crosshair
+function plot(box, {series, x: [x0, x1], top, ticks, xticks, unit, band, high = 230, say, bands = [], pick, mark}) {
+  const W = Math.max(280, box.clientWidth || 520), L = 48, R = 14, T = 12, B = 24, H = high, X = v => L + (W - L - R) * (v - x0) / (x1 - x0), Y = v => T + (H - T - B) * (1 - v / top), root = svg("svg", {viewBox: "0 0 " + W + " " + H, role: "img"});
+  for (const v of ticks) { root.append(svg("line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#e3e2dc"}), svg("text", {x: L - 6, y: Y(v) + 4, "text-anchor": "end"}, v === ticks[ticks.length - 1] ? v + " " + unit : v)); }
+  for (const [v, name] of bands) if (v < top) root.append(svg("line", {x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#b9b8b2", "stroke-dasharray": "1 3"}), svg("text", {x: L + 4, y: Y(v) - 3}, name));
+  for (const [v, name] of xticks) root.append(svg("text", {x: Math.min(X(v), W), y: H - 6, "text-anchor": X(v) > W - 24 ? "end" : "middle"}, name));
+  const clean = pts => pts.filter(p => p[1] != null && p[0] >= x0 - 0.01 && p[0] <= x1 + 0.01), path = pts => clean(pts).map(p => X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ");
+  if (band) root.append(svg("polygon", {points: path(band.high) + " " + path(band.low.slice().reverse()), fill: band.color, opacity: .22}));
+  for (const s of series) if (clean(s.points).length > 1) root.append(svg("polyline", {points: path(s.points), fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-linejoin": "round", ...(s.dash ? {"stroke-dasharray": s.dash} : {})}));
+  if (mark != null && mark >= x0 && mark <= x1) root.append(svg("line", {x1: X(mark), x2: X(mark), y1: T, y2: H - B, stroke: "#0b0b0b", "stroke-width": 1, "stroke-dasharray": "4 3"}));
+  const cross = svg("line", {y1: T, y2: H - B, stroke: "#52514e", "stroke-width": 1, visibility: "hidden"}), tip = make("div", null, "tip"); tip.hidden = true; root.append(cross);
+  root.setAttribute("aria-label", say);
+  const value = e => { const b = root.getBoundingClientRect(); return x0 + ((e.clientX - b.left) / b.width * W - L) / (W - L - R) * (x1 - x0); };
+  root.onpointermove = e => {
+    const v = value(e); if (v < x0 || v > x1) { root.onpointerleave(); return; }
+    cross.setAttribute("x1", X(v)); cross.setAttribute("x2", X(v)); cross.setAttribute("visibility", "visible");
+    const rows = series.filter(s => s.name).map(s => { const p = clean(s.points); return p.length ? [s, near(p.map(q => q[0]), p.map(q => q[1]), v)] : [s, null]; }).filter(r => r[1] !== null).sort((a, b) => b[1] - a[1]);
+    tip.hidden = !rows.length; tip.replaceChildren(make("div", pick ? utc(time(v)) : Math.round(v) + " km"), ...rows.map(([s, n]) => { const d = make("div"), i = make("i"); i.style.borderColor = s.color; d.append(i, s.name + " " + Math.round(n)); return d; }));
+    const b = root.getBoundingClientRect(), px = e.clientX - b.left; tip.style.left = (px > b.width / 2 ? px - tip.offsetWidth - 12 : px + 12) + "px"; tip.style.top = "8px";
+  };
+  root.onpointerleave = () => { cross.setAttribute("visibility", "hidden"); tip.hidden = true; };
+  if (pick) { root.style.cursor = "pointer"; root.onclick = e => pick(value(e)); }
+  box.replaceChildren(root, tip);
+}
+const dayTicks = (a, b) => { const out = []; for (let h = Math.ceil(a / 24) * 24; h <= b; h += 24) { const d = new Date(time(h)); out.push([h, DAY[d.getUTCDay()] + " " + d.getUTCDate()]); } return out; };
+const CATEGORIES = [[34, "tropical storm"], [64, "category 1"], [96, "category 3"], [137, "category 5"]];
+const jump = h => { stop(); go(hours.reduce((best, v, i) => Math.abs(v - h) < Math.abs(hours[best] - h) ? i : best, 0)); };
+const pairs = s => s.hours.map((h, i) => [h, s.wind[i]]);
+function drawStrength() {
+  const s = storm.series, others = Object.keys(s).filter(n => !(n in LINES) && n !== "past"), all = [], last = Math.min(121, Math.max(...Object.values(s).map(v => v.hours[v.hours.length - 1])));
+  for (const n of others) all.push({name: n, color: "#a3a19a", width: 1.4, points: pairs(s[n])});
+  all.push({name: "", color: "#0b0b0b", width: 2.4, points: pairs(s.past)});
+  for (const n of ["ECMWF", "GFS", "CHIPS", "official", "fast"]) if (s[n]) all.push({name: n === "official" ? "Official" : n === "ECMWF" ? "European" : s[n].label, color: LINES[n][0], width: LINES[n][1], dash: LINES[n][2], points: pairs(s[n])});
+  if (guess) all.push({name: "What if", color: "#2a78d6", width: 2.4, dash: "3 4", points: guess});
+  const most = Math.max(80, ...all.flatMap(q => q.points.map(p => p[1] || 0))), top = Math.ceil(most / 20) * 20, first = Math.max(-48, s.past.hours[0]);
+  const p = storm.plume;
+  plot(el("strength"), {series: all, x: [first, last], top, unit: "kt", ticks: Array.from({length: Math.floor(top / 20) + 1}, (_, i) => 20 * i).filter(v => top <= 120 || v % 40 === 0), xticks: dayTicks(first, last), bands: CATEGORIES,
+    band: p && {color: "#2a78d6", low: p.hours.map((h, i) => [h, p.low[i]]), high: p.hours.map((h, i) => [h, p.high[i]])}, mark: now(), pick: jump, high: 280,
+    say: "Strongest wind against time. " + storm.text.join(" ")});
+  key(el("strengthkey"), [["Intensity model", LINES.fast[0]], ...(s.official ? [[s.official.label, "#0b0b0b", true]] : []), ...(s.CHIPS ? [["CHIPS, Emanuel's full model", LINES.CHIPS[0]]] : []), ...(s.GFS ? [["GFS", LINES.GFS[0]]] : []), ...(s.ECMWF ? [["European", LINES.ECMWF[0]]] : []), ...(others.length ? [["Others: " + others.join(", "), "#a3a19a"]] : []), ...(p ? [["Intensity model on " + p.members + " ensemble tracks, 10 to 90%", "rgba(42,120,214,.3)", false, true]] : [])]);
+  el("strengthnote").textContent = "Solid black: analyzed. Tap to go to a time." + (p ? " The shading shows only what different tracks would do, not the full uncertainty." : "") + (s.CHIPS ? " CHIPS: Coupled Hurricane Intensity Prediction System, which resolves the storm's rings and the ocean under it." : "") + (others.some(n => LONG[n]) ? " " + [...new Set(others.map(n => LONG[n]).filter(Boolean))].join("; ") + "." : "");
+}
+function drawNumbers() {
+  const s = storm.series, names = Object.keys(s).filter(n => n !== "past"), t = make("table"), head = make("tr"); head.append(make("th", "kt"), ...names.map(n => make("th", n === "fast" ? "Intensity model" : n === "official" ? "Official" : n)));
+  t.append(head);
+  for (let h = 0; h <= 120; h += 12) { const row = make("tr"), v = names.map(n => near(s[n].hours, s[n].wind, h)); if (v.every(q => q === null)) continue; row.append(make("td", utc(time(h))), ...v.map(q => make("td", q === null ? "" : Math.round(q)))); t.append(row); }
+  el("numbers").replaceChildren(t);
+}
+
+// ---- What if
+const LONG = {"HAFS-A": "HAFS: Hurricane Analysis and Forecast System, in two versions", "HAFS-B": "HAFS: Hurricane Analysis and Forecast System, in two versions", "COAMPS-TC": "COAMPS-TC: the U.S. Navy's Coupled Ocean/Atmosphere Mesoscale Prediction System for Tropical Cyclones", "SHIPS with land": "SHIPS: Statistical Hurricane Intensity Prediction Scheme", LGEM: "LGEM: Logistic Growth Equation Model"};
+const KNOBS = [["shear", "Shear", -20, 20, 1, 0, "kt"], ["potential", "Potential intensity", -40, 40, 2, 0, "kt"], ["wind", "Wind now", -20, 20, 1, 0, "kt"], ["moisture", "Core moisture now", 0, 1, 0.02, null, ""], ["layer", "Ocean mixed layer", 0.2, 4, 0.1, null, "times as deep"]];
+function knobs() {
+  change = {shear: 0, potential: 0, wind: 0, moisture: storm.begin.moisture, layer: 1}; guess = null; el("answer").textContent = "";
+  el("sliders").replaceChildren(...KNOBS.map(([name, label, low, high, step, , unit]) => {
+    const box = make("label"), n = make("b"), i = make("input"); i.type = "range"; i.min = low; i.max = high; i.step = step; i.value = change[name];
+    const tell = () => { n.textContent = (low < 0 && change[name] > 0 ? "+" : "") + (step < 1 ? change[name].toFixed(2) : change[name]) + " " + unit; };
+    i.oninput = () => { change[name] = +i.value; tell(); whatIf(); }; tell(); const head = make("span", label + " "); head.append(n); box.append(head, i); return box;
+  }));
+}
+function whatIf() {
+  const p = storm.path, shifted = {...p, shear: p.shear.map(v => Math.max(0, v + change.shear / KNOTS)), potential: p.potential.map(v => Math.max(0, v + change.potential / KNOTS)), layer: p.layer.map(v => v * change.layer)};
+  const run = Intensity.simulate(shifted, storm.begin.wind + change.wind / KNOTS, change.moisture), fast = storm.series.fast;
+  guess = fast.hours.map((h, i) => [h, (run.wind[Math.min(run.wind.length - 1, Math.round((h - run.hours[0]) * 6))] + storm.added[i]) * KNOTS]);
+  drawStrength();
+  const best = guess.reduce((a, b) => b[1] > a[1] ? b : a), was = fast.wind.reduce((a, b) => Math.max(a, b));
+  el("answer").textContent = "Strongest would be " + kt(best[1]) + ", " + ahead(best[0]) + " hours from now, against " + kt(was) + " without the changes.";
+}
+
+// ---- What it feels
+const PARTS = [["sea", "Heat from the sea, less friction", "#c2410c"], ["cooling", "Cold water stirred up", "#2a78d6"], ["dryness", "Dry air in the core", "#c98a00"], ["land", "Land", "#8c8b86"]];
+function drawBudget() {
+  const b = storm.budget, W = Math.max(280, el("budget").clientWidth || 520), L = 40, H = 190, T = 12, B = 24, n = b.hours.length, sums = b.hours.map((_, i) => PARTS.reduce((s, [k]) => { const v = b[k][i]; return v > 0 ? [s[0] + v, s[1]] : [s[0], s[1] + v]; }, [0, 0]));
+  const up = Math.max(1, ...sums.map(s => s[0])), down = Math.min(-1, ...sums.map(s => s[1])), Y = v => T + (H - T - B) * (up - v) / (up - down), wide = (W - L - 14) / n, root = svg("svg", {viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Contributions to the change in wind, in knots per hour"}), tip = make("div", null, "tip"); tip.hidden = true;
+  const step = up - down > 12 ? 5 : up - down > 5 ? 2 : 1;
+  for (let v = Math.ceil(down / step) * step; v <= up; v += step) root.append(svg("line", {x1: L, x2: W - 14, y1: Y(v), y2: Y(v), stroke: v ? "#e3e2dc" : "#52514e"}), svg("text", {x: L - 6, y: Y(v) + 4, "text-anchor": "end"}, v > 0 ? "+" + v : v < 0 ? "−" + -v : v));
+  b.hours.forEach((h, i) => {
+    let high = 0, low = 0; const x = L + wide * i + wide * 0.14;
+    for (const [k, , color] of PARTS) { const v = b[k][i], from = v > 0 ? high : low, to = from + v; if (Math.abs(v) > 0.02) root.append(svg("rect", {x, width: wide * 0.72, y: Y(Math.max(from, to)) + 0.5, height: Math.max(0.5, Math.abs(Y(to) - Y(from)) - 1), fill: color})); if (v > 0) high = to; else low = to; }
+    if (h % 24 === 0) root.append(svg("text", {x: x + wide * 0.36, y: H - 6, "text-anchor": "middle"}, DAY[new Date(time(h)).getUTCDay()] + " " + new Date(time(h)).getUTCDate()));
+    const hit = svg("rect", {x: L + wide * i, width: wide, y: 0, height: H, fill: "transparent"});
+    hit.onpointerenter = () => { tip.hidden = false; tip.replaceChildren(make("div", utc(time(h))), ...PARTS.map(([k, name]) => make("div", name + " " + (b[k][i] > 0 ? "+" : "") + b[k][i].toFixed(1))), make("div", "Together " + (b.total[i] > 0 ? "+" : "") + b.total[i].toFixed(1))); const f = root.getBoundingClientRect().width / W, px = (L + wide * i) * f; tip.style.left = (i > n / 2 ? px - tip.offsetWidth - 8 : px + wide * f + 8) + "px"; tip.style.top = "8px"; };
+    hit.onpointerleave = () => { tip.hidden = true; }; root.append(hit);
+  });
+  root.append(svg("polyline", {points: b.hours.map((h, i) => (L + wide * (i + 0.5)).toFixed(1) + "," + Y(b.total[i]).toFixed(1)).join(" "), fill: "none", stroke: "#fff", "stroke-width": 4.5, "pointer-events": "none"}), svg("polyline", {points: b.hours.map((h, i) => (L + wide * (i + 0.5)).toFixed(1) + "," + Y(b.total[i]).toFixed(1)).join(" "), fill: "none", stroke: "#0b0b0b", "stroke-width": 2, "pointer-events": "none"}));
+  el("budget").replaceChildren(root, tip); key(el("budgetkey"), [...PARTS.map(([, name, color]) => [name, color, false, true]), ["Together", "#0b0b0b"]]);
+  el("budgetnote").textContent = "Change in wind, kt per hour, at the strength the intensity model has then.";
+  const m = storm.met, t = make("table"), head = make("tr"); head.append(...["Along the track", "Sea °C", "Potential kt", "Shear kt", "Toward", "Humidity 600 mb", "Mixed layer m"].map(v => make("th", v))); t.append(head);
+  m.hours.forEach((h, i) => { const r = make("tr"); r.append(...[utc(time(h)), m.sea[i] === null ? "" : m.sea[i].toFixed(1), m.potential[i] ?? "", m.shear[i], m.toward[i], m.humidity[i] === null ? "" : m.humidity[i] + "%", m.layer[i]].map(v => make("td", v))); t.append(r); });
+  el("met").replaceChildren(t);
+}
+function drawMatters() {
+  const f = storm.matters.inputs, W = Math.max(320, el("matters").clientWidth || 520), L = 170, row = 32, H = f.length * row + 26, most = Math.max(5, ...f.flatMap(q => [Math.abs(q.low), Math.abs(q.high)])), mid = L + (W - L - 30) / 2, X = v => mid + v / most * (W - L - 90) / 2, root = svg("svg", {viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": storm.matters.text.join(" ")});
+  const sign = v => (v > 0.5 ? "+" : v < -0.5 ? "−" : "") + Math.abs(Math.round(v));
+  f.forEach((q, i) => {
+    const y = i * row + 6; root.append(svg("text", {x: 0, y: y + 10, class: "name"}, q.name), svg("text", {x: 0, y: y + 23}, q.by));
+    for (const [v, color] of [[q.low, "#8c8b86"], [q.high, "#2a78d6"]]) { if (Math.abs(v) >= 0.3) root.append(svg("rect", {x: Math.min(X(0), X(v)), width: Math.abs(X(v) - X(0)), y: y + 3, height: 14, fill: color})); }
+    const [left, right] = q.low < q.high ? [q.low, q.high] : [q.high, q.low]; root.append(svg("text", {x: X(Math.min(left, 0)) - 5, y: y + 14, "text-anchor": "end"}, sign(left)), svg("text", {x: X(Math.max(right, 0)) + 5, y: y + 14}, sign(right)));
+  });
+  root.append(svg("line", {x1: mid, x2: mid, y1: 2, y2: H - 22, stroke: "#52514e"}), svg("text", {x: mid, y: H - 6, "text-anchor": "middle"}, "kt"));
+  el("matters").replaceChildren(root); el("mattersnote").textContent = "Change in wind " + ahead(storm.matters.hour) + " hours from now. Gray: the first change named; blue: the second.";
+}
+
+// ---- Distance and place
+function drawRings() {
+  const names = winds.sources().filter(n => n !== "set"), h = now(), series = names.map(n => ({name: SOURCES[n][0], color: SOURCES[n][1], width: n === "complete" ? 3 : 2, dash: n === "holland" ? "6 4" : "", points: winds.ring(n, h)})).filter(s => s.points.length);
+  const top = Math.max(60, Math.ceil(Math.max(...series.flatMap(s => s.points.map(p => p[1]))) / 20) * 20);
+  plot(el("rings"), {series, x: [0, 600], top, unit: "kt", ticks: Array.from({length: top / 20 + 1}, (_, i) => 20 * i).filter(v => top <= 120 || v % 40 === 0), xticks: (el("rings").clientWidth < 420 ? [0, 200, 400, 600] : [0, 100, 200, 300, 400, 500, 600]).map(v => [v, v === 600 ? "600 km" : v]), high: 230, say: "Mean wind against distance from the center"});
+  key(el("ringkey"), series.map(s => [s.name, s.color, !!s.dash]));
+  el("ringnote").textContent = utc(time(h)) + ". Mean around the storm, without what its motion adds to the three vortex models.";
+}
+function drawPlace() {
+  el("place").hidden = !spot; if (!spot) return;
+  el("where").textContent = "Wind at " + degrees(spot.lat, "N", "S") + ", " + degrees(wrap(spot.lon), "E", "W");
+  const series = winds.sources().map(n => ({key: n, name: SOURCES[n][0], color: SOURCES[n][1], width: 2, dash: n === "set" ? "3 3" : n === "holland" ? "6 4" : "", points: winds.place(n, spot.lat, spot.lon)})).filter(s => s.points.length);
+  const top = Math.max(50, Math.ceil(Math.max(...series.flatMap(s => s.points.map(p => p[1]))) / 10) * 10), last = Math.max(...hours);
+  plot(el("placechart"), {series, x: [hours[0], last], top, unit: "kt", ticks: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => i * (top > 100 ? 40 : 20)).filter(v => v <= top), xticks: dayTicks(hours[0], last), bands: CATEGORIES.slice(0, 2), mark: now(), pick: jump, high: 200, say: "Wind at the chosen place against time"});
+  const s = series.find(q => q.key === state.source) || series[0], best = s.points.reduce((a, b) => b[1] > a[1] ? b : a), first = s.points.find(p => p[1] >= 34);
+  const every = series.map(q => Math.max(...q.points.map(p => p[1])));
+  el("arrives").textContent = s.name + ": strongest " + kt(best[1]) + ", " + utc(time(best[0])) + " (" + local(time(best[0])) + " here)" + (first ? ", with 34 kt from " + utc(time(first[0])) : ", never 34 kt") + ". The others say " + Math.round(Math.min(...every)) + " to " + kt(Math.max(...every)) + ".";
+}
+
+// ---- Time
+function drawTime() {
+  const h = now(), n = ahead(h); el("step").value = at; el("step").setAttribute("aria-valuetext", utc(time(h)));
+  el("when").replaceChildren(utc(time(h)), make("small", (n > 0 ? n + " hours on" : "Latest position") + " · " + local(time(h)) + " here"));
+}
+// Drawing the map and charts can wait for the next frame while the slider moves.
+function go(i) { at = Math.max(0, Math.min(hours.length - 1, i)); drawTime(); cancelAnimationFrame(busy); busy = requestAnimationFrame(() => { drawMap(); drawRings(); drawStrength(); if (spot) drawPlace(); }); }
+function stop() { clearInterval(playing); playing = 0; el("play").textContent = "▶"; el("play").setAttribute("aria-label", "Play"); }
+el("play").onclick = () => { if (playing) { stop(); return; } el("play").textContent = "❚❚"; el("play").setAttribute("aria-label", "Pause"); playing = setInterval(() => go(at === hours.length - 1 ? 0 : at + 1), 350); };
+el("step").oninput = () => { stop(); go(+el("step").value); };
+let sized = 0;
+window.addEventListener("resize", () => { clearTimeout(sized); sized = setTimeout(() => { if (storm) { drawRings(); drawStrength(); drawBudget(); drawMatters(); drawPlace(); } }, 150); });
+document.addEventListener("keydown", e => { if (!storm || e.target.closest("select, input")) return; if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); stop(); go(at + (e.key === "ArrowLeft" ? -1 : 1)); } });
+el("source").onchange = () => { state.source = el("source").value; keep(); drawMap(); if (spot) drawPlace(); };
+el("kind").onchange = () => { state.kind = el("kind").value; keep(); drawMap(); };
+el("ensemble").onchange = () => { state.ensemble = el("ensemble").checked; keep(); overlay(); };
+el("in").onclick = () => chart.zoom(1.6); el("out").onclick = () => chart.zoom(1 / 1.6); el("fit").onclick = () => chart.fit(); el("reset").onclick = () => { knobs(); drawStrength(); };
+el("zstorm").onclick = () => { const c = winds.at(state.source, now()) || winds.at("complete", now()); if (!c) return; const [u, v] = chart.view.forward(...c.center); chart.k = Math.max(1, chart.view.kilometers / 900); chart.x = u; chart.y = v; chart.moving(); };
+for (const [id, card] of [["card1", CARDS.intensity], ["card2", CARDS.vortex]]) el(id).replaceChildren(...Object.entries(card).flatMap(([k, t]) => [make("dt", k), make("dd", t)]));
+
+// What the past says about the intensity model, with how many storms that rests on.
+function record() {
+  const r = storm.record, say = h => { const k = r.hours.indexOf(h); return r.error[k].toFixed(0) + " kt at " + h + " hours (" + r.storms[k] + " storms)"; };
+  return "On storms of 2024 to 2026, which it was not fitted to, the intensity model was off by " + say(24) + ", " + say(48) + " and " + say(72) + " on average, and a few kt too weak. " +
+    (storm.series.official ? "The official forecast has been closer: go by it. " : "") + "Warnings come only from the official centers.";
+}
+// The same for the wind away from the center.
+function widths() {
+  const r = storm.radii_record, v = storm.vortex, given = v.reported[v.reported.length - 1], fit = SOURCES.quadrants[0], full = SOURCES.complete[0];
+  return "Wind radii, checked on the same storms: " + fit + " was off by " + r.now.quadrants[0] + " km at 50 kt and " + r.now.quadrants[1] + " km at 64 kt. " + full + " was " + r["too wide"] + "% too wide at 64 kt. " +
+    (given ? "" : "This storm has no official radii ahead, so its size is kept as it is now. That is no better than leaving today's radii unchanged: off by " + r.ahead.this[0] + " km at 24 hours and " + r.ahead.this[1] + " at 72. By then the GFS was closer where both could be checked, " +
+      r["American, 72 h"].GFS + " km against " + r["American, 72 h"].this + " in American waters.");
+}
+function use(found) {
+  const same = storm && storm.code === found.code; stop();
+  storm = found; winds = new Vortex.Winds(storm, Charts.unpack || (f => f)); if (!same) spot = null;
+  hours = []; for (let h = Math.max(0, Math.ceil(storm.start / EVERY) * EVERY); h <= storm.vortex.hours[storm.vortex.hours.length - 1] + 0.01; h += EVERY) hours.push(h);
+  if (!hours.length || hours[0] > storm.start + 0.01) hours.unshift(storm.start);
+  at = same ? Math.min(at, hours.length - 1) : 0;
+  const sources = winds.sources(); if (!sources.includes(state.source)) state.source = "quadrants";
+  el("source").replaceChildren(...sources.map(n => new Option(SOURCES[n][0], n))); el("source").value = state.source; el("kind").value = state.kind; el("ensemble").checked = state.ensemble; el("ensemble").parentNode.hidden = !storm.members.length;
+  el("shown").hidden = false; chart.base = null; chart.region(storm.projection); chart.cities = storm.cities; chart.under(storm.base);
+  el("step").max = hours.length - 1; const last = hours.length - 1;
+  el("ticks").replaceChildren(...hours.map((h, i) => [h, i]).filter(([h]) => h % 24 === 0).map(([h, i]) => { const d = new Date(time(h)), s = make("span", DAY[d.getUTCDay()] + " " + d.getUTCDate()); s.style.left = "calc(" + 100 * i / Math.max(1, last) + "% + " + (8 - 16 * i / Math.max(1, last)) + "px)"; if (i === last) { s.style.left = "auto"; s.style.right = 0; s.style.transform = "none"; } return s; }));
+  el("title").textContent = (storm.name || "Cyclone " + storm.code) + ", " + storm.basin;
+  el("facts").textContent = utc(Date.parse(storm.now)) + ": " + kt(storm.wind) + (storm.pressure ? ", " + storm.pressure + " mb" : "") + ", at " + degrees(storm.lat, "N", "S") + " " + degrees(storm.lon, "E", "W") + ", moving " + storm.motion.toward + " at " + kt(storm.motion.speed) + ".";
+  el("text").replaceChildren(...storm.text.map(t => make("p", t)), make("p", record(), "soft notice"), make("p", widths(), "soft notice"));
+  el("credit").textContent = "Track followed: " + (storm.followed === "GFS" ? "the GFS model" : storm.followed) + ". Sea, air and wind from the GFS run of " + utc(Date.parse(storm.cycle)) + (storm.models.ECMWF ? ", and wind from the European model" : "") + ". Forecasts by way of NCAR's Tropical Cyclone Guidance Project and the National Hurricane Center.";
+  knobs(); drawTime(); drawMap(); drawRings(); drawStrength(); drawNumbers(); drawBudget(); drawMatters(); drawPlace();
+  for (const b of el("storms").children) b.setAttribute("aria-pressed", b.dataset.code === storm.code);
+}
+async function choose(code) {
+  if (page) { use(page.storms.find(s => s.code === code)); return; }
+  const reply = await fetch("/tropics/" + shown + "/" + code); if (!reply.ok) throw new Error((await reply.json()).message);
+  use(await reply.json());
+}
+function offer(scenes) {
+  list = scenes.storms;
+  el("storms").replaceChildren(...list.map(s => { const b = make("button", s.name || s.code); b.type = "button"; b.dataset.code = s.code; b.append(make("small", s.wind + " kt · " + s.basin)); b.onclick = () => choose(s.code).catch(e => { el("age").hidden = false; el("age").textContent = e.message; }); return b; }));
+  el("none").hidden = list.length > 0; el("shown").hidden = !list.length;
+  el("why").textContent = [scenes.note, ...scenes.failed.map(f => f[0] + " could not be worked out: " + f[1]), list.length ? "" : "Checked " + utc(Date.parse(scenes.time)) + ". To look back at a past storm, run synoptic-charts tropics with --storm and --time."].filter(Boolean).join(" ");
+  if (!list.length) storm = null;
+}
+
+// What the app calls.
+let shown = "", turn = 0;
+window.Tropics = {
+  async show({key, status}) {
+    const mine = ++turn;
+    el("age").textContent = status.age > 8 * 60 ? "Worked out " + Math.round(status.age / 60) + " hours ago. " + (status.working ? "Newer runs are being prepared." : status.message ? "Newer runs could not be fetched: " + status.message : "") : ""; el("age").hidden = !el("age").textContent;
+    if (key === shown) return;
+    const reply = await fetch("/tropics/" + key); if (!reply.ok) throw new Error((await reply.json()).message);
+    const scenes = await reply.json(); if (mine !== turn) return;
+    const was = storm && storm.code; shown = key; offer(scenes);
+    if (list.length) await choose(list.some(s => s.code === was) ? was : list[0].code);
+  },
+  stop,
+};
+if (page) { offer(page); if (page.storms.length) use(page.storms[0]); }
+</script>
+</body>
+</html>

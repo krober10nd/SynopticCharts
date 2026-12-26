@@ -1,9 +1,10 @@
 """Remake the base map in synoptic_charts/base from Natural Earth, 1:10 million (public domain).
 
     python docs/make_base.py [folder of a natural-earth-vector clone]
+    python docs/make_base.py [folder] world    # only the world map, for tropical cyclones
 
-Two files: ``coarse`` for all of North America, and ``fine`` for the area the maps
-can show. Each layer is a list of lines; a line is whole thousandths of a degree,
+Three files: ``coarse`` for all of North America, ``fine`` for the area the maps
+can show, and ``world`` (1:50 million). Each layer is a list of lines; a line is whole thousandths of a degree,
 longitude then latitude, the first point followed by steps from point to point.
 Roads are pairs of a route number and a line.
 """
@@ -43,7 +44,11 @@ def shapes(name):
         body, where = data[where + 8 : where + 8 + length], where + 8 + length
         row = table[head + n * size : head + (n + 1) * size]
         about = {f: row[a : a + w].decode("utf-8", "replace").strip("\0 ") for f, a, w in fields}
-        if struct.unpack("<i", body[:4])[0] == 0:
+        kind = struct.unpack("<i", body[:4])[0]
+        if kind == 1:  # one point
+            yield about, []
+            continue
+        if kind == 0:
             continue
         parts, total = struct.unpack("<ii", body[36:44])
         starts = [*struct.unpack(f"<{parts}i", body[44 : 44 + 4 * parts]), total]
@@ -139,7 +144,27 @@ def area(ring):
     return abs(np.dot(x[:-1], y[1:]) - np.dot(x[1:], y[:-1])) / 2
 
 
+def write(name, layers):
+    text = json.dumps(layers, separators=(",", ":"), ensure_ascii=False).encode()
+    (FOLDER / f"{name}.json.gz").write_bytes(gzip.compress(text, 9, mtime=0))
+    print(name, len(text) // 1000, "kB,", (FOLDER / f"{name}.json.gz").stat().st_size // 1000, "kB packed",
+          {k: len(v) for k, v in layers.items()})
+
+
+def world():
+    everywhere = (-181, 181, -61, 71)
+    coast = [line for _, parts in shapes("50m_physical/ne_50m_coastline") for line in parts]
+    nations = join(line for _, parts in shapes("50m_cultural/ne_50m_admin_0_boundary_lines_land") for line in parts)
+    # Name, latitude and longitude in thousandths, and rank: 0 is the best known.
+    cities = sorted(([a["name"], round(float(a["latitude"]) * 1000), round(float(a["longitude"]) * 1000), int(float(a["scalerank"]))]
+                     for a, _ in shapes("50m_cultural/ne_50m_populated_places_simple") if abs(float(a["latitude"])) < 60), key=lambda c: c[3])
+    write("world", {"coast": encode(coast, everywhere, 0.01, 0.1), "nations": encode(nations, everywhere, 0.02, 0.05), "cities": cities})
+
+
 def main():
+    if "world" in sys.argv[2:]:
+        world()
+        return
     physical, cultural = "10m_physical/ne_10m_", "10m_cultural/ne_10m_"
     coast = [line for _, parts in shapes(physical + "coastline") for line in parts]
     lakes = [ring for name in ("lakes", "lakes_north_america") for _, rings in shapes(physical + name) for ring in rings]
@@ -175,10 +200,8 @@ def main():
     }
     FOLDER.mkdir(exist_ok=True)
     for name, layers in files.items():
-        text = json.dumps(layers, separators=(",", ":")).encode()
-        (FOLDER / f"{name}.json.gz").write_bytes(gzip.compress(text, 9, mtime=0))
-        print(name, len(text) // 1000, "kB,", (FOLDER / f"{name}.json.gz").stat().st_size // 1000, "kB packed",
-              {k: (len(v), sum(len(x[1] if isinstance(x[0], str) else x) for x in v) // 2) for k, v in layers.items()})
+        write(name, layers)
+    world()
 
 
 if __name__ == "__main__":

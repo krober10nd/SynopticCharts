@@ -290,6 +290,23 @@ def cmd_radar(args: argparse.Namespace) -> int:
         return 1
 
 
+def cmd_tropics(args: argparse.Namespace) -> int:
+    """Handle 'tropics' subcommand."""
+    from .tropics import create_tropics_page
+
+    try:
+        if args.time and not args.storm:
+            raise InvalidParameterError("For a past time, name the storm too, such as --storm AL142024")
+        config = load_config(args.config) or Config()
+        with _silence_third_party_output(args):
+            path = create_tropics_page(args.output, config, args.storm, args.time)
+        print(path if getattr(args, "silent", False) else f"Success! Page saved to: {path}")
+        return 0
+    except (SynopticChartsError, ValueError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     """Handle 'check' subcommand."""
     try:
@@ -915,6 +932,19 @@ def main() -> int:
     parser_radar.add_argument("--output", type=str, required=True, help="Output HTML path")
     parser_radar.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
     parser_radar.set_defaults(func=cmd_radar)
+
+    # tropics subcommand
+
+    parser_tropics = subparsers.add_parser(
+        "tropics",
+        help="Tropical cyclones anywhere: winds from vortex and numerical models, and an intensity model"
+    )
+    _add_common_globalish_args(parser_tropics)
+    parser_tropics.add_argument("--storm", type=str, help="One storm by basin, number and year, such as AL142024 (default: every storm there is now)")
+    parser_tropics.add_argument("--time", type=lambda t: datetime.strptime(t, "%Y%m%d%H"), help="A past time, YYYYMMDDHH in UTC, for a named storm (default: now)")
+    parser_tropics.add_argument("--output", type=str, required=True, help="Output HTML path")
+    parser_tropics.add_argument("--config", type=str, help="Config file path (YAML/JSON)")
+    parser_tropics.set_defaults(func=cmd_tropics)
 
     # ========================================================================
     # check subcommand

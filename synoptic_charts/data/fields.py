@@ -98,8 +98,8 @@ def split_messages(data: bytes) -> Iterator[bytes]:
 
 
 def cut_axes(first_lat, lat_step, rows, first_lon, lon_step, columns, domain=DOMAIN):
-    """Rows and columns of a grid inside the domain, in increasing order."""
-    west, east, south, north = domain
+    """Rows and columns of a grid inside the domain, in increasing order; all of them if it is None."""
+    west, east, south, north = domain or (-180, 180, -90, 90)
     lat = first_lat + lat_step * np.arange(rows)
     lon = (first_lon + lon_step * np.arange(columns) + 180) % 360 - 180
     i = np.flatnonzero((lat >= south - 1e-6) & (lat <= north + 1e-6))
@@ -108,7 +108,7 @@ def cut_axes(first_lat, lat_step, rows, first_lon, lon_step, columns, domain=DOM
     return i, j, lat[i], lon[j]
 
 
-def decode(data: bytes) -> Iterator[Record]:
+def decode(data: bytes, domain=DOMAIN) -> Iterator[Record]:
     import eccodes as ec
 
     for message in split_messages(data):
@@ -119,7 +119,7 @@ def decode(data: bytes) -> Iterator[Record]:
             lat_step = get("jDirectionIncrementInDegrees", float) * (1 if get("jScansPositively") else -1)
             i, j, lat, lon = cut_axes(get("latitudeOfFirstGridPointInDegrees", float), lat_step, rows,
                                       get("longitudeOfFirstGridPointInDegrees", float),
-                                      get("iDirectionIncrementInDegrees", float), columns)
+                                      get("iDirectionIncrementInDegrees", float), columns, domain)
             ec.codes_set(handle, "missingValue", MISSING)
             values = ec.codes_get_values(handle).reshape(rows, columns)[np.ix_(i, j)]
             values = np.where(values == MISSING, np.nan, values)

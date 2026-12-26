@@ -271,7 +271,7 @@ def test_opening_page_and_choices(server):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")
-@pytest.mark.parametrize("page", ["app.html", "viewer.html", "trend.html", "ask.html", "radar.html"])
+@pytest.mark.parametrize("page", ["app.html", "viewer.html", "trend.html", "ask.html", "radar.html", "tropics.html"])
 def test_page_scripts_can_be_read(page, tmp_path):
     """One name used twice stops a whole page from working."""
     text = (Path(application.__file__).parent / page).read_text(encoding="utf-8")
@@ -279,7 +279,7 @@ def test_page_scripts_can_be_read(page, tmp_path):
     assert scripts
     for script in scripts:
         # The pages are templates: $$ stands for $, and $name for data.
-        script = script if page == "app.html" else re.sub(r"\$(data|page|band|card)\b", "null", script.replace("$$", "\0")).replace("\0", "$")
+        script = script if page == "app.html" else re.sub(r"\$(data|page|band|cards?)\b", "null", script.replace("$$", "\0")).replace("\0", "$")
         (tmp_path / "page.js").write_text(script, encoding="utf-8")
         done = subprocess.run(["node", "--check", str(tmp_path / "page.js")], capture_output=True, text=True)
         assert done.returncode == 0, done.stderr
@@ -436,6 +436,67 @@ def test_radar_over_the_web(tmp_path, monkeypatch):
         assert get("/radar/radar-20261224120039?lat=40.9&lon=-73.6&km=7")[0] == 400
         assert get("/radar/radar-20261224130039?region=NORTHEAST")[0] == 404
         assert get("/radar/../library?region=NORTHEAST")[0] == 404
+    finally:
+        web.shutdown()
+        web.server_close()
+
+
+# ---- Tropical cyclones
+
+def test_cyclones_are_looked_for_when_a_new_run_is_out(tmp_path, monkeypatch):
+    from synoptic_charts.app import TropicsDesk
+
+    jobs = []
+
+    class Hand:
+        def submit(self, *args):
+            jobs.append(Future())
+            return jobs[-1]
+
+    desk = TropicsDesk(tmp_path / "tropics", tmp_path, Hand())
+    (desk.folder / "tropics-202609100600.json.gz").write_bytes(b"x")
+    seen = desk.look(datetime(2026, 9, 10, 8, 30))
+    assert seen["key"] == "tropics-202609100600" and seen["age"] == 150 and not jobs
+    assert desk.look(datetime(2026, 9, 10, 9, 5))["working"] and len(jobs) == 1  # three hours: newer positions
+    jobs[0].set_result("done")
+    later = time.time() + 700
+    monkeypatch.setattr(application.time, "time", lambda: later)
+    (desk.folder / "tropics-202609101040.json.gz").write_bytes(b"x")
+    desk.look(datetime(2026, 9, 10, 10, 50))
+    assert len(jobs) == 1
+    desk.look(datetime(2026, 9, 10, 11, 5))
+    assert len(jobs) == 2  # the 06 UTC run
+
+
+def test_cyclones_over_the_web(tmp_path):
+    import gzip
+
+    import tropics_case as case
+    from synoptic_charts.app import TropicsDesk
+    from synoptic_charts.tropics import scene, storms
+
+    desk = TropicsDesk(tmp_path / "tropics", tmp_path, ByHand())
+    found = scene.work_out(storms.read_storm("SH042027", case.lines("SH04", case.SOUTH, "EXAMPLE")), case.fields(case.SOUTH))
+    scene.save_scenes({"time": "2026-09-10T05:00:00Z", "note": "", "failed": [], "storms": [found]}, desk.folder / "tropics-299909100500.json.gz")
+    web = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Library(tmp_path / "library", tmp_path, ByHand()), None, desk))
+    threading.Thread(target=web.serve_forever, daemon=True).start()
+
+    def get(path):
+        connection = HTTPConnection("127.0.0.1", web.server_address[1])
+        connection.request("GET", path)
+        reply = connection.getresponse()
+        return reply.status, reply.read()
+
+    try:
+        status, page = get("/tropics")
+        assert status == 200 and b"const page = null" in page and b"ChartMap" in page
+        key = json.loads(get("/tropics/status")[1])["key"]
+        listed = json.loads(get("/tropics/" + key)[1])
+        assert listed["storms"] == [{"code": "SH042027", "name": "Example", "basin": "Southern Hemisphere", "wind": 55}]
+        status, body = get(f"/tropics/{key}/SH042027")
+        storm = json.loads(gzip.decompress(body))
+        assert status == 200 and storm["projection"]["kind"] == "mercator" and storm["base"]["coarse"]["coast"]
+        assert get(f"/tropics/{key}/AL012026")[0] == 404 and get("/tropics/tropics-202609100500")[0] == 404
     finally:
         web.shutdown()
         web.server_close()

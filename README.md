@@ -7,10 +7,10 @@ SynopticCharts explains a forecast instead of only plotting it. It marks the fea
 that matter on each map, shows what drives the uncertainty, and reminds you of the
 dynamics when you ask. It is written for experienced meteorologists.
 
-![The app showing Q-vector forcing over the Northeast. The strongest area of forced ascent is outlined, and its values and a reminder card are beside the map.](docs/images/maps.png)
+![The app showing where air is made to rise and sink over the Northeast. The strongest area of rising air is outlined, and its values and a reminder card are beside the map.](docs/images/maps.png)
 
-*The Christmas Eve 2026 storm in the 00 UTC GFS run of 22 December, 60 hours ahead. All
-pictures here are from that run.*
+*The Christmas Eve 2026 storm in the 00 UTC GFS run of 22 December, 60 hours ahead. The time bar,
+wind mixing and question below are from the same run.*
 
 ## Start
 
@@ -37,7 +37,7 @@ be offered are deleted.
 
 ## What the app does
 
-![Moving through the storm with the time bar](docs/images/time.gif)
+![Moving through the storm with the time bar: rain and pressure over the Northeast from 24 to 84 hours](docs/images/time.gif)
 
 **Time.** Drag along the bar, press play, or use the arrow keys.
 
@@ -107,6 +107,24 @@ a few MB each time, and about 35 MB each hour when new model runs are out.
 
 ![Radar over the Northeast on Christmas Eve 2026, with numbered echo areas, their paths over 3 hours, and the chances at Glen Cove, 3 hours ahead.](docs/images/radar.jpg)
 
+**Tropics.** Every tropical cyclone in the world now, with its wind in space and time by several models, and an intensity
+model set against the numerical ones.
+
+- **Wind** from three vortex models: Holland (1980), the same fitted to the reported radii in each quadrant, and Chavas, Lin and
+  Emanuel (2015), built from the physics of the outer wind but too wide near the core. The last can also be set into the GFS. Beside them, the GFS and European
+  models as they are. See the wind at any time, the strongest of the forecast, or when 34 kt first comes. Tap a place for its wind over time.
+- **Strength** by Emanuel's two-equation model (2017): one for the wind, one for the moisture of the core. It follows the official track through the
+  potential intensity, shear, cold water and land it meets, and runs again on each ensemble track. The official forecast, his full model (the Coupled
+  Hurricane Intensity Prediction System, CHIPS), the GFS, the European model and the hurricane models are on the same chart.
+- **Official forecasts** are public in these files only for the Atlantic and the eastern and central Pacific. Elsewhere the map follows the GFS track, with the strength from the intensity model.
+- **Why they differ:** what heats and what holds back the storm hour by hour, which input matters most, and sliders to change shear,
+  potential intensity, the ocean or the storm's present state.
+- Maps of potential intensity and shear.
+
+It looks again when a new run is out, while you have it open. With no storm anywhere it downloads next to nothing; with any, roughly 150 MB for each run.
+
+![Hurricane Erin on 16 August 2025, two days ahead: its wind on the map, the official, American and European tracks with the ensemble's, and the intensity model against the other forecasts.](docs/images/tropics.jpg)
+
 **Trend.** d(prog)/dt: the last nine runs of the American and European models and the American
 ensemble mean, all valid at one time. The maps show the change since the previous or first run,
 whether it was steady or back and forth, how it compares with the ensemble spread, and where the
@@ -135,6 +153,7 @@ it says so.
 | High-Resolution Rapid Refresh (HRRR) | Radar | 12 hours |
 | Rapid Refresh (RAP) | Radar: the air below the echoes | 12 hours |
 | Airport readings, from the Aviation Weather Center | Radar: temperature near the ground | Latest |
+| Tropical cyclone forecast files, all basins | Tropics | 120 hours |
 
 Regions: `CONUS` (the lower 48), `NORTHEAST`, `SOUTHEAST`, `MIDWEST`, `SOUTH_CENTRAL`, `WEST`.
 
@@ -154,6 +173,10 @@ synoptic-charts trend --cycle 2026122200 --lead-time 60 --output trend.html
 
 # The last hour of radar and the next twelve hours; add --time 202307260003 for a past case
 synoptic-charts radar --place "Glen Cove, NY" --radius 400 --output radar.html
+
+# Every tropical cyclone there is now, or a past one
+synoptic-charts tropics --output tropics.html
+synoptic-charts tropics --storm AL142024 --time 2024100712 --output milton.html
 
 # Wind mixing against observed gusts, after a storm
 synoptic-charts check --cycle 2026122200 --stations KISP KJFK KBDR --start 2026122400 --end 2026122512 --output check.html
@@ -255,6 +278,32 @@ The first version found a fifth. Airport readings add a little; they mostly cut 
   <img src="docs/images/trust-trends-light.svg" alt="For three fields and both models: extending the last change raises the error by 10 to 34 percent at every range, and the share of the last change that carries on is below zero from 72 hours." width="760">
 </picture>
 
+### Tropical cyclones
+
+**The intensity model beats Emanuel's full model in most oceans, but not the official forecast. Go by the official one where it exists.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-tropics-dark.svg">
+  <img src="docs/images/trust-tropics-light.svg" alt="Average error in strongest wind from 12 to 120 hours. In all oceans the intensity model rises from 8 to 22 kt, below CHIPS, 10 to 26 kt, and no change, 9 to 37 kt. In American waters the official forecast is best, 5 to 16 kt, then HAFS-A, then the intensity model." width="760">
+</picture>
+
+CHIPS is Emanuel's Coupled Hurricane Intensity Prediction System. HAFS-A is the American Hurricane Analysis and Forecast System.
+
+**The wind now is drawn well by Holland's vortex fitted to the reported radii. Days ahead, how far the wind reaches is no better than today's radii left unchanged, and the GFS is closer from two days on.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-radii-dark.svg">
+  <img src="docs/images/trust-radii-light.svg" alt="Average error in the reach of 34 kt wind from 24 to 120 hours. In all oceans this app rises from 52 to 93 km, and no change from 47 to 92 km. In American waters this app rises from 41 to 86 km, no change from 40 to 88 km, the GFS from 42 to 48 km, and the official forecast from 27 to 38 km." width="760">
+</picture>
+
+| Radii now, average error | 50 kt | 64 kt | Width at 64 kt |
+|---|---|---|---|
+| Holland, fitted to the 34 kt radii | 21 km | 16 km | 9% too wide |
+| Holland (1980) | 24 km | 20 km | 30% too wide |
+| Chavas, Lin and Emanuel (2015) | 30 km | 34 km | 74% too wide |
+
+58 storms at 50 kt and 42 at 64 kt, all in American waters.
+
 ### Wind mixing
 
 **Better than the GFS gust with 50 kt or more aloft, worse with less. A fixed share of the wind aloft does nearly as well.**
@@ -284,6 +333,14 @@ The first version found a fifth. Airport readings add a little; they mostly cut 
   Their gusts are seen only every 6 hours.
 - **Trends.** Forecasts that jumped more from run to run did tend to have larger errors.
 - **Radar.** Composite reflectivity aloft does not always reach the ground.
+- **Tropics.** 780 forecasts of 220 storms from 2021 to 2023 chose four settings; 983 forecasts of 267 later storms scored them, once. Truth is the wind analyzed at the time, not
+  the later best track. The intensity model still runs a few kt too weak, by about 5 kt in storms that start at 96 kt or more; as published it was 24 kt too weak in those after two days.
+  The comparison flatters it a little: it uses the newest GFS run and official track, which CHIPS does not have in time. In the North Indian Ocean there were only 11 storms, too few to judge.
+  The ocean below the surface is the usual one for the month (World Ocean Atlas 2023), so warm and cold eddies are missed. Drag over land is doubled so that storms weaken inland as observed.
+  The potential intensity matches the tcpyPI package.
+- **Wind radii.** Tested on the same storms, with the same split. Reported radii are estimates, good to about 20 to 40% where no aircraft flies. Outside American waters
+  the files held no complete 50 or 64 kt radii for the later storms, so there only the reach of 34 kt could be scored. Missing ones are drawn at their usual share of the 34 kt radius, 45% and 22%.
+  Size ahead is scored only where 34 kt radii were still being reported. Vortex winds are for open water.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a straight-line
   estimate. The share explained is tested on members left out of the search.
 - **Dynamics.** Written here in NumPy and SciPy, and tested for second-order accuracy against exact solutions on the sphere.
@@ -291,7 +348,7 @@ The first version found a fifth. Airport readings add a little; they mostly cut 
 </details>
 
 The numbers behind the charts: [days and similar forecasts](https://github.com/krober10nd/SynopticCharts/blob/record/scores.txt),
-[radar](evaluation/scores/radar.txt), [trends](evaluation/scores/trends.txt), [wind mixing](evaluation/scores/storms.txt).
+[radar](evaluation/scores/radar.txt), [trends](evaluation/scores/trends.txt), [tropical cyclones](evaluation/scores/cyclones.txt), [wind mixing](evaluation/scores/storms.txt).
 How each was scored is in [evaluation](evaluation/).
 
 ## If something fails
@@ -308,10 +365,11 @@ pytest -m network   # also downloads real forecasts
 ```
 
 Plans are in the [roadmap](docs/ROADMAP.md), and past work, branch by branch, in the
-[changelog](CHANGELOG.md). `docs/make_images.py` remakes the pictures, and
+[changelog](CHANGELOG.md). `docs/make_images.py` remakes the pictures of the app (or start the "pictures" workflow on GitHub), and
 `docs/make_charts.py` the charts.
 
 Data access is by [Herbie](https://github.com/blaylockbk/Herbie) and NOAA's grib filter.
+Tropical cyclone forecasts come from NCAR's [Tropical Cyclone Guidance Project](https://hurricanes.ral.ucar.edu/) and the National Hurricane Center.
 Airport reports come from the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/),
 and places from [Natural Earth](https://www.naturalearthdata.com/) and the U.S. Census Bureau.
 MIT License.

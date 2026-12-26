@@ -1,0 +1,233 @@
+
+SHAPE NOW, all oceans: radii of 34, 50 and 64 kt (the 34 kt radius is given, except to holland)
+                                   34       50       64
+  cases                           742      202      141
+  storms                          210       58       42
+  mean radius seen, km            176       75       43
+mean error, km
+  complete                         39       30       34
+  quadrants                        19       21       16
+  holland                          74       24       20
+  usual share                       0       21       16
+mean of model less seen, %
+  complete                         -1      +29      +74
+  quadrants                        +0       +3       +9
+  holland                         -37       -7      +30
+  usual share                      +0       +6       -4
+share right, leniently
+  complete                       0.67     0.51     0.25
+  quadrants                      0.86     0.74     0.75
+  holland                        0.33     0.64     0.65
+  usual share                    1.00     0.72     0.71
+mean error, 5 to 95% range
+  complete                      36-42    27-33    31-37
+  quadrants                     18-21    18-24    14-17
+  holland                       68-80    22-27    17-22
+  usual share                     0-0    18-23    14-18
+
+SHAPE NOW, American waters: radii of 34, 50 and 64 kt (the 34 kt radius is given, except to holland)
+                                   34       50       64
+  cases                           254      202      141
+  storms                           71       58       42
+  mean radius seen, km            165       75       43
+mean error, km
+  complete                         35       30       34
+  quadrants                        16       21       16
+  holland                          63       24       20
+  usual share                       0       21       16
+mean of model less seen, %
+  complete                         +2      +29      +74
+  quadrants                        +3       +3       +9
+  holland                         -32       -7      +30
+  usual share                      +0       +6       -4
+share right, leniently
+  complete                       0.66     0.51     0.25
+  quadrants                      0.87     0.74     0.75
+  holland                        0.35     0.64     0.65
+  usual share                    1.00     0.72     0.71
+mean error, 5 to 95% range
+  complete                      32-39    27-33    31-37
+  quadrants                     14-18    18-24    14-17
+  holland                       58-69    22-27    17-22
+  usual share                     0-0    18-23    14-18
+
+SHAPE NOW, elsewhere: radii of 34, 50 and 64 kt (the 34 kt radius is given, except to holland)
+                                   34       50       64
+  cases                           488        0        0
+  storms                          139        0        0
+  mean radius seen, km            182      nan      nan
+mean error, km
+  complete                         41      nan      nan
+  quadrants                        21      nan      nan
+  holland                          80      nan      nan
+  usual share                       0      nan      nan
+mean of model less seen, %
+  complete                         -2     +nan     +nan
+  quadrants                        -1     +nan     +nan
+  holland                         -39     +nan     +nan
+  usual share                      +0     +nan     +nan
+share right, leniently
+  complete                       0.67      nan      nan
+  quadrants                      0.86      nan      nan
+  holland                        0.32      nan      nan
+  usual share                    1.00      nan      nan
+mean error, 5 to 95% range
+  complete                      38-44  nan-nan  nan-nan
+  quadrants                     19-23  nan-nan  nan-nan
+  holland                       71-88  nan-nan  nan-nan
+  usual share                     0-0  nan-nan  nan-nan
+
+SIZE AHEAD, all oceans: radius of 34 kt, by hours
+                                   24       48       72       96      120
+  cases                           610      468      360      269      189
+  storms                          181      147      114       97       71
+  mean radius seen, km            185      193      195      197      200
+mean error, km
+  this app                         52       67       76       86       93
+  without lopsidedness             56       67       76       86       93
+  left as it is                    47       67       79       88       92
+mean of model less seen, %
+  this app                         -3       -1       +1       +2       +1
+  without lopsidedness             -3       -1       +1       +2       +1
+  left as it is                    -3       -7       -8      -10      -14
+share right, leniently
+  this app                       0.80     0.68     0.61     0.57     0.53
+  without lopsidedness           0.76     0.67     0.61     0.57     0.53
+  left as it is                  0.85     0.67     0.58     0.52     0.49
+mean error, 5 to 95% range
+  this app                      49-56    61-72    69-83    78-94   81-104
+  without lopsidedness          52-59    62-73    70-84    78-94   81-104
+  left as it is                 44-50    62-72    72-86    81-96   82-104
+mean error of this app less the other's, 5 to 95% range
+  without lopsidedness           -4 to -3     -1 to -0     -0 to -0     -0 to +0     +0 to +0
+  left as it is                  +3 to +7     -3 to +3     -7 to +1     -8 to +3     -8 to +8
+
+SIZE AHEAD, elsewhere: radius of 34 kt, by hours
+                                   24       48       72       96      120
+  cases                           396      298      228      168      112
+  storms                          122       99       75       64       44
+  mean radius seen, km            193      202      205      210      212
+mean error, km
+  this app                         58       72       80       90       98
+  without lopsidedness             61       72       80       90       98
+  left as it is                    50       73       84       95       96
+mean of model less seen, %
+  this app                         -4       -3       -1       -2       -2
+  without lopsidedness             -4       -3       -1       -2       -2
+  left as it is                    -4       -8       -9      -14      -18
+share right, leniently
+  this app                       0.79     0.70     0.64     0.60     0.57
+  without lopsidedness           0.77     0.69     0.64     0.61     0.57
+  left as it is                  0.84     0.67     0.59     0.53     0.51
+mean error, 5 to 95% range
+  this app                      54-63    64-79    70-90   78-101   80-115
+  without lopsidedness          56-66    65-80    70-90   78-101   80-115
+  left as it is                 46-54    66-79    74-94   85-106   83-109
+mean error of this app less the other's, 5 to 95% range
+  without lopsidedness           -4 to -2     -1 to +0     -0 to +0     +0 to +0     +0 to +0
+  left as it is                 +5 to +10     -5 to +4     -9 to +2    -12 to +2    -9 to +13
+
+SIZE AHEAD, all oceans, with the GFS: radius of 34 kt, by hours
+                                   24       48       72       96      120
+  cases                           501      387      293      217      153
+  storms                          153      125       98       81       58
+  mean radius seen, km            176      181      182      180      183
+mean error, km
+  this app                         52       66       73       82       90
+  without lopsidedness             55       66       73       82       90
+  left as it is                    47       67       78       84       87
+  GFS                              53       59       62       67       74
+mean of model less seen, %
+  this app                         -3       +0       +1       +4       +4
+  without lopsidedness             -2       +1       +1       +4       +4
+  left as it is                    -4       -6       -7       -7       -9
+  GFS                              -4       -6       -1       -2       +4
+share right, leniently
+  this app                       0.79     0.67     0.61     0.56     0.52
+  without lopsidedness           0.75     0.66     0.61     0.56     0.52
+  left as it is                  0.84     0.66     0.58     0.52     0.52
+  GFS                            0.78     0.74     0.71     0.70     0.68
+mean error, 5 to 95% range
+  this app                      48-56    61-72    67-79    75-90   79-101
+  without lopsidedness          51-59    61-72    67-79    75-90   79-101
+  left as it is                 44-51    62-73    71-84    77-92    77-99
+  GFS                           48-58    54-63    56-69    59-76    63-87
+mean error of this app less the other's, 5 to 95% range
+  without lopsidedness           -4 to -2     -1 to +0     -0 to +0     -0 to +0     -0 to +0
+  left as it is                  +2 to +7     -4 to +3     -9 to -0     -8 to +3    -5 to +10
+  GFS                            -5 to +3    +2 to +13    +5 to +17    +7 to +22    +5 to +26
+
+SIZE AHEAD, American waters, with the official forecast: radius of 34 kt, by hours
+                                   24       48       72       96      120
+  cases                           209      166      126       98       74
+  storms                           59       48       39       32       25
+  mean radius seen, km            171      177      181      178      185
+mean error, km
+  this app                         41       58       69       79       86
+  without lopsidedness             45       58       69       79       86
+  left as it is                    40       57       72       78       88
+  GFS                              42       43       44       49       48
+  official                         27       32       35       37       38
+mean of model less seen, %
+  this app                         -2       +3       +4       +9       +6
+  without lopsidedness             -1       +3       +5       +9       +6
+  left as it is                    -3       -6       -7       -4       -8
+  GFS                             -12      -13       -5       -8       -4
+  official                         -5       -6       -4       -8       -8
+share right, leniently
+  this app                       0.82     0.66     0.58     0.52     0.46
+  without lopsidedness           0.75     0.65     0.58     0.52     0.46
+  left as it is                  0.86     0.66     0.57     0.50     0.47
+  GFS                            0.81     0.81     0.80     0.77     0.80
+  official                       0.94     0.90     0.87     0.87     0.88
+mean error, 5 to 95% range
+  this app                      38-45    52-63    62-77    71-87    75-99
+  without lopsidedness          42-50    53-64    62-77    71-87    75-98
+  left as it is                 36-44    51-65    63-82    67-89   72-108
+  GFS                           37-47    39-48    38-50    42-56    41-56
+  official                      25-30    29-35    31-39    33-42    33-44
+mean error of this app less the other's, 5 to 95% range
+  without lopsidedness           -5 to -3     -1 to -0     -0 to -0     -0 to +0     -0 to +0
+  left as it is                  -1 to +3     -4 to +4     -9 to +2     -6 to +7    -14 to +7
+  GFS                            -5 to +5    +8 to +20   +16 to +34   +22 to +38   +30 to +48
+  official                     +11 to +17   +21 to +31   +27 to +41   +36 to +48   +40 to +59
+
+SIZE AHEAD, American waters, with HAFS-A: radius of 34 kt, by hours
+                                   24       48       72       96      120
+  cases                           196      157      115       89       67
+  storms                           57       47       36       31       24
+  mean radius seen, km            171      177      179      178      184
+mean error, km
+  this app                         41       57       67       79       85
+  without lopsidedness             45       58       67       79       85
+  left as it is                    40       57       69       77       86
+  GFS                              42       44       43       49       46
+  HAFS-A                           38       42       43       50       49
+  official                         27       32       35       38       38
+mean of model less seen, %
+  this app                         -3       +3       +4      +10       +7
+  without lopsidedness             -2       +3       +4      +10       +7
+  left as it is                    -4       -7       -8       -5       -9
+  GFS                             -12      -13       -5       -8       -3
+  HAFS-A                           -6       -5       +1       -3       -4
+  official                         -5       -6       -5       -8       -7
+share right, leniently
+  this app                       0.82     0.66     0.59     0.51     0.45
+  without lopsidedness           0.75     0.65     0.58     0.51     0.45
+  left as it is                  0.86     0.66     0.58     0.52     0.49
+  GFS                            0.81     0.81     0.80     0.76     0.82
+  HAFS-A                         0.83     0.81     0.78     0.75     0.78
+  official                       0.93     0.90     0.86     0.87     0.88
+mean error, 5 to 95% range
+  this app                      37-45    51-63    59-75    71-88    73-98
+  without lopsidedness          41-50    52-63    59-75    71-88    73-98
+  left as it is                 36-44    50-65    60-80    67-89   70-108
+  GFS                           37-47    40-48    37-50    41-58    40-54
+  HAFS-A                        35-41    38-47    38-48    42-60    42-57
+  official                      25-30    29-35    31-39    33-43    32-44
+mean error of this app less the other's, 5 to 95% range
+  without lopsidedness           -5 to -3     -1 to -0     -0 to -0     -0 to +0     -0 to +0
+  left as it is                  -1 to +4     -4 to +4     -9 to +3     -6 to +8    -14 to +9
+  GFS                            -6 to +4    +7 to +19   +14 to +33   +21 to +38   +30 to +50
+  HAFS-A                         -0 to +7    +9 to +21   +16 to +32   +19 to +38   +28 to +46
+  official                     +11 to +17   +20 to +31   +24 to +39   +35 to +48   +38 to +59
