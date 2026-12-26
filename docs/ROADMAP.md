@@ -73,8 +73,9 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    into claims, each marked supported, contradicted or not testable.
 9. **Radar.** The latest echoes, carried ahead by their measured motion and the changing steering wind, and handed over to
    the HRRR out to 12 hours. Doubtful echoes fade. Scored on past dates with `evaluation/radar.py`: the blend beats both
-   of its parts to 6 hours. Growth and decay are the main error left. Later: echo tops and lightning for growth, and
-   precipitation type.
+   of its parts to 6 hours. Growth and decay are the main error left. What lands, and as what, comes from the air below the echoes
+   and the lowest beam, scored against airport reports with `evaluation/ground.py`. Airport readings correct the
+   air near the ground. Later: echo tops and lightning for growth.
 10. **Tropics.** Every tropical cyclone, with winds from vortex and numerical models and Emanuel's intensity model, compared and explained. Its settings were chosen on 220 storms
    and scored on 267 later ones. Wind radii were scored too: good now, but no better than unchanged radii days ahead.
    Next: take the change in size from the GFS, which was closer from two days on; the present ocean in place of the usual one;

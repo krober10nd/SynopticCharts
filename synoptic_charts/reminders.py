@@ -106,7 +106,9 @@ REMINDERS = {
         "steering wind. The same direction as the steering means it runs ahead of the mean flow, as bowing lines do.",
         "Growth and decay are the main error, not motion. On past dates carried echoes beat the HRRR out to 3 hours and "
         "lost to it at 4; the blend beat both. Q-vector forcing and frontogenesis said little about which echoes would grow over "
-        "3 hours; the last half hour's trend said most, then the model's own ascent.",
+        "3 hours; the last half hour's trend said most, then the model's own ascent. An echo aloft need not land: \"At the "
+        "ground\" hatches what the air below probably evaporates. Evaporation also cools that air toward its wet bulb, so rain "
+        "that begins at 36°F with a wet bulb of 30°F may not stay rain. Warm air drawn in at the surface can prevent it.",
     ),
     "intensity": Reminder(
         "How strong the storm would become along one track, by two equations: one for the wind and one for the moisture of its core.",

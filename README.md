@@ -92,10 +92,18 @@ gradually to the High-Resolution Rapid Refresh (HRRR), NOAA's hourly 3 km model.
 - With a place chosen, it says when echoes would arrive or clear, with the chances over the 12 hours.
 - Draw the echo motion, steering wind or propagation as arrows, and rising air, Q-vector forcing or
   frontogenesis as lines.
+- **At the ground** shows what is left of the echoes after the fall, as rain, freezing rain, sleet or snow, now and ahead. Stripes mark
+  echoes that dry air below probably evaporates first. Inside a dashed line, rain that begins has a 30% chance
+  or more of turning to snow, sleet or freezing rain within 3 hours, as evaporation cools the air. "Weakest echo that lands" draws, in dBZ, how strong an echo must be to survive the fall.
+- With a place chosen, it says when precipitation would reach the ground rather than only pass overhead, as what, and the chance of ice or snow, with how
+  often such chances came true.
+- Temperatures near the ground are the model's, corrected by the latest readings of some 2,000 airports.
 - "An hour ago" shows how well the method did here in the last hour, against leaving the echoes in place.
 
-It updates every 10 minutes while you look at it, and downloads nothing otherwise: about 50 MB at first, then
-a few MB each time, and about 20 MB when a new HRRR run is out.
+![The ice storm of 6 February 2025 at the ground: snow over New York, sleet and freezing rain over Pennsylvania, rain to the south, and stripes where echoes probably evaporate first.](docs/images/ground.jpg)
+
+It updates every 10 minutes while you look at it, and downloads nothing otherwise: about 85 MB at first, then
+a few MB each time, and about 35 MB each hour when new model runs are out.
 
 ![Radar over the Northeast on Christmas Eve 2026, with numbered echo areas, their paths over 3 hours, and the chances at Glen Cove, 3 hours ahead.](docs/images/radar.jpg)
 
@@ -141,6 +149,8 @@ it says so.
 | Global Ensemble Forecast System (GEFS), 31 members | Ask, Trend | 120 hours |
 | Multi-Radar Multi-Sensor mosaics (MRMS) | Radar | The last 2 hours |
 | High-Resolution Rapid Refresh (HRRR) | Radar | 12 hours |
+| Rapid Refresh (RAP) | Radar: the air below the echoes | 12 hours |
+| Airport readings, from the Aviation Weather Center | Radar: temperature near the ground | Latest |
 | Tropical cyclone forecast files, all basins | Tropics | 120 hours |
 
 Regions: `CONUS` (the lower 48), `NORTHEAST`, `SOUTHEAST`, `MIDWEST`, `SOUTH_CENTRAL`, `WEST`.
@@ -240,6 +250,21 @@ Each claim in the app gives its number of storms and the date its record runs to
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-radar-dark.svg">
   <img src="docs/images/trust-radar-light.svg" alt="Left: overlap with observed echoes from 1 to 12 hours for the blend, carried echoes and the HRRR; the blend is highest until it meets the HRRR at 8 hours. Right: chances said against how often they came true for 20 and 35 dBZ." width="760">
+</picture>
+
+**The air below tells which echoes land much better than their strength does. Freezing rain itself was too rare to judge.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-ground-dark.svg">
+  <img src="docs/images/trust-ground-light.svg" alt="Left: share of right calls on whether an echo reaches the ground, now to 6 hours ahead. At the airport itself the app goes from 83 to 70 percent and echo strength alone from 72 to 62; within 40 km and an hour, 97 to 91 against 91 to 84. Right: chances said against how often they came true, close to the diagonal." width="760">
+</picture>
+
+**When rain could turn to ice or snow, a chance of 30% or more finds about half of the cases, and about half of these calls come true.
+The first version found a fifth. Airport readings add a little; they mostly cut false calls of freezing rain, which stay too common.**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trust-ice-dark.svg">
+  <img src="docs/images/trust-ice-light.svg" alt="Left: chances of ice or snow said against how often they came true, close to the diagonal. Right: calls of 30 percent or more came true 49 percent of the time and found 54 percent of cases, against 43 and 21 percent for the first version's yes or no." width="760">
 </picture>
 
 ### Trends

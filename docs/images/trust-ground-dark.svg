@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 404" width="760" height="404" role="img" aria-label="What reaches the ground, against airport reports" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+<rect width="760" height="404" rx="8" fill="#0d1117"/>
+<text x="16.0" y="30.0" font-size="18" font-weight="600" text-anchor="start" fill="#efefef">What reaches the ground, against airport reports</text>
+<text x="16.0" y="53.0" font-size="14" font-weight="400" text-anchor="start" fill="#a3a8ae">Airports under an echo on 95 past dates over the lower 48, fixed in advance and kept for testing.</text>
+<text x="66.0" y="98.0" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">Lands or evaporates: calls that were right</text>
+<polyline points="66.0,119.0 84.0,119.0" fill="none" stroke="#338ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="91.0" y="124.0" font-size="14" font-weight="400" text-anchor="start" fill="#efefef">The app</text>
+<polyline points="166.8,119.0 184.8,119.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="191.8" y="124.0" font-size="14" font-weight="400" text-anchor="start" fill="#efefef">Echo strength alone</text>
+<polyline points="66.0,344.0 322.0,344.0" fill="none" stroke="#262c34" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="59.0" y="349.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">50%</text>
+<polyline points="66.0,304.0 322.0,304.0" fill="none" stroke="#262c34" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="59.0" y="309.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">60%</text>
+<polyline points="66.0,264.0 322.0,264.0" fill="none" stroke="#262c34" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="59.0" y="269.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">70%</text>
+<polyline points="66.0,224.0 322.0,224.0" fill="none" stroke="#262c34" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="59.0" y="229.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">80%</text>
+<polyline points="66.0,184.0 322.0,184.0" fill="none" stroke="#262c34" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="59.0" y="189.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">90%</text>
+<polyline points="66.0,144.0 322.0,144.0" fill="none" stroke="#262c34" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="59.0" y="149.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">100%</text>
+<text x="66.0" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">Now</text>
+<text x="108.7" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">1</text>
+<text x="151.3" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">2</text>
+<text x="194.0" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">3</text>
+<text x="322.0" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">6</text>
+<text x="194.0" y="382.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">Hours ahead</text>
+<polyline points="66.0,256.0 108.7,264.0 151.3,276.0 194.0,280.0 322.0,296.0" fill="none" stroke="#e76624" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<polyline points="66.0,180.0 108.7,180.0 151.3,184.0 194.0,188.0 322.0,208.0" fill="none" stroke="#e76624" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="66.0" cy="180.0" r="4.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<circle cx="108.7" cy="180.0" r="4.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<circle cx="151.3" cy="184.0" r="4.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<circle cx="194.0" cy="188.0" r="4.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<circle cx="322.0" cy="208.0" r="4.5" fill="#e76624" stroke="#0d1117" stroke-width="2"/>
+<polyline points="66.0,212.0 108.7,232.0 151.3,244.0 194.0,248.0 322.0,264.0" fill="none" stroke="#338ced" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<polyline points="66.0,156.0 108.7,156.0 151.3,160.0 194.0,164.0 322.0,180.0" fill="none" stroke="#338ced" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="66.0" cy="156.0" r="4.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="108.7" cy="156.0" r="4.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="151.3" cy="160.0" r="4.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="194.0" cy="164.0" r="4.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<circle cx="322.0" cy="180.0" r="4.5" fill="#338ced" stroke="#0d1117" stroke-width="2"/>
+<text x="330.0" y="185.0" font-size="13" font-weight="400" text-anchor="start" fill="#a3a8ae">Within 40 km</text>
+<text x="330.0" y="201.0" font-size="13" font-weight="400" text-anchor="start" fill="#a3a8ae">and an hour</text>
+<text x="330.0" y="269.0" font-size="13" font-weight="400" text-anchor="start" fill="#a3a8ae">Exactly there</text>
+<text x="484.0" y="98.0" font-size="14" font-weight="600" text-anchor="start" fill="#efefef">How often a chance came true</text>
+<polyline points="484.0,119.0 502.0,119.0" fill="none" stroke="#1757ac" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="509.0" y="124.0" font-size="14" font-weight="400" text-anchor="start" fill="#efefef">Now</text>
+<polyline points="555.2,119.0 573.2,119.0" fill="none" stroke="#519ced" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="580.2" y="124.0" font-size="14" font-weight="400" text-anchor="start" fill="#efefef">3 hours</text>
+<polyline points="656.0,119.0 674.0,119.0" fill="none" stroke="#b6d5f8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="681.0" y="124.0" font-size="14" font-weight="400" text-anchor="start" fill="#efefef">6 hours</text>
+<polyline points="484.0,344.0 684.0,344.0" fill="none" stroke="#4a515a" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="477.0" y="349.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">0%</text>
+<polyline points="484.0,244.0 684.0,244.0" fill="none" stroke="#262c34" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="477.0" y="249.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">50%</text>
+<polyline points="484.0,144.0 684.0,144.0" fill="none" stroke="#262c34" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="477.0" y="149.0" font-size="13" font-weight="400" text-anchor="end" fill="#a3a8ae">100%</text>
+<text x="484.0" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">0%</text>
+<text x="584.0" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">50%</text>
+<text x="684.0" y="362.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">100%</text>
+<text x="584.0" y="382.0" font-size="13" font-weight="400" text-anchor="middle" fill="#a3a8ae">Chance said</text>
+<polyline points="484.0,344.0 684.0,144.0" fill="none" stroke="#a3a8ae" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<polyline points="492.0,336.0 512.0,314.0 532.0,296.0 552.0,268.0 572.0,250.0 594.0,236.0 614.0,222.0 634.0,196.0 654.0,172.0 674.0,160.0" fill="none" stroke="#1757ac" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="498.0,334.0 512.0,314.0 532.0,294.0 552.0,274.0 572.0,254.0 592.0,236.0 614.0,216.0 632.0,186.0 648.0,174.0" fill="none" stroke="#519ced" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="500.0,330.0 514.0,306.0 532.0,290.0 552.0,270.0 572.0,256.0 594.0,244.0 616.0,214.0 628.0,194.0" fill="none" stroke="#b6d5f8" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
