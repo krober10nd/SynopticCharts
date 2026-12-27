@@ -270,16 +270,18 @@ def load_cities() -> list:
 
 def write_page(explanation: Explanation, path: Path) -> None:
     """Write one time as a self-contained page."""
-    from . import base
+    from . import base, theory
 
     view = LambertMap(explanation.region)
     profiles = None
     if explanation.columns is not None:
         profiles = pack_columns(explanation.columns, explanation.region, explanation.coarse_levels)
     west, east, south, north = explanation.region["extent"]
+    keys = panel_keys(explanation)
     page = {
         "times": f"Valid {explanation.valid_time:%a %d %b %Y %H} UTC, from the {explanation.cycle:%d %b %H} UTC run",
-        "panels": {key: describe_panel(explanation, key, view) for key in panel_keys(explanation)},
+        "panels": {key: describe_panel(explanation, key, view) for key in keys},
+        "theory": {key: theory.page(key, alone=True) for key in keys if key in theory.keys()},
         "projection": projection(view), "profiles": profiles,
         "base": {name: base.crop(name, explanation.region["extent"]) for name in base.NAMES},
         "cities": [c for c in load_cities() if west - 3 < c[2] < east + 3 and south - 3 < c[1] < north + 3],

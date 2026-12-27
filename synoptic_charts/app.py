@@ -640,7 +640,7 @@ def make_handler(library: Library, radar: Optional[RadarDesk] = None, tropics: O
                 self._json({"message": f"This could not be shown: {error}"}, 500)
 
         def _answer(self, path: str, query: Dict[str, str]) -> None:
-            from . import base, places, viewer
+            from . import base, places, theory, viewer
 
             here = Path(__file__).parent
             stored = re.fullmatch(r"/(data|profile|page)/([a-z]+-\d{10}-\d{1,3})(?:/([a-z_]+))?", path)
@@ -648,6 +648,8 @@ def make_handler(library: Library, radar: Optional[RadarDesk] = None, tropics: O
                 self._send((here / "app.html").read_bytes(), "text/html; charset=utf-8")
             elif path == "/view":
                 self._send(viewer.render_viewer().encode(), "text/html; charset=utf-8")
+            elif path.startswith("/theory/") and path[8:] in theory.keys():
+                self._send(theory.page(path[8:]).encode(), "text/html; charset=utf-8")
             elif path == "/favicon.ico":
                 self._send(b"", "image/x-icon")
             elif path == "/api/options":

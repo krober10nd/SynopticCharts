@@ -34,6 +34,7 @@ button:focus-visible, summary:focus-visible { outline:3px solid #2a78d6; outline
 .example button { width:100%; text-align:left; }
 details { border-top:1px solid var(--line); padding:4px 0; }
 summary { cursor:pointer; font-weight:600; padding:10px 0; }
+#more { margin:0 0 12px; } #more a { display:block; padding:10px 12px; margin-bottom:4px; background:#fff; border:1px solid #8c8b86; border-radius:6px; color:var(--ink); font-weight:600; } #more span { display:block; } #more a:focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
 dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
 .here { position:absolute; transform:translate(-50%,-50%) rotate(45deg); width:16px; height:16px; background:#eda100; border:2px solid var(--ink); pointer-events:none; }
 #profile { border-top:1px solid var(--line); padding:12px 0; } #profile p { margin:4px 0; } #plot { width:100%; max-width:520px; height:auto; display:block; margin:8px 0; }
@@ -75,7 +76,7 @@ dl { margin:0; } dt { font-weight:600; } dd { margin:0 0 10px; }
 </div>
 <p id="hint" class="soft">Tap anywhere on the map for the low-level wind and stability there.</p>
 </div>
-<details id="reminder"><summary>Remind me</summary><dl id="card"></dl></details>
+<details id="reminder"><summary>Remind me</summary><dl id="card"></dl><p id="more"><a target="_blank">Derivation, meaning and limits</a><span class="soft">A full document with the math, a worked example and a figure. Opens in a new tab.</span></p></details>
 </aside>
 </div>
 </main>
@@ -182,6 +183,14 @@ function draw() {
     return box;
   }));
   $$("card").replaceChildren(...Object.entries(p.reminder).flatMap(([k, t]) => [make("dt", k), make("dd", t)]));
+  $$("more").firstChild.href = theory(tab);
+}
+// The full document on a map: from the app, or out of this page when it stands alone.
+const written = new Map();
+function theory(key) {
+  if (!page) return "/theory/" + key;
+  if (!written.has(key)) written.set(key, URL.createObjectURL(new Blob([page.theory[key]], {type: "text/html"})));
+  return written.get(key);
 }
 function away(message) {
   $$("layout").classList.toggle("away", !!message); $$("away").hidden = !message; $$("away").firstChild.textContent = message || "";
