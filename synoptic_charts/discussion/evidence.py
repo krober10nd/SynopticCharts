@@ -48,6 +48,7 @@ class Measure:
     over: str  # "max", "min" or "sum" over the hours
     area: str = "high"  # "high" for the stronger parts of the area, "low", or "middle"
     scale: float = 1.0
+    offset: float = 0.0
     small: float = 1.0  # a change smaller than this is not worth a word
     member: str = ""  # the ensemble's quantity
     member_small: float = 0.0
@@ -60,7 +61,7 @@ MEASURES = {
     "ice": Measure("Freezing rain and sleet", "Freezing rain and sleet in the icier parts of the area", "ground/ice", "mm", "sum", small=0.5, member="ice"),
     "high": Measure("Highest temperature", "Highest temperature", "ground/temperature", "°C", "max", "middle", small=1.5, member="t2m"),
     "low": Measure("Lowest temperature", "Lowest temperature", "ground/temperature", "°C", "min", "middle", small=1.5, member="t2m"),
-    "t850": Measure("850 mb temperature", "Temperature at 850 mb", "temperature_advection/temperature", "°C", "middle", "middle", small=1.5, member="t850"),
+    "t850": Measure("850 mb temperature", "Temperature at 850 mb", "temperature_advection/temperature", "°C", "middle", "middle", offset=-273.15, small=1.5, member="t850"),
     "potential": Measure("Instability with shear", "√(2 × instability) × shear", "storms/potential", "m²/s²", "max", small=100, member="severe"),
     "cape": Measure("Instability", "Instability", "storms/cape", "J/kg", "max", small=200, member="cape"),
     "shear": Measure("Shear to 6 km", "Wind shear over 6 km", "storms/shear", "kt", "max", scale=KNOTS, small=5),
@@ -197,7 +198,7 @@ def measure_run(runs: Runs, model: str, cycle: datetime, measure: Measure, start
     for when, path in times:
         raw = read_field(path, measure.field) if path else None
         if raw is not None:
-            value = over_area(raw, _circle(path, where.lat, where.lon, where.km), measure.area) * measure.scale
+            value = over_area(raw, _circle(path, where.lat, where.lon, where.km), measure.area) * measure.scale + measure.offset
             if np.isfinite(value):
                 values.append((value, when, path))
     if not values:
@@ -291,7 +292,7 @@ def _show(value: float, unit: str, units: Units) -> str:
     if unit == "°C":
         return units.temperature(value)
     if unit == "mm":
-        return units.liquid(value)
+        return units.liquid(value) if value >= 0.1 else "none"
     if unit.startswith(("×", "K per")):  # too long to repeat: the unit is said once
         return f"{value:.1f}".replace("-", "−")
     whole = f"{value:.0f}" if abs(value) >= 10 or unit in ("kt", "hPa", "J/kg", "m²/s²") else f"{value:.1f}"
@@ -336,7 +337,7 @@ def hold_against(claim: dict, newest: List[Found], measure: Measure, units: Unit
     if not newest:
         return None
     # A little room either way: areas and hours never match exactly.
-    room = max(measure.small, 0.15 * claim["high"]) if measure.unit != "°C" else 2.0
+    room = 2.0 if measure.unit == "°C" else measure.small if measure.unit == "hPa" else max(measure.small, 0.15 * claim["high"])
     low, high = claim["low"] - room, claim["high"] + room
     states = ["lower" if f.value < low else "higher" if f.value > high else "in line" for f in newest]
     shown = " and ".join(f"{NAMES[f.model]} {_show(f.value, measure.unit, units)}" for f in newest)
@@ -377,7 +378,7 @@ def find_evidence(passage: Passage, subject: str, office: Where, runs: Runs, mem
     out = {"subject": subject, "name": about.name, "none": about.why, "chart": None, "focus": None, "area": None, "said": "", "claim": None,
            "trend": None, "spread": None, "ask": None, "trendField": about.trend}
     kind = SYSTEMS.get(subject)
-    if kind == "trough" and re.search(r"\bridg", passage.text, re.I) and not re.search(r"trough|short ?-?wave|low\b", passage.text, re.I):
+    if kind == "trough" and re.search(r"\bridg", passage.text, re.I) and not re.search(r"trough|short ?-?wave|(?:upper|closed|cut-?off)(?:[- ]level)? low\b", passage.text, re.I):
         kind = "ridge"
     claim = passage.claim or find_claim(passage.text, subject)
     where = choose_place(passage, office, subject)

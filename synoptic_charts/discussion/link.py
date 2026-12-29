@@ -108,8 +108,8 @@ def _date(word: str, ref: datetime, following: bool = False) -> datetime:
     fixed = {"christmas eve": (12, 24), "christmas day": (12, 25), "christmas": (12, 25), "new year's eve": (12, 31), "new years eve": (12, 31),
              "new year's day": (1, 1), "new years day": (1, 1)}.get(word)
     if fixed:
-        year = ref.year + (fixed < (ref.month, ref.day))
-        return datetime(year, *fixed)
+        # The nearest one, so that "the Christmas Eve storm" a few days on is not a year away.
+        return min((datetime(ref.year + k, *fixed) for k in (-1, 0, 1)), key=lambda d: abs(d - midnight))
     ahead = (DAYS.index(word) - ref.weekday()) % 7
     return midnight + timedelta(days=ahead + (7 if following and ahead == 0 else 0))
 
@@ -195,6 +195,8 @@ def find_time(text: str, ref: datetime, offset: int = 0) -> Optional[Span]:
         offset: Hours of that clock from UTC, for times given in "Z".
     """
     found = [(m, *_one(m, ref, offset)) for m in _WHEN.finditer(text)]
+    # A holiday gone by names a past storm, and one far ahead is beyond any forecast.
+    found = [f for f in found if ref - timedelta(hours=36) < f[2] and f[1] < ref + timedelta(days=12)]
     if not found:
         return None
     # A part of a day named right after another day belongs to that day: "Saturday afternoon to early evening hours".
@@ -291,7 +293,7 @@ def find_places(text: str) -> List[Where]:
 # ---------------------------------------------------------------- numbers that can be held against the models
 
 _SPREAD = r"(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?"
-_GUSTS = re.compile(rf"gust\w*[^.;]{{0,40}}?(?:to|of|near|up to|between|around|from|exceeding|above|over)\s+(?:around |near |about |up to |between |as high as )?{_SPREAD}\s*(mph|kt|kts|knots)|{_SPREAD}\s*(mph|kt|kts|knots)\s+(?:wind )?gusts", re.I)
+_GUSTS = re.compile(rf"gust\w*[^.;\d]{{0,40}}?\b(?:(?:to|of|near|up to|between|around|from|exceeding|above|over)\s+)?(?:around |near |about |up to |between |as high as )?{_SPREAD}\s*(mph|kt|kts|knots)|{_SPREAD}\s*(mph|kt|kts|knots)\s+(?:wind )?gusts", re.I)
 _INCHES = re.compile(rf"{_SPREAD}\s*(?:inch\w*|in\.|\")(?:\s+(?:of|per))?", re.I)
 _DEGREES = re.compile(r"\b(lower|low to mid|mid to upper|mid to high|low to upper|low|mid|middle|upper|high)?(?:\s*(?:and|to)\s*(?:the )?)?\s*(?:the )?(-?\d0)s(?:\s+to\s+(?:the )?(low|lower|mid|upper)?\s*(?:the )?(\d0)s)?", re.I)
 _PRESSURE = re.compile(r"\b(9[2-9]\d|10[0-4]\d) ?-?(?:mb|hpa|millibars?)\b|\bsub[- ](9\d0)\b", re.I)
@@ -398,6 +400,8 @@ def link(discussion: Discussion) -> List[Passage]:
                 own = find_subjects(sentence, section.kind)
                 said = find_time(sentence, ref, discussion.offset)
                 past = bool(_PAST.search(sentence)) and not re.search(r"\bwill\b|\bexpected\b", sentence, re.I)
+                if past and said and said.start > ref + timedelta(hours=1):
+                    said = None  # "pushed through late Monday" is the Monday gone by: the present shows what it left
                 if said:
                     time = said
                 heading_leads = subjects and n == 0 and paragraph.heading and subjects[0] in own

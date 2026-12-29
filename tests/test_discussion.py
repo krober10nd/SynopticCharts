@@ -139,6 +139,16 @@ def test_when(text, start, end):
     assert abs(span.start - at(*start)) <= timedelta(hours=1) and abs(span.end - at(*end)) <= timedelta(hours=1), (span.start, span.end)
 
 
+def test_days_gone_by_are_not_taken_for_days_to_come():
+    assert find_time("impacts from the Christmas Eve storm", TUESDAY) is None and find_time("the Fourth of July", TUESDAY) is None
+    late = find_time("Waves today will be lower than during the Christmas Eve storm", TUESDAY)
+    assert late.end == datetime(2026, 12, 29, 18)
+    front = next(p for p in link(read("fwd")) if "pushed through" in p.text)
+    assert front.past and front.start == datetime(2026, 12, 29, 6, 22)  # the present, as it was written
+    for name in ("okx", "fwd", "sew", "made_up_severe"):
+        assert all(timedelta(0) < p.end - p.start < timedelta(days=12) for p in link(read(name)))
+
+
 def test_no_time_is_made_up():
     assert find_time("Gusts of 40 mph.", TUESDAY) is None
     assert find_time("The latest 00z guidance shows snow.", TUESDAY, -5) is None  # a model run, not a time
@@ -161,6 +171,7 @@ def test_where():
 @pytest.mark.parametrize("text, subject, of, low, high", [
     ("gusts to 45-50 mph in these areas", "wind", "gust", 39.1, 43.4),
     ("gusts of 20-25 kt this morning", "wind", "gust", 20, 25),
+    ("WNW-NW wind gusts 20-25 kt.", "wind", "gust", 20, 25),
     ("Highs in the mid 40s to low 50s", "temperature", "high", (44 - 32) / 1.8, (53 - 32) / 1.8),
     ("Overnight lows in the upper 20s", "temperature", "low", (27 - 32) / 1.8, (29 - 32) / 1.8),
     ("1.5 to 2.5 inches of rain", "rain", "rain", 38.1, 63.5),
@@ -310,6 +321,22 @@ def test_snow_and_temperature_have_their_own_views(runs):
     warm = find_evidence(*passage("Highs in the 40s."), OFFICE, runs, None)
     assert (snow["chart"]["panel"], snow["chart"]["view"]) == ("surface", "Snow") and (warm["chart"]["panel"], warm["chart"]["view"]) == ("surface", "Temperature")
     assert "43°" in warm["said"] and warm["claim"]["verdict"] == "in line"  # 6 degrees Celsius
+
+
+def test_air_aloft_is_in_degrees_and_ridges_are_ridges(runs):
+    front = find_evidence(*passage("A cold front crosses the region."), OFFICE, runs, None)
+    values = [p["value"] for s in front["trend"]["series"] for p in s["points"]]
+    assert all(-40 < v < 40 for v in values), values  # stored in kelvin
+    ridge = find_evidence(*passage("Persistent ridging and southerly low-level flow."), OFFICE, runs, None)
+    assert "ridge" in ridge["said"]
+
+
+def test_pressures_are_held_to_a_few_hectopascals():
+    claim = {"low": 990, "high": 990, "words": "990 mb", "of": "center"}
+    from dataclasses import replace
+
+    pressure = replace(MEASURES["gust"], unit="hPa", small=4)
+    assert hold_against(claim, [found(998)], pressure, Units())["verdict"] == "higher" and hold_against(claim, [found(993)], pressure, Units())["verdict"] == "in line"
 
 
 def found(value, back=0, lat=40.0, lon=-70.0, kind=None):

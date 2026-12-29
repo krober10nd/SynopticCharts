@@ -29,8 +29,8 @@ It prepares the latest run of each model first, then the three runs before, and 
 far it has got. You can use any time as soon as its part of the time bar turns blue. What
 you are looking at always goes first.
 
-**It downloads a lot:** about 1.9 GB for the latest runs, 3.8 GB for the three before, and
-1.9 GB more each time new runs come out while it is open. *Pause* stops it from preparing
+**It downloads a lot:** about 2.5 GB for the latest runs, 3.8 GB for the three before, and
+2.5 GB more each time new runs come out while it is open. *Pause* stops it from preparing
 more. Choosing a place adds about 300 MB for each ensemble run, to count its members; that is paced to
 respect the server's limit and takes about ten minutes, nearest day first. Finished times are kept on disk, about 1.5 GB for all eight runs, and runs too old to
 be offered are deleted.
