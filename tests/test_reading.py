@@ -1,0 +1,81 @@
+"""The labels, the judging and the page of evaluation/reading.py."""
+
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "evaluation"))
+import reading  # noqa: E402
+
+LABEL = {"subjects": ["snow", "wind"], "from": 4, "to": 7, "denied": False}
+
+
+def answer(**change):
+    return {**LABEL, "subjects": ["snow"], **change}
+
+
+@pytest.mark.parametrize("change, wrong", [
+    ({}, set()),
+    ({"subjects": ["wind", "rain"]}, set()),  # the one opened first is among those labeled
+    ({"subjects": ["rain", "snow"]}, {"subject"}),
+    ({"subjects": []}, {"subject"}),
+    ({"from": 4, "to": 5}, set()),  # half of the hours
+    ({"from": 7, "to": 9}, {"time"}),
+    ({"denied": True}, {"denial"}),
+])
+def test_a_sentence_is_judged_by_its_parts(change, wrong):
+    found = reading.judge_sentence(LABEL, answer(**change))
+    assert {k for k, v in found.items() if v == 0} == wrong | ({"wholly"} if wrong else set())
+
+
+def test_no_clear_time_is_not_counted_and_nothing_can_be_right():
+    found = reading.judge_sentence({"subjects": [], "from": None, "to": None, "denied": False}, answer(subjects=[]))
+    assert found == {"subject": 1, "time": None, "denial": 1, "wholly": 1}
+    assert reading.judge_sentence(LABEL, {"failed": "off the list"})["wholly"] == 0
+
+
+def test_questions():
+    label = {"kind": "uncertainty", "field": "gust", "place": "New York City", "also": ["NYC"], "leads": [48, 60]}
+    right = {"kind": "uncertainty", "field": "gust", "place": "nyc", "lead": 60}
+    assert reading.judge_question(label, right)["wholly"] == 1
+    assert reading.judge_question(label, {**right, "lead": None})["wholly"] == 0
+    assert reading.judge_question({**label, "place": None}, right)["place"] == 0  # a place that nobody named
+    # What is asked for decides alone where the page has no answer.
+    assert reading.judge_question({**label, "kind": "forecast"}, {**right, "kind": "forecast", "field": "snow"})["wholly"] == 1
+
+
+def test_items_are_whole_and_none_was_seen_before():
+    found = reading.sentences()
+    assert len({s["id"] for s in found}) == len(found) >= 200 and len({s["office"] for s in found}) == 21
+    seen = " ".join(" ".join(p.read_text().split()) for p in (Path(__file__).parent / "discussions").glob("*.txt"))
+    assert not [s for s in found if s["text"] in seen]
+    ids = [q["id"] for q in reading.questions()]
+    assert len(set(ids)) == len(ids) == 50
+    assert all(q["after"] is None or q["after"] in ids for q in reading.questions())
+    assert all(q["field"] in (None, *reading.FIELDS) and q["kind"] in reading.KINDS and set(q["leads"] or []) <= set(reading.LEADS) for q in reading.questions())
+
+
+def test_the_page_does_not_give_the_rules_away(tmp_path):
+    reading.make_page(tmp_path / "label.html")
+    data = json.loads(re.search(r'id="data">(.*?)</script>', (tmp_path / "label.html").read_text(), re.S)[1])
+    assert len(data["sentences"]) == len(reading.sentences()) and "rules" not in data["sentences"][0] and "gave_up" not in json.dumps(data)
+    first = data["sentences"][0]
+    assert first["id"].split("-")[1] and data["paragraphs"][first["p"]][first["at"]]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_a_few_labels_give_no_verdict():
+    rules = {"reader": "rules", "sentences": {s["id"]: s["rules"] for s in reading.sentences()}, "questions": reading.rules_on_questions()}
+    some = {q["id"]: q for q in reading.questions()[:5]}
+    other = {"reader": "other", "sentences": {}, "questions": {k: {"failed": "no", "seconds": 1.0} for k in some}}
+    text = reading.score({"questions": some}, {"rules": rules, "other": other})
+    assert "Too few for a verdict" in text and "too few to say" in text and "none labeled yet" in text
+
+
+def test_a_range_comes_from_groups():
+    low, high = reading.spread([1] * 10 + [0] * 10, ["a"] * 10 + ["b"] * 10)
+    assert (low, high) == (0, 1)  # two groups say little, however many items are in them

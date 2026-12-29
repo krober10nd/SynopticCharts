@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forecast sentence labels</title>
+<meta name="claude:search" content="A labeling tool for forecast discussion sentences and typed weather questions. The reader taps what each sentence is about, the time it speaks of on a grid of days, and whether it denies something, then checks how each question should be read. Cobalt header, progress count, one item at a time, made for a phone.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131c,#eef0f8);--soft:light-dark(#565c6e,#a4abc0);--zone:light-dark(#eef2ff,#161c30);--line:light-dark(#b9c1da,#3a4464);--blue:light-dark(#1240e0,#8ea6ff);--on:light-dark(#fff,#0a0d18);--mark:light-dark(#ffe27a,#5c4a00)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:600}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:#1240e0;color:#fff;padding:12px max(16px,calc(50vw - 440px))}
+header div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font:600 20px/1.2 "Space Grotesk",Inter,sans-serif;margin:0;flex:1 1 260px}
+header button{background:transparent;border-color:#ffffff80;color:#fff}
+header button[aria-pressed=true]{background:#fff;border-color:#fff;color:#1240e0}
+#count{font-size:14px;margin:8px 0 6px;display:flex;justify-content:space-between;gap:12px}
+#track{height:6px;background:#ffffff40;border-radius:3px;overflow:hidden}#track i{display:block;height:100%;width:0;background:#fff}
+</style>
+<header><div><h1>Forecast sentence labels</h1><button id="tab-s" type="button" aria-pressed="true">Sentences</button><button id="tab-q" type="button" aria-pressed="false">Questions</button></div>
+<p id="count"><span id="done">Loading your labels…</span><span id="state" role="status"></span></p><div id="track"><i id="fill"></i></div></header>
+<style>
+main{max-width:912px;margin:0 auto;padding:16px 16px 96px}
+.from{font-size:14px;color:var(--soft);margin:0 0 8px}
+.text{background:var(--zone);border-radius:8px;padding:14px 16px;margin:0;font-size:16px;line-height:1.6;max-height:42vh;overflow-y:auto}
+.text mark{background:var(--mark);color:inherit;font-weight:600;padding:1px 0}
+#ask{font:600 22px/1.35 "Space Grotesk",Inter,sans-serif}
+h2{font:600 17px/1.3 "Space Grotesk",Inter,sans-serif;margin:22px 0 4px}
+.hint{font-size:14px;color:var(--soft);margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips b{display:inline-block;min-width:1.1em;margin-right:4px}
+#grid{display:grid;grid-template-columns:auto repeat(8,minmax(0,1fr));gap:3px;font-size:13px;align-items:center;touch-action:manipulation}
+#grid button{padding:0;border-radius:4px;min-height:44px}
+#grid span{text-align:center;color:var(--soft);line-height:1.15}#grid span.part{text-align:left;padding-right:4px}
+#place{width:100%;max-width:420px;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:6px 12px;font-size:16px}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(16px,calc(50vw - 440px)) calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}
+#next{flex:1;background:var(--blue);border-color:var(--blue);color:var(--on);font-weight:600}
+#next:disabled{opacity:.45;cursor:default}
+#end p{max-width:60ch}
+</style>
+<main>
+<section id="sentence" hidden>
+<p class="from" id="where"></p><p class="text" id="para"></p>
+<h2>What is the marked sentence about?</h2><p class="hint">Tap the main subject first, then any others it speaks of.</p><div class="chips" id="subjects"></div>
+<h2>What time does it speak of?</h2><p class="hint" id="timehint">Tap the first block, then the last. Use the text around it if the sentence gives no time.</p>
+<div id="grid"></div><div class="chips" style="margin-top:8px"><button id="notime" type="button" aria-pressed="false">No clear time, or later than this</button></div>
+<h2>Does it say something won’t happen?</h2><p class="hint">For example “gusts are not expected” or “rain is unlikely”.</p>
+<div class="chips"><button id="deny" type="button" aria-pressed="false">Yes, it rules it out</button></div>
+</section>
+<section id="question" hidden>
+<p class="from" id="before"></p><p class="text" id="ask"></p>
+<p class="hint" style="margin-top:14px">Claude wrote this question and suggested the reading below. Change whatever you’d read differently.</p>
+<h2>What is being asked for?</h2><div class="chips" id="kinds"></div>
+<div id="details"><h2>Variable</h2><div class="chips" id="fields"></div>
+<h2><label for="place">Place</label></h2><p class="hint">Leave it empty if the question names none.</p><input id="place" autocomplete="off">
+<h2>Time</h2><p class="hint">Every time you’d accept, in Eastern Time. None if the question gives no time.</p><div class="chips" id="leads"></div></div>
+</section>
+<section id="end" hidden><h2 id="endtitle"></h2><p id="endtext"></p></section>
+<p style="margin-top:28px"><button id="copy" type="button">Copy all labels</button></p><p class="hint" id="copied" role="status"></p>
+</main>
+<nav><button id="back" type="button">Back</button><button id="skip" type="button">Skip</button><button id="next" type="button">Save and next</button></nav>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const $ = id => document.getElementById(id), D = JSON.parse($("data").textContent);
+const SUBJECTS = {snow: "Snow", rain: "Rain", ice: "Freezing rain, sleet", wind: "Wind", temperature: "Temperature", cloud: "Cloud and fog", low: "Surface low", high: "Surface high", front: "Fronts", trough: "Upper troughs, ridges", lift: "Rising, sinking air",
+  advection: "Temperature advection", moisture: "Moisture", jet: "Upper jet", band: "Snow bands, frontogenesis", thunder: "Thunderstorms", severe: "Severe storms", river: "Rivers, flooding", sea: "Sea and surf", fire: "Fire weather"};
+const KINDS = {uncertainty: "What drives the uncertainty", forecast: "The forecast itself", other: "Something this page can’t answer"};
+const PARTS = ["Night", "Morning", "Aftern.", "Evening"], HOURS = ["12–6 AM", "6–12", "12–6 PM", "6–12"];
+let tab = "sentences", at = {sentences: 0, questions: 0}, draft = null, db = null, ready = false;
+const labels = {sentences: {}, questions: {}};
+const node = (tag, text, more) => { const n = document.createElement(tag); if (text != null) n.textContent = text; for (const [k, v] of Object.entries(more || {})) n.setAttribute(k, v); return n; };
+const chip = (text, on, act) => { const b = node("button", text, {type: "button", "aria-pressed": !!on}); b.onclick = act; return b; };
+const item = () => D[tab][at[tab]];
+const local = { get() { try { return JSON.parse(localStorage.getItem("reading-labels")) || {}; } catch { return {}; } }, set() { try { localStorage.setItem("reading-labels", JSON.stringify(labels)); } catch {} } };
+
+function fresh() {
+  const x = item(); if (!x) { draft = null; return; }
+  const kept = labels[tab][x.id];
+  if (kept && !kept.skipped) draft = JSON.parse(JSON.stringify(kept));
+  else if (tab === "sentences") draft = {subjects: [], none: false, from: null, to: null, notime: false, denied: false};
+  else draft = {kind: x.kind, field: x.field, place: x.place || "", leads: x.leads || []};
+}
+function show(top) {
+  const x = item(), total = D[tab].length, count = Object.values(labels[tab]).filter(l => !l.skipped).length;
+  $("tab-s").setAttribute("aria-pressed", tab === "sentences"); $("tab-q").setAttribute("aria-pressed", tab === "questions");
+  $("done").textContent = count + " of " + total + (tab === "sentences" ? " sentences" : " questions") + " labeled"; $("fill").style.width = 100 * count / total + "%";
+  $("sentence").hidden = !x || tab !== "sentences"; $("question").hidden = !x || tab !== "questions"; $("end").hidden = !!x;
+  $("back").disabled = at[tab] === 0; $("skip").hidden = $("next").hidden = !x;
+  if (!x) {
+    const left = total - count; $("endtitle").textContent = left ? "End of the list, with " + left + " skipped" : "All labeled";
+    $("endtext").textContent = (left ? "Go back to fill those in, or leave them out. " : "") + (tab === "sentences" ? "The questions are next, and quicker." : "") + " When you’re ready, tell Claude the labels are done.";
+  } else if (tab === "sentences") sentence(x); else question(x);
+  if (top) { scrollTo(0, 0); const m = $("para").querySelector("mark"); if (m && tab === "sentences") $("para").scrollTop = Math.max(0, m.offsetTop - $("para").offsetTop - 60); }
+}
+function sentence(x) {
+  $("where").textContent = x.name + ", written " + x.issued + " (their time). " + x.section + (x.written ? ", from " + x.written : "") + ".";
+  if (x.heading) $("where").append(" Heading: " + x.heading + ".");
+  $("para").replaceChildren(...D.paragraphs[x.p].flatMap((s, k) => [k === x.at ? node("mark", s) : document.createTextNode(s), document.createTextNode(" ")]));
+  $("subjects").replaceChildren(...Object.entries(SUBJECTS).map(([k, name]) => {
+    const n = draft.subjects.indexOf(k), b = chip(name, n >= 0, () => { n >= 0 ? draft.subjects.splice(n, 1) : draft.subjects.push(k); draft.none = false; show(); });
+    if (n >= 0) b.prepend(node("b", n + 1)); return b;
+  }), chip("None of these", draft.none, () => { draft.none = !draft.none; draft.subjects = []; show(); }));
+  const [y, m, d] = x.day.split("-").map(Number), days = Array.from({length: 8}, (_, k) => new Date(y, m - 1, d + k)), cells = [node("span", "")];
+  for (const t of days) { const s = node("span", t.toLocaleDateString("en-US", {weekday: "short"})); s.append(node("br"), String(t.getDate())); cells.push(s); }
+  PARTS.forEach((part, r) => {
+    const s = node("span", part, {class: "part"}); s.append(node("br"), HOURS[r]); cells.push(s);
+    days.forEach((t, c) => { const n = 4 * c + r, on = draft.from !== null && n >= draft.from && n <= draft.to; cells.push(Object.assign(chip("", on, () => block(n)), {ariaLabel: t.toLocaleDateString("en-US", {weekday: "long"}) + " " + ["night", "morning", "afternoon", "evening"][r]})); });
+  });
+  $("grid").replaceChildren(...cells);
+  $("notime").setAttribute("aria-pressed", draft.notime); $("deny").setAttribute("aria-pressed", draft.denied);
+  $("next").disabled = !ready || !(draft.subjects.length || draft.none) || !(draft.notime || draft.from !== null);
+}
+// One tap marks a block, the next one after it stretches to there, and another starts over.
+function block(n) {
+  if (draft.from === null || draft.from !== draft.to || n < draft.from) draft.from = draft.to = n; else if (n === draft.from) draft.from = draft.to = null; else draft.to = n;
+  draft.notime = false; show();
+}
+function question(x) {
+  const last = x.after && D.questions.find(q => q.id === x.after);
+  $("before").textContent = "Asked on Tuesday 29 December, about the run from Monday evening." + (last ? " It follows: “" + last.text + "”" : "");
+  $("ask").textContent = x.text;
+  $("kinds").replaceChildren(...Object.entries(KINDS).map(([k, name]) => chip(name, draft.kind === k, () => { draft.kind = k; show(); })));
+  $("details").hidden = draft.kind !== "uncertainty";
+  $("fields").replaceChildren(...Object.entries(D.fields).map(([k, name]) => chip(name[0].toUpperCase() + name.slice(1), draft.field === k, () => { draft.field = k; show(); })), chip("None named", draft.field === null, () => { draft.field = null; show(); }));
+  if ($("place").value !== draft.place) $("place").value = draft.place;
+  $("leads").replaceChildren(...D.leads.map(([h, name]) => chip(name + " (" + h + " h)", draft.leads.includes(h), () => { draft.leads = draft.leads.includes(h) ? draft.leads.filter(v => v !== h) : [...draft.leads, h].sort((a, b) => a - b); show(); })));
+  $("next").disabled = !ready;
+}
+$("place").oninput = e => { draft.place = e.target.value; };
+$("notime").onclick = () => { draft.notime = !draft.notime; if (draft.notime) draft.from = draft.to = null; show(); };
+$("deny").onclick = () => { draft.denied = !draft.denied; show(); };
+
+const waiting = new Map(); let sending = false;
+async function send() {
+  if (sending || !db) return; sending = true;
+  while (waiting.size) {
+    const [key, value] = waiting.entries().next().value; $("state").textContent = "Saving…";
+    try { await db.doc("labels/" + key).set(value); if (waiting.get(key) === value) waiting.delete(key); }
+    catch { $("state").textContent = "Not saved yet, trying again"; await new Promise(r => setTimeout(r, 4000)); }
+  }
+  $("state").textContent = "Saved"; sending = false;
+}
+function keep(value) {
+  const x = item(); labels[tab][x.id] = value; local.set(); waiting.set(x.id, {...value, id: x.id, part: tab}); send();
+  at[tab]++; fresh(); show(true);
+}
+$("next").onclick = () => keep(JSON.parse(JSON.stringify(draft)));
+$("skip").onclick = () => { const x = item(); if (labels[tab][x.id] && !labels[tab][x.id].skipped) { at[tab]++; fresh(); show(true); } else keep({skipped: true}); };
+$("back").onclick = () => { at[tab]--; fresh(); show(true); };
+const turn = to => { tab = to; fresh(); show(true); };
+$("tab-s").onclick = () => turn("sentences"); $("tab-q").onclick = () => turn("questions");
+// In the form the scoring script reads.
+function whole() {
+  const out = {sentences: {}, questions: {}};
+  for (const [id, l] of Object.entries(labels.sentences)) out.sentences[id] = l.skipped ? {skipped: true} : {subjects: l.subjects, from: l.from, to: l.to, denied: l.denied};
+  for (const [id, l] of Object.entries(labels.questions)) { const q = D.questions.find(v => v.id === id); out.questions[id] = l.skipped ? {skipped: true} : {kind: l.kind, field: l.field, place: l.place.trim() || null, also: q && q.place === l.place.trim() ? q.also : [], leads: l.leads.length ? l.leads : null}; }
+  return out;
+}
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(whole(), null, 1)); $("copied").textContent = "Copied. This is the content of labels.json."; } catch { $("copied").textContent = "Copying was refused here. Claude can read the labels from this page instead."; } };
+
+function start(all) {
+  for (const part of ["sentences", "questions"]) { Object.assign(labels[part], all[part] || {}); const k = D[part].findIndex(x => !labels[part][x.id]); at[part] = k < 0 ? D[part].length : k; }
+  ready = true;
+}
+async function load() {
+  const mine = local.get(), all = {sentences: {...mine.sentences}, questions: {...mine.questions}}; let loaded = false;
+  try { db = await Promise.race([window.claude ? claude.use("db") : null, new Promise(r => setTimeout(r, 60000, null))]); } catch { db = null; }
+  if (db) {
+    try {
+      const snap = await Promise.race([db.collection("labels").limit(1000).get(), new Promise((_, no) => setTimeout(no, 10000))]), there = {sentences: {}, questions: {}};
+      for (const d of snap.docs) { const {id, part, ...rest} = d.data(); if (there[part]) there[part][id] = rest; }
+      for (const part in there) { for (const id in all[part]) if (!there[part][id]) waiting.set(id, {...all[part][id], id, part}); Object.assign(all[part], there[part]); }
+      loaded = true;
+    } catch {}
+  }
+  start(all); $("state").textContent = loaded ? "" : "Kept in this browser only"; if (loaded && waiting.size) send();
+}
+fresh(); show(true); $("done").textContent = "Loading your labels…";
+const begin = kept => load().then(() => {
+  if (kept && kept.at && D[kept.tab]) { tab = kept.tab; at = kept.at; }
+  fresh(); if (kept && kept.draft && item()) draft = kept.draft;
+  show(true);
+});
+const hot = window.claude && claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({tab, at, draft}));
+hot && hot.ready ? hot.ready(begin) : begin(hot && hot.data);
+}
+</script></body></html>
