@@ -5,8 +5,6 @@ on:
   schedule:
     - cron: "41 9 * * 1,4"
   workflow_dispatch:
-  push:  # only for the first collection, before this is on main
-    branches: [reading-test]
 concurrency: discussions
 permissions:
   contents: write
