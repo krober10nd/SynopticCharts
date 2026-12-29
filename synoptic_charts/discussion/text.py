@@ -16,7 +16,7 @@ ZONES = {"AST": -4, "EST": -5, "EDT": -4, "CST": -6, "CDT": -5, "MST": -7, "MDT"
 _ISSUED = re.compile(r"\b(\d{1,2}?):?(\d{2})\s*(AM|PM)\s+([A-Za-z]{2,4})\s+(?:\w{3}\s+)?(\w{3})\s+(\d{1,2})\s+(\d{4})", re.I)
 _HEADER = re.compile(r"^\.(?!\.)\s?([A-Za-z][^\n]{1,110}?)\s?\.{3,}\s*(.*)$")
 _SPAN = re.compile(r"(?:^|(?<=\s))/([^/]{4,60})/|\(([^)]{4,60})\)")
-_BULLET = re.compile(r"^\s*(?:[-*•]|\(?\d{1,2}[).])\s+")
+_BULLET = re.compile(r"^\s*(?:(?:[-*•]|\(?\d{1,2}[).])\s+)+")
 _MARK = "\u2024"  # stands for a dot that does not end a sentence
 _SHORT = re.compile(r"\b(U\.S|N\.M|D\.C|Ft|St|Mt|Mts|Dr|vs|approx|e\.g|i\.e|a\.m|p\.m|No|Co|Jan|Feb|Mar|Apr|Aug|Sept?|Oct|Nov|Dec|Is|Pt|Hwy|Gov|Rd)\.(?=\s)")
 _MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
@@ -122,9 +122,9 @@ def _paragraphs(lines: List[str]) -> List[Paragraph]:
         bullet = bool(_BULLET.match(block[0]))
         text = _join([_BULLET.sub("", block[0]), *block[1:]] if bullet else block)
         heading = ""
-        lead = re.match(r"^(?:\.\.\.)?([A-Z][A-Za-z/ ]{2,38}?)(?:\.\.\.|:)\s+(?=\S)", text)
+        lead = re.match(r"^(?:\.\.\.)?([A-Z][A-Za-z/ ]{2,38}?|KEY MESSAGE \d+)(?:\.\.\.|:)\s*(?=\S)", text)
         if lead and len(lead[1].split()) <= 5:
-            heading, text = lead[1].strip(), text[lead.end():]
+            heading, text = _nice(lead[1]) if lead[1].isupper() else lead[1].strip(), text[lead.end():]
         out.append(Paragraph(text, split_sentences(text), bullet=bullet, heading=heading))
     return out
 

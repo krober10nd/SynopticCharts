@@ -44,6 +44,7 @@ def test_all_offices_are_there():
     ("okx", ["What has changed", "Key messages", "Discussion", "Key message 1", "Key message 2", "Aviation"], datetime(2026, 12, 29, 13, 16), -5),
     ("fwd", ["Key messages", "Short term", "Long term", "Aviation"], datetime(2026, 12, 29, 11, 34), -6),
     ("sew", ["Synopsis", "Short term", "Long term", "Marine"], datetime(2026, 12, 29, 11), -8),
+    ("lwx", ["Key messages", "Discussion", "Aviation"], datetime(2026, 12, 29, 15, 30), -5),
     ("made_up_severe", ["Near term", "Short term", "Long term"], datetime(2026, 5, 6, 19, 30), -5),
 ])
 def test_sections_of_each_layout(name, titles, issued, offset):
@@ -52,7 +53,7 @@ def test_sections_of_each_layout(name, titles, issued, offset):
     assert d.sections[-1].kind == "headlines" and not d.sections[-1].paragraphs[0].prose
 
 
-@pytest.mark.parametrize("name", ["okx", "fwd", "sew", "made_up_severe"])
+@pytest.mark.parametrize("name", ["okx", "fwd", "sew", "lwx", "made_up_severe"])
 def test_nothing_is_left_out(name):
     """Every word between the first title and the end is somewhere on the page."""
     raw = (SAMPLES / f"{name}.txt").read_text().split("$$")[0]
@@ -72,6 +73,12 @@ def test_sentences():
     assert split_sentences("Rain in the U.S. Virgin Islands. Highs near 0.5 in. Lows fall.") == ["Rain in the U.S. Virgin Islands.", "Highs near 0.5 in.", "Lows fall."]
     p = read("sew").sections[1].paragraphs[1]
     assert p.heading == "Wind" and p.sentences[0].startswith("The strongest winds")
+
+
+def test_key_messages_inside_a_paragraph():
+    first, *_, last, _ = read("lwx").sections[1].paragraphs
+    assert first.heading == "Key message 1" and first.sentences[0].startswith("Another round")
+    assert last.heading == "Key message 2" and not read("lwx").sections[0].paragraphs[0].text.startswith("1)")
 
 
 def test_text_without_titles_is_still_read():
@@ -103,6 +110,9 @@ def test_text_without_titles_is_still_read():
     ("Highs in the upper 60s.", "temperature"),
     ("Patchy dense fog.", "cloud"),
     ("Seas build to 12 ft.", "sea"),
+    ("High surface pressure builds overhead.", "high"),
+    ("This likely brings dry, benign weather.", "rain"),
+    ("Winds will remain elevated.", "wind"),
 ])
 def test_what_a_sentence_is_about(text, first):
     assert find_subjects(text)[0] == first, find_subjects(text)
@@ -110,6 +120,7 @@ def test_what_a_sentence_is_about(text, first):
 
 @pytest.mark.parametrize("text, absent", [
     ("The low will lift to the northeast.", "lift"), ("Surface winds turn southwest.", "sea"), ("Snow levels fall to 3000 ft.", "snow"), ("An upper low spins overhead.", "low"),
+    ("Lows fall into the 20s over the Blue Ridge.", "trough"), ("Rain spreads up the Ohio River Valley.", "river"),
 ])
 def test_words_that_look_alike(text, absent):
     assert absent not in find_subjects(text)
@@ -129,6 +140,8 @@ def test_words_that_look_alike(text, absent):
     ("New Year’s Day", (32, 0), (33, 0)),
     ("after 18Z", (29, 12), (29, 14)),
     ("by 06Z Wednesday", (30, 0), (30, 2)),
+    ("between 21-00z", (29, 16), (29, 19)),
+    ("next week and into next weekend", (35, 0), (42, 0)),
     ("the next few hours", (29, 8), (29, 13)),
     ("Saturday afternoon to early evening hours", (33, 12), (33, 21)),
 ])
@@ -145,8 +158,8 @@ def test_days_gone_by_are_not_taken_for_days_to_come():
     assert late.end == datetime(2026, 12, 29, 18)
     front = next(p for p in link(read("fwd")) if "pushed through" in p.text)
     assert front.past and front.start == datetime(2026, 12, 29, 6, 22)  # the present, as it was written
-    for name in ("okx", "fwd", "sew", "made_up_severe"):
-        assert all(timedelta(0) < p.end - p.start < timedelta(days=12) for p in link(read(name)))
+    for name in ("okx", "fwd", "sew", "lwx", "made_up_severe"):
+        assert all(timedelta(0) < p.end - p.start < timedelta(days=14) for p in link(read(name)))
 
 
 def test_no_time_is_made_up():

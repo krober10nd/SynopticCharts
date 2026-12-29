@@ -42,7 +42,7 @@ SUBJECTS: Dict[str, Subject] = {
                          r"(?:warm|cold|cool|thermal|temperature)[- ](?:air[- ])?advection|\b[wc]aa\b|overrunning|cold air (?:surge|damming)|(?:850|925) ?(?:mb|hpa) temps?\w*|h85|"
                          r"(?:arctic|colder|cooler|warmer|cold|warm) (?:air ?mass|air)\b", "850 mb temperature", "t850"),
     "wind": Subject("Wind near the ground", "mixing",
-                    r"gust\w*|wind advisory|high wind\w*|windy|breezy|blustery|gales?|low.level jet|\bllj\b|mix(?:ing)? down|momentum|sustained winds|(?:strong\w*|damaging|gusty|brisk) (?:\w+ ){0,3}winds?",
+                    r"gust\w*|wind advisory|high wind\w*|windy|breezy|blustery|gales?|low.level jet|\bllj\b|mix(?:ing)? down|momentum|sustained winds|winds? (?:will |may |should |to )?(?:remain|increas|pick|diminish|strengthen|eas|peak|gust)\w*|(?:strong\w*|damaging|gusty|brisk) (?:\w+ ){0,3}winds?",
                     "gusts at the ground", "wind10"),
     "trough": Subject("Waves at 500 mb", "waves",
                       r"short ?-?waves?|\bs/w\b|vort(?:icity)?(?: ?max\w*)?|(?:upper|mid|mid/upper|upper/mid|500 ?mb|h5)[-/ ]?(?:level)?s? (?:level )?(?:trough\w*|low|ridg\w+|disturbance|energy|wave|pattern|heights?)|"
@@ -51,7 +51,7 @@ SUBJECTS: Dict[str, Subject] = {
                      r"(?:cold|warm|stationary|occluded|arctic|pacific|back ?-?door|polar|frontal|surface) (?:front\w*|boundar\w+)|fronts?\b|frontal|fropa|dry ?line|baroclin\w+|warm sector", "850 mb temperature", "t850"),
     "thunder": Subject("Thunderstorms", "severe", r"thunder\w*|\bt-?storms?\b|convecti\w+|lightning|unstable", "instability", "precip"),
     "rain": Subject("Rain and other precipitation", "surface",
-                    r"rain\w*|showers?|precip\w*|qpf|\bpops?\b|drizzle|flash flood\w*|excessive|downpours?|dry (?:weather|conditions)|rain.free|wet(?:ter)?\b", "precipitation", "precip"),
+                    r"rain\w*|showers?|precip\w*|qpf|\bpops?\b|drizzle|flash flood\w*|excessive|downpours?|(?:dry|benign|quiet|tranquil)[\w, ]{0,12} (?:weather|conditions)|drying out|rain.free|wet(?:ter)?\b", "precipitation", "precip"),
     "temperature": Subject("Temperature at the ground", "surface",
                            r"highs|lows (?:in|will|near|around|from|drop|fall|on|tonight|mainly)|temperatures?|temps|(?:wind|cold) chills?|heat (?:ind\w+|advisory|wave)|apparent|warmth|"
                            r"(?:warmer|cooler|colder|milder|chilly|hot|mild|warming|cooling)\b|freeze|frost|(?:above|below|near|close to) (?:normal|average)|near-normal|(?:\d0s|\d\d degrees)", "temperature at the ground", "t2m"),
@@ -59,7 +59,7 @@ SUBJECTS: Dict[str, Subject] = {
                    r"(?:surface|sfc|coastal|parent|secondary|deepening|developing|area of|clipper|triple.point|lee)[- ](?:\w+ )?(?:low|cyclone)\b|low pressure|cyclogenesis|cyclone|nor.?easter|coastal storm|"
                    r"\d{3,4} ?-?(?:mb|hpa|millibars?) (?:\w+ )?low|lows?(?= (?:passes|tracks|moves|deepens|lifts|pressure))|clipper|storm(?: system)?(?= (?:tracks?|moves?|moving|pulls?|lifts?|exits?|departs?|will bring))|storm system|pressure falls",
                    "sea-level pressure", "mslp"),
-    "high": Subject("Surface high", "surface", r"high pressure|surface high|sfc high|anticyclone|surface ridg\w+", "sea-level pressure", "mslp"),
+    "high": Subject("Surface high", "surface", r"high (?:surface )?pressure|surface high|sfc high|anticyclone|surface ridg\w+", "sea-level pressure", "mslp"),
     "moisture": Subject("Moisture", "", r"moisture|precipitable water|\bpwat?s?\b|dew ?points?|atmospheric river|dry air ?mass|humid\w*|dry air", "precipitable water", "precip",
                         why="There is no moisture chart yet. The ensemble does hold precipitable water."),
     "jet": Subject("Upper jet", "", r"(?:upper|polar|subtropical|250|300|200)[- ]?(?:mb |level )?jet\w*|jet (?:streak|max|stream|core)\w*|(?:left|right)[- ](?:exit|entrance)", why="There is no chart above 500 mb yet."),
@@ -79,7 +79,7 @@ DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sun
 _DAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|christmas eve|christmas day|christmas|new year.?s eve|new year.?s day"
 _PART = r"early morning|pre-?dawn|daybreak|sunrise|morning|midday|noon|afternoon|evening|night|overnight|midnight"
 _WHEN = re.compile(
-    rf"(?P<zulu>\b\d{{2}}(?:00)?z)(?!\s*(?:guidance|runs?|models?|gfs|nam|ecmwf|euro|hrrr|rap|href|refs|ensembles?|soundings?|data|cycles?|tafs?|bufkit|upper))(?:\s+(?P<zday>{_DAY}))?"
+    rf"(?:\b(?P<zfrom>\d{{2}})(?:00)?z? ?- ?)?(?P<zulu>\b\d{{2}}(?:00)?z)(?!\s*(?:guidance|runs?|models?|gfs|nam|ecmwf|euro|hrrr|rap|href|refs|ensembles?|soundings?|data|cycles?|tafs?|bufkit|upper))(?:\s+(?P<zday>{_DAY}))?"
     rf"|(?P<half>latter|second|first|last) (?:half|part) of (?:the |this |next |upcoming )*(?P<halfof>weekend|week|work week)"
     rf"|(?:\b(?P<end>end of the (?:work ?)?week|rest of the week|remainder of the week|midweek|mid-week|late (?:this )?week|early next week|late next week|next week(?!end)|next weekend|(?:this |the |upcoming |coming )*weekend))"
     rf"|(?:\b(?P<mod>early|late|mid|next|midday) (?:next )?)?\b(?P<day>{_DAY})\b(?:\s*(?:,\s*)?(?P<pmod>early|late|mid to late|mid|early to mid)?\s*(?P<part>{_PART}))?"
@@ -134,6 +134,8 @@ def _one(m: re.Match, ref: datetime, offset: int) -> Tuple[datetime, datetime]:
         at = base + timedelta(hours=hour)
         while not g["zday"] and at < ref - timedelta(hours=1):
             at += timedelta(days=1)
+        if g["zfrom"]:  # "21-00z" ends on the next day by that clock
+            return at - timedelta(hours=(int(g["zulu"][:2]) - int(g["zfrom"])) % 24 or 24), at
         return at - timedelta(hours=1), at + timedelta(hours=1)
     if g["half"]:
         late = g["half"] != "first"
@@ -359,6 +361,7 @@ class Passage:
 
 def find_subjects(text: str, kind: str = "weather") -> List[str]:
     """Subjects in a sentence, the leading one first."""
+    text = re.sub(r"\b[A-Z][\w’]+ Ridges?\b|\bRiver Valleys?\b", " ", text)  # names of places: the Blue Ridge is no ridge aloft
     found = [key for key, rule in _RULES.items() if rule.search(text)]
     if "snow" in found and re.search(r"snow (?:levels?|melt|pack|cover)", text, re.I) and not re.search(r"(?:inch|accumul|shower|heavy|light|new) ?\w* ?snow|snow (?:shower|accumul|total|amount)", text, re.I):
         found.remove("snow")

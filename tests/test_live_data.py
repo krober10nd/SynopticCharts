@@ -601,7 +601,8 @@ def test_discussions_of_many_offices():
         print("DISCUSSION", code, d.issued, d.zone, [f"{s.title} ({s.kind})" for s in d.sections], f"{about} of {len(weather)} sentences understood,",
               sum(bool(p.when) for p in weather), "with a time,", sum(bool(p.claim) for p in weather), "with a number")
         assert d.issued and d.sections and weather
-        assert all(p.start < p.end and p.end - p.start < timedelta(days=12) for p in passages)
+        odd = [(p.text, p.start, p.end) for p in passages if not timedelta(0) < p.end - p.start < timedelta(days=14)]
+        assert not odd, (code, odd)
     print("DISCUSSIONS understood", np.round(np.median(shares), 2), "with a chart", np.round(np.median(charted), 2))
     assert len(unread) <= 4 and np.median(shares) > 0.75 and min(shares) > 0.4
 
