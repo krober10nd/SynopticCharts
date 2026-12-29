@@ -35,28 +35,79 @@ QUANTITIES = {
     "pwat": ("precipitable water", "mm", 1, 5, None),
     "wind925": ("925 mb wind", "kt", 0, 10, 925),
     "precip": ("6-hour precipitation", "mm", 1, 5, None),
+    "gust": ("gusts at the ground", "kt", 0, 10, None),
+    "t2m": ("temperature at the ground", "°C", 1, 5, None),
+    "snow": ("6-hour snow as liquid", "mm", 1, 5, None),
+    "ice": ("6-hour freezing rain and sleet", "mm", 1, 2, None),
+    "cape": ("instability", "J/kg", 0, 500, None),
+    "severe": ("severe thunderstorm potential", "m²/s²", 0, 300, None),
 }
-# Fields searched for drivers. Wind and precipitation can be asked about but
-# are left out here, because they respond to the pattern rather than set it up.
+# Fields searched for drivers. The rest can be asked about but are left out here,
+# because they respond to the pattern rather than set it up.
 STATES = ["z500", "mslp", "t850", "pwat"]
+# Quantities that are zero in many members, and the least that counts as any.
+SPARSE = {"precip": 0.25, "snow": 0.25, "ice": 0.1, "cape": 50, "severe": 50}
+# Levels worth counting members at, the same as in the day view where it has them.
+MARKS = {"gust": 40, "cape": 500, "severe": 500}
+LIMITS = {
+    "gust": "This is the model’s own gust. With 50 kt or more aloft, Wind mixing did better in past storms.",
+    "snow": "Precipitation is shared between kinds by how long the model had each in the 6 hours.",
+    "ice": "Precipitation is shared between kinds by how long the model had each in the 6 hours.",
+    "cape": "This is for the most unstable air in the lowest 180 mb, at one moment.",
+    "severe": "√(2 × instability) × the change of wind from 10 m to 500 mb, at one moment. It says what storms could become, not whether they form.",
+}
 
+_NOW = r":(?:anl|\d+ (?:hour|day) fcst)"
 _SEARCH = (
-    r":(?:HGT:500 mb|PRMSL:mean sea level|TMP:850 mb|PWAT:entire atmosphere[^:]*"
-    r"|UGRD:925 mb|VGRD:925 mb|PRES:surface):(?:anl|\d+ (?:hour|day) fcst)"
+    r":(?:HGT:500 mb|PRMSL:mean sea level|TMP:850 mb|TMP:2 m above ground|PWAT:entire atmosphere[^:]*"
+    r"|(?:UGRD|VGRD):(?:925 mb|500 mb|10 m above ground)|PRES:surface|CAPE:180-0 mb above ground)" + _NOW
 )
+_GUST = ":GUST:surface" + _NOW  # only in the quarter-degree files
 
 
 def _search_string(lead: int) -> str:
     if lead == 0:
         return _SEARCH
-    # The bucket of the last 6 hours, in hour or day notation.
+    # The last 6 hours, in hour or day notation: how much fell, and how long as each kind.
     from .data.accumulation import window_search_string
 
-    return f"(?:{_SEARCH}|{window_search_string((lead - 6, lead))})"
+    amount = window_search_string((lead - 6, lead))
+    kinds = amount.replace(":APCP:", ":(?:CSNOW|CICEP|CFRZR|CRAIN):").removesuffix(" acc") + " ave"
+    return f"(?:{_SEARCH}|{amount}|{kinds})"
+
+
+def member_fields(records: Sequence, gust: Optional[np.ndarray], lead: int) -> Dict[str, np.ndarray]:
+    """One member at one time, from its decoded records, in the units asked about.
+
+    Raises:
+        ValueError: If a field is missing.
+    """
+    from .members import share_kinds
+
+    found = {(r.name, r.level if r.name in ("gh", "t", "u", "v") else 0): r.values for r in records}
+    needed = {("gh", 500), ("prmsl", 0), ("t", 850), ("2t", 0), ("pwat", 0), ("u", 925), ("v", 925), ("u", 500), ("v", 500),
+              ("10u", 0), ("10v", 0), ("sp", 0), ("cape", 0)}
+    if lead:
+        needed |= {(n, 0) for n in ("tp", "csnow", "cicep", "cfrzr", "crain")}
+    missing = sorted(f"{n} {p or ''}".strip() for n, p in needed - set(found)) + ([] if gust is not None else ["gust"])
+    if missing:
+        raise ValueError(f"missing {', '.join(missing)} at {lead} h")
+    out = {
+        "z500": found["gh", 500] / 10, "mslp": found["prmsl", 0] / 100, "t850": found["t", 850] - 273.15, "pwat": found["pwat", 0],
+        "wind925": np.hypot(found["u", 925], found["v", 925]) * KNOTS, "surface": found["sp", 0] / 100,
+        "t2m": found["2t", 0] - 273.15, "cape": np.maximum(found["cape", 0], 0),
+        "gust": np.maximum(gust, np.hypot(found["10u", 0], found["10v", 0])) * KNOTS,
+    }
+    shear = np.hypot(found["u", 500] - found["10u", 0], found["v", 500] - found["10v", 0])
+    out["severe"] = np.sqrt(2 * out["cape"]) * shear
+    if lead:
+        kinds = share_kinds(found["tp", 0], found["csnow", 0], found["cicep", 0] + found["cfrzr", 0], found["crain", 0], out["t2m"] < 0)
+        out.update(precip=found["tp", 0], snow=kinds["snow"], ice=kinds["ice"])
+    return out
 
 
 def fetch_ensemble(
-    cycle: datetime, leads: Sequence[int], cache_dir, workers: int = 8
+    cycle: datetime, leads: Sequence[int], cache_dir, workers: int = 6
 ) -> Tuple[Dict[Tuple[str, int], np.ndarray], np.ndarray, np.ndarray]:
     """Download GEFS members and derive the quantities.
 
@@ -69,63 +120,43 @@ def fetch_ensemble(
     """
     from herbie import Herbie
 
+    from .data.fields import _ranges, decode
     from .exceptions import DataFetchError
 
     def download(member: int, lead: int):
-        source = Herbie(cycle, model="gefs", product="atmos.5", member=member, fxx=lead,
-                        save_dir=str(cache_dir), verbose=False)
-        source.download(_search_string(lead), verbose=False)
-        return source
+        return [_ranges(Herbie(cycle, model="gefs", product=product, member=member, fxx=lead, save_dir=str(cache_dir), verbose=False), search)
+                for product, search in (("atmos.5", _search_string(lead)), ("atmos.25", _GUST))]
 
-    jobs = [(m, lead) for m in range(MEMBERS) for lead in leads]
-    with ThreadPoolExecutor(workers) as pool:
-        futures = {job: pool.submit(download, *job) for job in jobs}
-
-    wanted = {"gh": "z", "prmsl": "mslp", "t": "t", "pwat": "pwat", "u": "u", "v": "v", "sp": "surface", "tp": "precip"}
     west, east, south, north = DOMAIN
     members: List[Dict[Tuple[str, int], np.ndarray]] = []
     lat = lon = None
-    for m in range(MEMBERS):
-        fields: Dict[Tuple[str, int], np.ndarray] = {}
-        try:
-            for lead in leads:
-                # GRIB decoding is not thread-safe, so it stays in this loop.
-                opened = futures[(m, lead)].result().xarray(_search_string(lead), remove_grib=False)
-                for dataset in opened if isinstance(opened, list) else [opened]:
-                    for name, data in dataset.data_vars.items():
-                        if name not in wanted:
-                            continue
-                        data = data.assign_coords(
-                            longitude=(data.longitude + 180) % 360 - 180
-                        ).sortby("longitude").sortby("latitude").sel(
-                            latitude=slice(south, north), longitude=slice(west, east)
-                        )
-                        lat, lon = data.latitude.values, data.longitude.values
-                        fields[(wanted[name], lead)] = np.asarray(data.values, dtype=float)
-                needed = {"z", "mslp", "t", "pwat", "u", "v", "surface"} | ({"precip"} if lead else set())
-                missing = {k for k in needed if (k, lead) not in fields}
-                if missing:
-                    raise ValueError(f"missing {sorted(missing)} at {lead} h")
-        except Exception as error:
-            logger.warning(f"Leaving out member {m}: {error}")
-            continue
-        members.append(fields)
+    with ThreadPoolExecutor(workers) as pool:
+        futures = {(m, lead): pool.submit(download, m, lead) for m in range(MEMBERS) for lead in leads}
+        for m in range(MEMBERS):
+            fields: Dict[Tuple[str, int], np.ndarray] = {}
+            try:
+                for lead in leads:
+                    # Decoding stays in this thread. What is done with is let go, as all of it at once is large.
+                    half, quarter = futures.pop((m, lead)).result()
+                    records, gusts = list(decode(half, (west, east, south, north))), list(decode(quarter, (west, east, south, north)))
+                    if not records or not gusts:
+                        raise ValueError(f"no data at {lead} h")
+                    lat, lon = records[0].lat, records[0].lon
+                    i, j = (np.argmin(np.abs(fine[:, None] - coarse), axis=0) for fine, coarse in ((gusts[0].lat, lat), (gusts[0].lon, lon)))
+                    fields.update({(k, lead): v.astype(np.float32) for k, v in member_fields(records, gusts[0].values[np.ix_(i, j)], lead).items()})
+            except Exception as error:
+                logger.warning(f"Leaving out member {m}: {error}")
+                continue
+            members.append(fields)
     if len(members) < 25:
         raise DataFetchError(f"Only {len(members)} of {MEMBERS} GEFS members are complete")
 
     out: Dict[Tuple[str, int], np.ndarray] = {}
     for lead in leads:
-        def stack(name):
-            return np.stack([f[(name, lead)] for f in members])
-
-        out[("z500", lead)] = stack("z") / 10
-        out[("mslp", lead)] = stack("mslp") / 100
-        out[("t850", lead)] = stack("t") - 273.15
-        out[("pwat", lead)] = stack("pwat")
-        out[("wind925", lead)] = np.hypot(stack("u"), stack("v")) * KNOTS
-        out[("surface", lead)] = stack("surface").mean(axis=0) / 100
-        if lead:
-            out[("precip", lead)] = stack("precip")
+        for name in (*QUANTITIES, "surface"):
+            if (name, lead) in members[0]:
+                out[(name, lead)] = np.stack([f.pop((name, lead)) for f in members]).astype(float)
+        out[("surface", lead)] = out[("surface", lead)].mean(axis=0)
     return out, lat, lon
 
 
@@ -192,7 +223,8 @@ def pack(
         "lon": [round(float(x), 3) for x in coarse.lon],
         "members": count,
         "states": STATES,
-        "quantities": {k: {"name": n, "unit": u, "decimals": d, "step": s} for k, (n, u, d, s, _) in QUANTITIES.items()},
+        "quantities": {k: {"name": n, "unit": u, "decimals": d, "step": s, "sparse": SPARSE.get(k), "mark": MARKS.get(k), "limit": LIMITS.get(k)}
+                       for k, (n, u, d, s, _) in QUANTITIES.items()},
         "features": features,
         "blocks": blocks,
     }

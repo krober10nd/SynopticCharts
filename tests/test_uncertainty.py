@@ -1,6 +1,7 @@
 """The engine must find a planted driver, and nothing where there is none."""
 
 import json
+import re
 import shutil
 import subprocess
 from datetime import datetime
@@ -11,7 +12,7 @@ import pytest
 from scipy.ndimage import gaussian_filter
 
 import synoptic_charts
-from synoptic_charts.uncertainty import pack, write_ask_page
+from synoptic_charts.uncertainty import QUANTITIES, _search_string, member_fields, pack, write_ask_page
 
 PACKAGE = Path(synoptic_charts.__path__[0])
 CYCLE = datetime(2026, 12, 22)  # a Tuesday
@@ -136,6 +137,16 @@ def read(*questions):
     ("What controls the low's pressure at 41.5N 70W, F36?", "mslp", "41.5°N 70°W", 36),
     ("850 temps over New York City 24h", "t850", "New York City", 24),
     ("500 mb heights near Washington, D.C. in 2 days", "z500", "Washington", 48),
+    ("What drives the wind gusts in Boston at 24 hours?", "gust", "Boston", 24),
+    ("gusts at the ground near Islip at 36 hours", "gust", "Islip", 36),
+    ("925 mb wind gust potential near Islip at 36 hours", "wind925", "Islip", 36),
+    ("How much snow in Buffalo at 48 hours", "snow", "Buffalo", 48),
+    ("freezing rain near Charlotte at 24 hours", "ice", "Charlotte", 24),
+    ("severe thunderstorm potential near Nashville at 48 hours", "severe", "Nashville", 48),
+    ("wind shear near Dallas at 24 hours", "severe", "Dallas", 24),
+    ("thunderstorms in Atlanta at 24 hours", "cape", "Atlanta", 24),
+    ("temperature at the ground near Albany at 24 hours", "t2m", "Albany", 24),
+    ("850 mb temperature near Albany at 24 hours", "t850", "Albany", 24),
 ])
 def test_reads_questions(text, field, place, lead):
     q = read(text)[0]
@@ -161,6 +172,47 @@ def test_follow_ups_keep_the_rest():
 ])
 def test_says_so_when_it_cannot_answer(text, says):
     assert says in read(text)[0]["problem"]
+
+
+def record(name, value, level=0):
+    from synoptic_charts.data.fields import Record
+
+    return Record(name, level, (24, 24), np.full((2, 2), float(value)), np.array([40.0, 41]), np.array([-75.0, -74]))
+
+
+def member(**change):
+    values = dict(gh=5500, prmsl=100000, t=270, pwat=20, sp=99000, cape=800, tp=8, csnow=0.5, cicep=0, cfrzr=0.25, crain=0.25,
+                  **{"2t": 272, "10u": 3, "10v": 4})
+    values.update(change)
+    out = [record(n, v, {"gh": 500, "t": 850, "2t": 2, "cape": 18000}.get(n, 0)) for n, v in values.items()]
+    return out + [record("u", 20, 925), record("v", 0, 925), record("u", 33, 500), record("v", 44, 500)]
+
+
+def test_hazards_of_one_member():
+    got = {k: v[0, 0] for k, v in member_fields(member(), np.full((2, 2), 12.0), 24).items()}
+    assert set(got) == set(QUANTITIES) | {"surface"}
+    assert (got["snow"], got["ice"], got["precip"]) == pytest.approx((4, 2, 8))  # by the share of the time
+    assert got["gust"] == pytest.approx(12 * 1.943844) and got["t2m"] == pytest.approx(-1.15)
+    assert got["severe"] == pytest.approx(np.sqrt(1600) * 50)  # 500 mb less 10 m wind is (30, 40)
+    # A gust is never less than the wind itself, and the first time has no precipitation yet.
+    assert member_fields(member(), np.zeros((2, 2)), 24)["gust"][0, 0] == pytest.approx(5 * 1.943844)
+    assert "snow" not in member_fields(member(), np.zeros((2, 2)), 0)
+
+
+def test_a_missing_field_leaves_the_member_out():
+    with pytest.raises(ValueError, match="cape"):
+        member_fields([r for r in member() if r.name != "cape"], np.zeros((2, 2)), 24)
+    with pytest.raises(ValueError, match="gust"):
+        member_fields(member(), None, 24)
+
+
+@pytest.mark.parametrize("lead, amount", [(24, "18-24 hour"), (120, "114-120 hour"), (48, "42-48 hour")])
+def test_what_is_looked_for_in_the_files(lead, amount):
+    lines = [f":APCP:surface:{amount} acc fcst:ENS=+1", f":CSNOW:surface:{amount} ave fcst:", f":CFRZR:surface:{amount} ave fcst:",
+             f":TMP:2 m above ground:{lead} hour fcst:", f":UGRD:10 m above ground:{lead} hour fcst:", f":CAPE:180-0 mb above ground:{lead} hour fcst:"]
+    others = [f":APCP:surface:0-{lead} hour acc fcst:", f":TMP:500 mb:{lead} hour fcst:", ":TMAX:2 m above ground:18-24 hour max fcst:", f":UGRD:850 mb:{lead} hour fcst:"]
+    assert all(re.search(_search_string(lead), line) for line in lines) and not any(re.search(_search_string(lead), line) for line in others)
+    assert re.search(_search_string(0), ":HGT:500 mb:anl:") and not re.search(_search_string(0), lines[0])
 
 
 def test_page_is_self_contained(tmp_path):

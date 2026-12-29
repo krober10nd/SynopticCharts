@@ -4,13 +4,22 @@
 "use strict";
 
 const VARIABLES = [
-  ["precip", /\b(precip\w*|rain\w*|snow\w*|qpf|wet|totals?|amounts?)\b/],
-  ["wind925", /\b(wind\w*|gust\w*|llj|jet|925)\b/],
+  ["severe", /\b(severe|supercell\w*|tornado\w*|hail|shear|squall\w*|derecho\w*)\b/],
+  ["cape", /\b(cape|instability|unstable|thunder\w*|convecti\w*)\b/],
+  ["ice", /\b(ice|icing|sleet|freezing rain|freezing drizzle|glaze)\b/],
+  ["snow", /\b(snow\w*|blizzard)\b/],
+  ["precip", /\b(precip\w*|rain\w*|qpf|wet|totals?|amounts?)\b/],
+  ["gust", /\b(gust\w*|surface winds?|winds? at the (?:ground|surface)|10 ?m winds?)\b/],
+  ["wind925", /\b(wind\w*|llj|jet|925)\b/],
   ["pwat", /\b(moisture|precipitable|pwat|humid\w*|vapou?r)\b/],
+  ["t2m", /\b(2 ?m temp\w*|surface temp\w*|temp\w* at the (?:ground|surface)|heat|chill\w*|t2m)\b/],
   ["t850", /\b(temp\w*|warm\w*|cold\w*|cool\w*|thermal|t850|850)\b/],
   ["z500", /\b(heights?|upper|trough\w*|ridge\w*|shortwaves?|vort\w*|500|z500)\b/],
   ["mslp", /\b(pressure|mslp|slp|surface low|low|cyclone|deep\w*)\b/],
 ];
+
+const HELD = "gusts, snow, freezing rain and sleet, all precipitation, temperature at the ground, instability and severe thunderstorm potential; and aloft, " +
+  "925 mb wind, 850 mb temperature, 500 mb height, sea-level pressure and precipitable water";
 
 const PLACES = {
   "new york city": [40.7, -74.0], "new york": [40.7, -74.0], "nyc": [40.7, -74.0], "long island": [40.8, -73.0],
@@ -89,23 +98,25 @@ function read(text, last, leads, cycle) {
   }
 
   // Whichever variable is named first is taken as the subject.
-  const named = VARIABLES.map(([key, rule]) => [key, s.search(rule)]).filter(v => v[1] >= 0).sort((a, b) => a[1] - b[1]);
+  // "Wind gusts", "wind shear" and "temperature at the ground" name the narrower thing, though the wider word comes first.
+  const has = key => VARIABLES.find(v => v[0] === key)[1].test(s), wider = new Set();
+  if (!/\b925\b/.test(s) && (has("gust") || has("severe"))) wider.add("wind925");
+  if (!/\b850\b/.test(s) && has("t2m")) wider.add("t850");
+  const named = VARIABLES.filter(v => !wider.has(v[0])).map(([key, rule]) => [key, s.search(rule)]).filter(v => v[1] >= 0).sort((a, b) => a[1] - b[1]);
   if (named.length) {
     const before = named.filter(v => v[1] === named[0][1]);
     q.field = before[0][0]; changed = true;
-    if (/\bsnow/.test(s) && q.field === "precip") q.notes.push("This is liquid precipitation; it does not separate snow from rain.");
-    if (/\bgust/.test(s) && q.field === "wind925") q.notes.push("This is the wind at 925 mb. How much of it mixes down is a separate, local question: see the Wind mixing map, and tap a place there for its profile.");
-  } else if (/\b(fog|visib\w*|ceiling|cloud\w*|surge|waves?|flood\w*|cape|thunder\w*|tornado\w*|ice|sleet)\b/.test(s)) {
-    return {problem: "This page does not hold that variable. It has precipitation, 925 mb wind, sea-level pressure, 850 mb temperature, 500 mb height and precipitable water."};
+  } else if (/\b(fog|visib\w*|ceiling|cloud\w*|surge|waves?|flood\w*)\b/.test(s)) {
+    return {problem: "This page does not hold that variable. It has " + HELD + "."};
   }
 
   if (!changed) return {problem: "I couldn’t find a variable, place or time in that. Try “What drives the uncertainty in rain near Boston at 48 hours?”"};
-  if (!q.field) return {problem: "Which variable? Precipitation, 925 mb wind, sea-level pressure, 850 mb temperature, 500 mb height or precipitable water.", keep: q};
+  if (!q.field) return {problem: "Which variable? This page has " + HELD + ".", keep: q};
   if (q.lat === undefined) return {problem: "Where? Name a city, tap the map, or give a latitude and longitude.", keep: q};
   if (!q.lead) return {problem: "At what time? For example “at 48 hours” or “Thursday 12Z”.", keep: q};
   return q;
 }
 
-const api = {read, PLACES};
+const api = {read, PLACES, HELD};
 if (typeof module !== "undefined") module.exports = api; else root.Questions = api;
 })(this);

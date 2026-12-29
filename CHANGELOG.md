@@ -31,3 +31,4 @@ The branches of #1 to #9 hold nothing that is missing from `main`.
 | [#25](https://github.com/krober10nd/SynopticCharts/pull/25) | `airport-air` | Radar: airport readings correct the air near the ground; a chance of ice in place of yes or no |
 | [#26](https://github.com/krober10nd/SynopticCharts/pull/26) | `chart-derivations` | A full document behind "Remind me" for each of the seven maps: derivation, meaning, worked example and limits |
 | [#27](https://github.com/krober10nd/SynopticCharts/pull/27) | `severe-storms` | Severe thunderstorm map: instability, shear, helicity and inhibition; words for the day at a place; rules for scoring it |
+| [#28](https://github.com/krober10nd/SynopticCharts/pull/28) | `ask-hazards` | Ask what drives the uncertainty in gusts, snow, ice, temperature at the ground and severe thunderstorms |

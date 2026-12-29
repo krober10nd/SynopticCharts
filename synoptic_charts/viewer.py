@@ -225,7 +225,7 @@ def _severe_panel(explanation: Explanation, sheet: Sheet) -> dict:
                 + " These are ingredients. How often they lead to severe storms has not been scored yet.",
         empty="Instability and shear do not overlap enough anywhere on this chart",
         examples=[_example(e, n, outline=_outline(explanation, np.where(storms.cape >= SOME_CAPE, storms.potential, 0), e, 0.5),
-                           ask=f"What drives the uncertainty in precipitation at {abs(e.lat):.1f}N {abs(e.lon):.1f}W at {explanation.lead_time} hours?"
+                           ask=f"What drives the uncertainty in severe thunderstorm potential at {abs(e.lat):.1f}N {abs(e.lon):.1f}W at {explanation.lead_time} hours?"
                            if e.lat > 0 > e.lon and explanation.lead_time else "")
                   for n, e in enumerate(explanation.severe_examples, 1)],
         cue=REMINDERS["severe"].cue, reminder=_card("severe"),

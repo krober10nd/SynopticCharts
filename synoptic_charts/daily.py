@@ -332,7 +332,8 @@ LABELS = {
 }
 WET = {"ice", "storm", "snow", "downpour", "rain"}
 PARTS = {"vorticity advection": "cyclonic vorticity advection increasing with height", "temperature advection": "warm advection"}
-ASK = {"wind": "925 mb wind", "cold": "850 mb temperature", "hot": "850 mb temperature"}
+ASK = {"wind": "gusts at the ground", "cold": "temperature at the ground", "hot": "temperature at the ground", "snow": "snow",
+       "ice": "freezing rain", "storm": "instability"}
 TREND = {"wind": "wind10", "cold": "t2m", "hot": "t2m"}
 
 
@@ -468,7 +469,7 @@ def describe(day: Day, units: Units) -> dict:
     if key.lead > 72 and day.icons[0]:
         said.append("This far ahead the details will change; see how it moved from run to run.")
     return {"text": " ".join(s for s in said if s), "lead": key.lead, "panel": panel,
-            "ask": ASK.get(icon, "precipitation" if icon in WET else "sea-level pressure"),
+            "ask": "severe thunderstorm potential" if icon == "storm" and severe else ASK.get(icon, "precipitation" if icon in WET else "sea-level pressure"),
             "trend": TREND.get(icon, "precip" if icon in WET else "t2m")}
 
 

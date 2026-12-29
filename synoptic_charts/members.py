@@ -45,17 +45,20 @@ def url(cycle: datetime, lead: int, member: str) -> str:
             + f"&subregion=&toplat={north:g}&leftlon={west % 360:g}&rightlon={east % 360:g}&bottomlat={south:g}")
 
 
-def derive(found: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
-    """What people would meet over 6 hours, from one member's fields."""
-    wind = np.hypot(found["10u"], found["10v"]) * KNOTS
-    # How the time with precipitation was shared between the kinds.
-    kinds = {"snow": found["csnow"], "ice": found["cicep"] + found["cfrzr"], "rain": found["crain"]}
+def share_kinds(amount, snow, ice, rain, freezing) -> Dict[str, np.ndarray]:
+    """Split precipitation by the share of the time that the model had each kind."""
+    kinds = {"snow": snow, "ice": ice, "rain": rain}
     total = sum(kinds.values())
-    freezing = found["tmax"] < 273.15
     share = {k: np.where(total > 0, v / np.where(total > 0, total, 1), 0) for k, v in kinds.items()}
     share["snow"] = np.where(total > 0, share["snow"], freezing)  # a trace may have no kind
     share["rain"] = np.where(total > 0, share["rain"], ~freezing)
-    out = {k: found["tp"] * s for k, s in share.items()}
+    return {k: amount * s for k, s in share.items()}
+
+
+def derive(found: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
+    """What people would meet over 6 hours, from one member's fields."""
+    wind = np.hypot(found["10u"], found["10v"]) * KNOTS
+    out = share_kinds(found["tp"], found["csnow"], found["cicep"] + found["cfrzr"], found["crain"], found["tmax"] < 273.15)
     out["gust"] = np.maximum(found["gust"] * KNOTS, wind)
     out["cold"] = feels_like(found["tmin"] - 273.15, wind, found["2r"])
     out["hot"] = feels_like(found["tmax"] - 273.15, wind, found["2r"])
