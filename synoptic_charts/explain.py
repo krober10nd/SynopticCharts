@@ -20,7 +20,7 @@ from .dynamics import (
     vorticity_advection,
 )
 from .dynamics.sphere import EARTH_RADIUS_M
-from .mixing import KNOTS, LEVELS, OBSERVED_ABOVE, OBSERVED_BELOW, TESTED_JET_KT, Columns, Mixed, make_columns, mix, saturation_vapor_pressure
+from .mixing import KNOTS, LEVELS, OBSERVED_ABOVE, OBSERVED_BELOW, TESTED_JET_KT, Columns, Mixed, make_columns, mix, relative_humidity, saturation_vapor_pressure
 from .severe import SOME_CAPE, SOME_POTENTIAL, Storms, describe_storms, storms_from
 
 logger = logging.getLogger("synoptic_charts.explain")
@@ -138,6 +138,15 @@ class Surface:
 
 
 @dataclass
+class Ground:
+    """What people meet, over the whole map."""
+
+    temperature: np.ndarray  # 2 m, degrees Celsius
+    snow: Optional[np.ndarray] = None  # mm as liquid, over the same hours as the surface map's precipitation
+    ice: Optional[np.ndarray] = None  # freezing rain and sleet, mm
+
+
+@dataclass
 class Explanation:
     model: str
     cycle: datetime
@@ -151,6 +160,7 @@ class Explanation:
     mixing_examples: List[Example] = field(default_factory=list)
     storms: Optional[Storms] = None  # ingredients for severe thunderstorms
     severe_examples: List[Example] = field(default_factory=list)
+    ground: Optional[Ground] = None
     coarse_levels: bool = False
 
     @property
@@ -423,6 +433,23 @@ def fetch_columns(downloader, model: str, crop: Callable) -> Optional[Columns]:
     return make_columns(lat, lon, levels, *(crop(profile[n])[0] for n in ("height", "temperature", "q", "u", "v")), surface)
 
 
+def find_ground(time, levels) -> Ground:
+    """Temperature, and how much of the precipitation is snow or ice, from one downloaded time."""
+    from .below import FREEZING_KIND, SLEET_KIND, SNOW_KIND, examine, kinds, make_air
+
+    kelvin, rain = np.asarray(time.near["temperature"], dtype=float), time.precipitation
+    if rain is None:
+        return Ground(kelvin - 273.15)
+    snow, ice = np.zeros(kelvin.shape), np.zeros(kelvin.shape)
+    wet = np.nan_to_num(rain) >= 0.1
+    if wet.any():  # the profile is followed down only where something falls
+        t, q = (np.stack([time.aloft[(n, p)][wet] for p in levels]) for n in ("temperature", "q"))
+        humidity = relative_humidity(q, t, np.asarray(levels, dtype=float)[:, None])
+        kind = kinds(examine(make_air(levels, t, humidity, time.near["pressure"][wet] / 100, kelvin[wet], time.near["q"][wet])))
+        snow[wet], ice[wet] = np.where(kind == SNOW_KIND, rain[wet], 0), np.where((kind == FREEZING_KIND) | (kind == SLEET_KIND), rain[wet], 0)
+    return Ground(kelvin - 273.15, snow, ice)
+
+
 def explain_time(time, region: dict, model: str, cycle: datetime, lead_time: int) -> Explanation:
     """Explain one downloaded time (``data.fields.TimeFields``)."""
     fields = {key: time.aloft[key] for key in FIELDS + [("height", 1000)] if key[1] is not None}
@@ -440,6 +467,7 @@ def explain_time(time, region: dict, model: str, cycle: datetime, lead_time: int
         return explanation
     profile = (np.stack([time.aloft[(n, p)] for p in levels]) for n in names)
     add_mixing(explanation, make_columns(time.lat, time.lon, levels, *profile, time.near), model == "ECMWF")
+    explanation.ground = find_ground(time, levels)
     explanation.storms = storms_from(time, explanation.columns, model)
     if explanation.storms is None:
         logger.warning(f"No severe thunderstorm map; {model} lacks instability or wind aloft")

@@ -577,6 +577,63 @@ def member_counts(library: Library, cycle: str, lat: float, lon: float) -> dict:
     return out
 
 
+def discussion_runs(library: Library, now: Optional[datetime] = None):
+    """The runs that a discussion can be read against: the latest of each model, and those before."""
+    from .discussion.evidence import Runs
+
+    now = now or datetime.now(timezone.utc).replace(tzinfo=None)
+
+    def ready(key: str) -> Optional[str]:
+        return str(library.path(key)) if library.state(key) == "ready" else None
+
+    # A run counts from its first finished time, so a new one takes over as it is prepared.
+    cycles = {m: [c for c in recent_cycles(m, now, 1 + EARLIER_RUNS + 1) if any(ready(f"{m.lower()}-{c:%Y%m%d%H}-{t}") for t in lead_times(m))] for m in MODELS}
+    return Runs(ready, cycles, {m: lead_times(m) for m in MODELS})
+
+
+def newest_members(library: Library):
+    """The ensemble of the newest Ask page, or None."""
+    from .discussion.evidence import load_members
+
+    done = sorted((k for k in library.done if k.startswith("ask-")), reverse=True)
+    for key in done:
+        path = library.path(key)
+        try:
+            return load_members(str(path), path.stat().st_mtime)
+        except (OSError, ValueError, KeyError) as error:  # removed meanwhile, or made by hand
+            logger.info(f"{key}: {error}")
+    return None
+
+
+def discussion_evidence(library: Library, desk, query: Dict[str, str]) -> dict:
+    """What goes with one sentence of a discussion."""
+    from .discussion.desk import office_area
+    from .discussion.evidence import find_evidence
+
+    code = read_office(query)
+    key, _, passages = desk.get(code)
+    if key != query.get("id"):
+        raise InvalidParameterError("There is a newer discussion. Check for it above the text.")
+    number = query.get("passage", "")
+    if not number.isdigit() or int(number) >= len(passages) or query.get("subject") not in passages[int(number)].subjects:
+        raise InvalidParameterError("There is no such sentence")
+    runs, passage = discussion_runs(library), passages[int(number)]
+    found = find_evidence(passage, query["subject"], office_area(code), runs, newest_members(library), query.get("units") == "metric")
+    # Within reach of the charts, but not made yet.
+    reach = max((c[0] for c in runs.cycles.values() if c), default=datetime.now(timezone.utc).replace(tzinfo=None)) + timedelta(hours=MAX_LEAD)
+    found["waiting"] = found["chart"] is None and passage.start < reach
+    found["beyond"] = passage.start >= reach
+    return found
+
+
+def read_office(query: Dict[str, str]) -> str:
+    from .discussion import offices
+
+    if query.get("office") not in offices():
+        raise InvalidParameterError("Unknown office")
+    return query["office"]
+
+
 @lru_cache(maxsize=1)
 def towns() -> bytes:
     """Every town that can be named when zoomed in, best known first, as gzipped JSON."""
@@ -589,8 +646,8 @@ def towns() -> bytes:
     return gzip.compress(json.dumps(found, ensure_ascii=False).encode("utf-8"), mtime=0)
 
 
-def make_handler(library: Library, radar: Optional[RadarDesk] = None, tropics: Optional[TropicsDesk] = None):
-    """Request handler bound to a library, to the radar and to the tropical cyclones."""
+def make_handler(library: Library, radar: Optional[RadarDesk] = None, tropics: Optional[TropicsDesk] = None, discussions=None):
+    """Request handler bound to a library, to the radar, to the tropical cyclones and to the forecast discussions."""
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "SynopticCharts"
@@ -633,6 +690,8 @@ def make_handler(library: Library, radar: Optional[RadarDesk] = None, tropics: O
                 self._answer(url.path, query)
             except InvalidParameterError as error:
                 self._json({"message": str(error)}, 400)
+            except LookupError as error:
+                self._json({"message": str(error)}, 404)
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the reader moved on
             except Exception as error:
@@ -688,6 +747,25 @@ def make_handler(library: Library, radar: Optional[RadarDesk] = None, tropics: O
                     self._send(body, "application/json", packed=bool(code))
                 else:
                     self._json({"message": "There is no such storm now"}, 404)
+            elif path == "/discussion" and discussions:
+                from .discussion.desk import render_page
+
+                self._send(render_page().encode(), "text/html; charset=utf-8")
+            elif path == "/discussion/offices" and discussions:
+                self._json(discussions.latest())
+            elif path == "/discussion/text" and discussions:
+                from .discussion.desk import for_page
+
+                code = read_office(query)
+                try:
+                    self._json(for_page(code, *discussions.get(code)))
+                except LookupError:
+                    raise
+                except Exception as error:
+                    logger.info(f"Discussion of {code}: {error}")
+                    self._json({"message": "The National Weather Service could not be reached. Try again in a minute."}, 502)
+            elif path == "/discussion/evidence" and discussions:
+                self._json(discussion_evidence(library, discussions, query))
             elif path == "/official":
                 from .official import warnings_at
 
@@ -761,7 +839,9 @@ def run(port: int = DEFAULT_PORT, open_browser: bool = True, config: Optional[Co
         library = Library(config.cache_dir / "app" / __version__, config.cache_dir, executor, workers)
         radar = RadarDesk(config.cache_dir / "radar", config.cache_dir, executor)
         tropics = TropicsDesk(config.cache_dir / "tropics", config.cache_dir, executor)
-        server.RequestHandlerClass = make_handler(library, radar, tropics)
+        from .discussion.desk import Desk
+
+        server.RequestHandlerClass = make_handler(library, radar, tropics, Desk())
 
         def keep_ready():
             from . import past

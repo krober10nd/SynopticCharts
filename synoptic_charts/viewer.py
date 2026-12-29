@@ -30,6 +30,9 @@ GRADIENT = ["#37474f", "#84969e", "#cdd6da", "#f0efec", "#f0c4da", "#cc4a8e", "#
 PALETTES = {"ascent": VERTICAL, "q_vector": VERTICAL, "waves": VORTICITY, "frontogenesis": GRADIENT}
 BINS = 20
 SEQUENTIAL = ["#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
+FLAKES = ["#dcd7f3", "#a99bdf", "#7565c4", "#4a3a9c", "#2a1c6b"]
+GLAZE = ["#f7cfe3", "#ec8fbb", "#d1498f", "#961f62", "#560b36"]
+WARMTH = ["#3b1a78", "#2a5fc4", "#6fb1ee", "#d3e9fb", "#fdf3cf", "#f6c453", "#e2702c", "#a3190f", "#4f0710"]
 STORM = ["#fbe7b0", "#f6c453", "#e8853b", "#c22a2a", "#6d1247"]
 
 
@@ -152,13 +155,23 @@ def _surface_panel(explanation: Explanation, sheet: Sheet) -> dict:
     levels = [0.25, 1, 2.5, 5, 10, 15, 25, 40]
     period = (f"Color: precipitation over the last {surface.hours} hours. " if surface.hours
               else "No precipitation field at this time. ")
+    fields = {"rain": np.zeros(surface.mslp.shape) if rain is None else rain, "mslp": surface.mslp, "thickness": surface.thickness}
+    views, ground = [{"name": "Precipitation", "field": "rain"}], explanation.ground
+    if ground is not None:
+        for name, field, stops in (("Snow", "snow", FLAKES), ("Freezing rain and sleet", "ice", GLAZE)):
+            if getattr(ground, field) is not None:
+                fields[field] = getattr(ground, field)
+                views.append({"name": name, "field": field, **_scale([0.1, 0.25, 0.5, 1, 2.5, 5, 10, 15], "mm as liquid", stops)})
+        fields["temperature"] = ground.temperature
+        # Freezing falls between two colors, and the ends leave room for the extremes of the lower 48.
+        levels = [float(v) for v in range(-30, 46, 5)]
+        colors = shades(WARMTH[:4], 7) + shades(WARMTH[4:], len(levels) + 1 - 7)
+        views.append({"name": "Temperature", "field": "temperature", "units": "°C at 2 m", "levels": levels, "colors": colors, "low": "−30", "high": "45"})
     return _panel(
-        sheet, "Surface",
-        {"rain": np.zeros(surface.mslp.shape) if rain is None else rain, "mslp": surface.mslp, "thickness": surface.thickness},
-        [{"name": "Total", "field": "rain"}],
+        sheet, "Surface", fields, views,
         [Lines("thickness", 6, "#b3361d", 0.9, dashed=True, bold=540), Lines("mslp", 4, "#0b0b0b", 1.2)],
         units="mm", low="0.25", high="40", levels=levels, colors=["#f5f4f0"] + shades(SEQUENTIAL, len(levels)),
-        caption=period + "Solid lines: sea-level pressure (hPa). Dashed: 1000-500 mb thickness (dam), 540 in bold.",
+        caption=period + ("Snow and ice are the part of it that lands as such, by the wet-bulb profile. " if len(views) > 2 else "") + "Solid lines: sea-level pressure (hPa). Dashed: 1000-500 mb thickness (dam), 540 in bold.",
         empty="No closed centers on this chart",
         examples=[{"lat": lat, "lon": lon, "label": letter, "place": format_place(lat, lon),
                    "name": f"{names[letter]}, {pressure:.0f} hPa", "sentence": "", "elsewhere": "", "outline": []}

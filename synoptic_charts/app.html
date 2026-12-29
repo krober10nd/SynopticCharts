@@ -50,13 +50,13 @@ iframe { border:0; width:100%; height:100%; display:block; }
 #message { max-width:520px; margin:10vh auto; padding:0 16px; } #message p { margin:8px 0; } #message .soft { color:var(--soft); }
 #message progress { width:100%; accent-color:var(--blue); }
 [hidden] { display:none !important; }
-@media (max-width:700px) { html, body { height:auto; } body { min-height:100%; } iframe { height:1500px; } .time { grid-template-columns:auto 1fr; } .time.still { grid-template-columns:1fr; } #bar { grid-column:1 / -1; } }
+@media (max-width:700px) { html, body { height:auto; } body { min-height:100%; } iframe { height:1500px; } #discussionframe { height:100vh; height:100dvh; } .time { grid-template-columns:auto 1fr; } .time.still { grid-template-columns:1fr; } #bar { grid-column:1 / -1; } }
 </style>
 </head>
 <body>
 <header>
 <h1>SynopticCharts</h1>
-<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="radar" type="button">Radar</button><button id="tropics" type="button">Tropics</button><button id="trend" type="button">Trend</button><button id="ask" type="button">Ask</button></div>
+<div class="group" role="group" aria-label="View"><button id="maps" type="button">Maps</button><button id="discussion" type="button">Discussion</button><button id="radar" type="button">Radar</button><button id="tropics" type="button">Tropics</button><button id="trend" type="button">Trend</button><button id="ask" type="button">Ask</button></div>
 <label id="modelbox">Model<select id="model"></select></label>
 <label id="cyclebox">Run<select id="cycle"></select></label>
 <label id="regionbox">Region<select id="region"></select></label>
@@ -75,6 +75,7 @@ iframe { border:0; width:100%; height:100%; display:block; }
 <iframe id="frame" title="Maps" src="/view"></iframe>
 <iframe id="radarframe" title="Radar, and where it is going" hidden></iframe>
 <iframe id="tropicsframe" title="Tropical cyclones" hidden></iframe>
+<iframe id="discussionframe" title="Forecast discussions, beside the charts" hidden></iframe>
 <iframe id="askframe" title="Ask what drives the uncertainty" hidden></iframe>
 <iframe id="trendframe" title="Run to run" hidden></iframe>
 </div>
@@ -385,7 +386,7 @@ function soon() {
   settling = setTimeout(() => { if (view === "trend" && !dragging) showPage(); }, 400);
 }
 function tell(headline, detail, busy, retry) {
-  $("askframe").hidden = $("trendframe").hidden = $("radarframe").hidden = $("tropicsframe").hidden = true; $("message").hidden = false;
+  $("askframe").hidden = $("trendframe").hidden = $("radarframe").hidden = $("tropicsframe").hidden = $("discussionframe").hidden = true; $("message").hidden = false;
   $("headline").textContent = headline; $("detail").textContent = detail; $("busy").hidden = !busy; $("retry").hidden = !retry;
 }
 async function showPage() {
@@ -468,25 +469,44 @@ async function lookTropics() {
   if (mine === turn && view === "tropics") watching = setTimeout(lookTropics, next);
 }
 
+// ---- Forecast discussions: their own page, which asks for what it needs
+function lookDiscussion() {
+  const frame = $("discussionframe"), mine = ++turn;
+  if (!frame.getAttribute("src")) frame.src = "/discussion";
+  frame.hidden = false;
+  const begin = () => { if (mine !== turn || view !== "discussion") return; const w = frame.contentWindow; if (w && w.Discussion) w.Discussion.start(); else setTimeout(begin, 60); };
+  begin();
+}
+// Go from a sentence to its chart, or on to how that changed from run to run.
+function goTo(m, field) {
+  const next = {model: m.model, cycle: m.cycle};
+  view = "maps"; $("model").value = next.model; controls(); $("cycle").value = next.cycle;
+  if (m.region.region) { place = null; $("region").value = m.region.region; $("place").value = ""; $("clear").hidden = true; }
+  else { place = {name: m.name, lat: m.region.lat, lon: m.region.lon}; $("place").value = m.name; $("clear").hidden = false; $("radius").value = String(m.region.km); }
+  at = Math.max(0, times().indexOf(m.lead)); remember(); viewer().choose(m.panel);
+  open(field ? "trend" : "maps", field);
+}
+
 // ---- Choosing
-const VIEWS = ["maps", "radar", "tropics", "trend", "ask"];
+const VIEWS = ["maps", "discussion", "radar", "tropics", "trend", "ask"];
 function controls() {
-  const ensemble = view === "ask", tropics = view === "tropics";
+  const ensemble = view === "ask", tropics = view === "tropics" || view === "discussion";
   for (const v of VIEWS) $(v).setAttribute("aria-pressed", v === view);
   $("placebox").hidden = ensemble || tropics; $("timebox").hidden = ensemble || tropics || view === "radar"; $("cyclebox").hidden = tropics || view === "radar";
   $("modelbox").hidden = $("play").hidden = view !== "maps"; $("timebox").classList.toggle("still", view !== "maps");
   $("regionbox").hidden = ensemble || tropics || !!place; $("radiusbox").hidden = ensemble || tropics || !place;
-  fill($("cycle"), options.cycles[{maps: $("model").value, radar: $("model").value, tropics: $("model").value, trend: "GFS", ask: "GEFS"}[view]].map(c => [c, day(start(c))]), $("cycle").value);
+  fill($("cycle"), options.cycles[{maps: $("model").value, radar: $("model").value, tropics: $("model").value, discussion: $("model").value, trend: "GFS", ask: "GEFS"}[view]].map(c => [c, day(start(c))]), $("cycle").value);
 }
 // Keep the valid time wherever the new choice has it.
 const nearest = (t = when.last) => times().reduce((best, _, i) => Math.abs(when(i) - t) < Math.abs(when(best) - t) ? i : best, 0);
 function open(next, field) {
   variable = field || "";
   stop(); turn++; view = next; controls(); at = nearest();
-  $("frame").hidden = view !== "maps"; $("radarframe").hidden = $("tropicsframe").hidden = $("askframe").hidden = $("trendframe").hidden = $("message").hidden = true;
+  $("frame").hidden = view !== "maps"; $("discussionframe").hidden = $("radarframe").hidden = $("tropicsframe").hidden = $("askframe").hidden = $("trendframe").hidden = $("message").hidden = true;
   if (view === "radar") lookRadar(); else quietRadar();
   if (view === "tropics") lookTropics(); else quietTropics();
-  if (view === "ask") showPage(); else if (view !== "radar" && view !== "tropics") { drawBar(); show(); want(); }
+  if (view === "discussion") lookDiscussion();
+  if (view === "ask") showPage(); else if (view !== "radar" && view !== "tropics" && view !== "discussion") { drawBar(); show(); want(); }
   showDays();
 }
 for (const v of VIEWS) $(v).onclick = () => open(v);
@@ -552,6 +572,10 @@ window.addEventListener("message", event => {
     if (typeof event.data.ask === "string") {
       inquire(event.data.ask);
     }
+  }
+  if (event.source === $("discussionframe").contentWindow) {
+    if (event.data.maps) goTo(event.data.maps, event.data.trend);
+    if (typeof event.data.ask === "string") { question = event.data.ask; view = "ask"; controls(); if (options.cycles.GEFS.includes(event.data.cycle)) $("cycle").value = event.data.cycle; open("ask"); }
   }
   if (event.source === $("askframe").contentWindow && event.data.ready) send();
 });

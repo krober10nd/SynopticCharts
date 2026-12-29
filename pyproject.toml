@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "synoptic-charts"
-version = "0.3.0"
+version = "0.3.1"
 description = "Lightweight Python package for creating synoptic meteorological charts from model data"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -60,7 +60,7 @@ Documentation = "https://github.com/krober10nd/SynopticCharts#readme"
 include = ["synoptic_charts*"]
 
 [tool.setuptools.package-data]
-synoptic_charts = ["*.html", "*.js", "places/*.json", "places/*.gz", "base/*.gz", "base/*.npz", "archive/*.npz", "theory/*.html"]
+synoptic_charts = ["*.html", "*.js", "places/*.json", "places/*.gz", "base/*.gz", "base/*.npz", "archive/*.npz", "theory/*.html", "discussion/*.json", "discussion/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,40 @@
+000
+FXUS64 KOUN 061930
+AFDOUN
+
+Area Forecast Discussion
+National Weather Service Norman OK
+230 PM CDT Wed May 6 2026
+
+(Made up for the tests, in the older form still used by many offices.)
+
+.NEAR TERM...
+(This afternoon through tonight)
+
+A dryline will sharpen near the Texas Panhandle this afternoon. MLCAPE of 2500 to 3500
+J/kg and effective shear of 50 to 60 kt will support supercells with very large hail.
+The cap should hold until 22Z. Strong forcing for ascent ahead of the shortwave trough
+over the Four Corners arrives by early evening.
+
+A low-level jet of 50 kt develops after dark, and storm-relative helicity climbs above
+300 m2/s2. Damaging wind gusts to 75 mph are possible.
+
+.SHORT TERM...(Thursday)
+
+A cold front moves through Thursday morning. Frontogenesis at 850 mb may keep a band of
+rain north of it, with 1 to 2 inches of rain. Highs will only reach the 60s.
+
+.LONG TERM...(Friday through Wednesday)
+
+High pressure builds in from the Great Lakes. Low confidence in the pattern next week,
+as models differ on the depth of the next trough.
+
+&&
+
+.OUN WATCHES/WARNINGS/ADVISORIES...
+OK...None.
+TX...None.
+
+&&
+
+$$
