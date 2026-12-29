@@ -1,0 +1,45 @@
+
+Area Forecast Discussion
+National Weather Service Cheyenne WY
+421 AM MST Tue Dec 29 2026
+
+.SHORT TERM /THROUGH WEDNESDAY NIGHT/...
+Issued at 100 AM MST Tue Dec 29 2026
+
+Short term forecast remains largely uneventful, with mild and
+notably warmer than average temperatures expected alongside
+windy conditions for our usual wind prone locations and a weak
+chance of high elevation snow. For today under a ridge of high
+pressure, there's very little to report on in regards to
+sensible weather concerns. It will be a mild day with highs 3 to
+8 degrees above average with a deck of high clouds over the
+region and generally light winds. A deep upper level system will
+eject shortwave activity across the region tonight into
+Wednesday morning, but this will be a mostly benign system with
+just a modest increase in winds, primarily for our wind prones,
+during the nighttime hours.
+
+&&
+
+.LONG TERM /THURSDAY THROUGH MONDAY/...
+Issued at 1242 PM MST Mon Dec 28 2026
+
+Confidence is fairly high that we will see some sort of change in
+the weather for Sunday, but exactly what this will be is still very
+uncertain. A powerful Pacific trough is expected to finally break
+through and swing across the Rockies headed eastward this weekend.
+Nearly all ensemble members send 700-mb temperatures dropping
+quickly into Sunday with increasing north to northwest winds over
+the High Plains. The cold air with this system will not be all that
+significant, with 700-mb temperatures only dropping to around -5 to -
+8C or so. This should be enough to keep highs in the 30s, if not
+below freezing on Sunday. While all ensemble members are at least
+breezy over the plains Sunday, there is some uncertainty on how
+strong the winds might get. LREF median 700-mb winds are around 45
+to 50 knots but with a fairly large inter-quartile range. The least
+confident part of this system is, as usual, the precipitation
+potential.
+
+&&
+
+$$

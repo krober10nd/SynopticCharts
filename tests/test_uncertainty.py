@@ -117,6 +117,15 @@ def test_underground_points_are_left_out():
     assert np.isfinite(block("z500@0", "mean")[i, j])
 
 
+@needs_node
+def test_words_that_begin_like_a_day_are_not_days():
+    storms, sunny, month = read("thunderstorms near Houston", "Is it sunny and warm in Miami at 24 hours?", "rain in Montgomery at 24 hours")
+    assert storms["keep"]["field"] == "cape" and "lead" not in storms["keep"] and "time" in storms["problem"]
+    assert sunny["lead"] == 24 and "Montgomery" in month["problem"]
+    named = read("rain in Boston Thurs", "rain in Boston on Wednesday", "rain in Boston tues", "thunderstorms in Boston on Thursday")
+    assert [q["lead"] for q in named] == [48, 36, 12, 48] and named[-1]["field"] == "cape"
+
+
 READ = f"""
 const Q = require({json.dumps(str(PACKAGE / 'questions.js'))});
 const start = Date.UTC(2026, 11, 22), leads = [0, 12, 24, 36, 48];

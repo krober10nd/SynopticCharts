@@ -1,0 +1,42 @@
+
+AREA FORECAST DISCUSSION...UPDATED
+National Weather Service Jackson KY
+700 AM EST Tue Dec 29 2026
+
+.UPDATE...
+Issued at 640 AM EST TUE DEC 29 2026
+
+No significant changes were made to the forecast with mainly just
+the inclusion of the latest obs and trends for the T/Td/Sky grids.
+These minor adjustments have been sent to the NDFD and web servers
+along with a freshening of the zones.
+
+&&
+
+.LONG TERM...(Wednesday night through Monday)
+Issued at 548 AM EST Tue Dec 29 2026
+
+While this system's post-frontal northerly surface flow will likely
+make for a cool and cloudy start to the weekend on Saturday, a
+noticeable warming trend is forecast to kick off on Sunday. By then,
+the previous ridging in the Great Plains will have amplified into an
+anamolously-strong, full-latitude feature. The ridge axis is
+resolved all the way from the subtropics in Mexico to the Hudson Bay
+in Canada on Sunday morning, and it is poised to steadily propagate
+into the Ohio River Valley early next week. Expect drier weather and
+highs in the upper 40s/near 50 in Eastern Kentucky on Sunday, when
+the CWA will be positioned on the downstream side of the ridge axis.
+Once the feature propagates further to the east on Monday, the flow
+aloft will switch to a more southerly/southwesterly orientation,
+setting up an efficient warm air advection regime. Highs should
+accordingly climb into the 50s area wide on Monday, despite
+increasing cloud cover. With that warm air advection comes
+increasingly effective moisture return, although low level flow
+looks downsloped (out of the southeast) early next week. So, while
+the approach of a deeper/better defined shortwave is expected to
+yield increasing rain chances on Monday, mesoscale drying should
+undercut this system's QPF.
+
+&&
+
+$$

@@ -78,16 +78,22 @@ UNSURE = re.compile(r"uncertain\w*|confidence|differ\w*|disagree\w*|spread|depen
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 _DAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tonight|tomorrow|christmas eve|christmas day|christmas|new year.?s eve|new year.?s day"
 _PART = r"early morning|pre-?dawn|daybreak|sunrise|morning|midday|noon|afternoon|evening|night|overnight|midnight"
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+# In capitals only, so that "may 10" of "winds may 10 to 15" is no date.
+_MONTH = r"(?-i:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
 _WHEN = re.compile(
     rf"(?:\b(?P<zfrom>\d{{2}})(?:00)?z? ?- ?)?(?P<zulu>\b\d{{2}}(?:00)?z)(?!\s*(?:guidance|runs?|models?|gfs|nam|ecmwf|euro|hrrr|rap|href|refs|ensembles?|soundings?|data|cycles?|tafs?|bufkit|upper))(?:\s+(?P<zday>{_DAY}))?"
     rf"|(?P<half>latter|second|first|last) (?:half|part) of (?:the |this |next |upcoming )*(?P<halfof>weekend|week|work week)"
-    rf"|(?:\b(?P<end>end of the (?:work ?)?week|rest of the week|remainder of the week|midweek|mid-week|late (?:this )?week|early next week|late next week|next week(?!end)|next weekend|(?:this |the |upcoming |coming )*weekend))"
+    rf"|\b(?P<month>{_MONTH})\.? (?P<date>\d{{1,2}})(?:st|nd|rd|th)?(?:\s*(?:-|–|to|through)\s*(?P<last>\d{{1,2}})(?:st|nd|rd|th)?)?(?![\d%/]| ?percent)"
+    rf"|(?:\b(?P<end>end of the (?:work ?)?week|(?:rest|remainder) of (?:the|this) (?:work ?)?week|midweek|mid-week|later? (?:this )?week|early next week|late next week|next week(?!end)|next weekend|(?:this |the |upcoming |coming )*weekend"
+    rf"|(?:this |the |upcoming |coming )*work ?week|(?<!earlier )(?:this|(?:the )?(?:upcoming|coming)) week))\b"
     rf"|(?:\b(?P<mod>early|late|mid|next|midday) (?:next )?)?\b(?P<day>{_DAY})\b(?:\s*(?:,\s*)?(?P<pmod>early|late|mid to late|mid|early to mid)?\s*(?P<part>{_PART}))?"
-    rf"|\bthis (?P<thismod>early |late )?(?P<this>morning|afternoon|evening)s?\b"
+    rf"|\b(?:(?P<before>early|later?) )?this (?P<thismod>early |late )?(?P<this>morning|afternoon|evening)s?\b"
     rf"|\b(?P<alone>overnight|this hour|currently(?! (?:in the|forecast|expected))|at this time|right now|next (?P<few>\d|few|several|couple)(?:-\d)?(?: of)? hours|(?:the )?(?:mid to late |early |late |mid )?(?:morning|afternoon|evening|overnight)(?=(?: to| hours|,| and| into| before|\.)))\b", re.I)
 _HOURS = {"early morning": (0, 9), "predawn": (3, 7), "pre-dawn": (3, 7), "daybreak": (5, 9), "sunrise": (5, 9), "morning": (6, 12), "midday": (10, 14), "noon": (11, 13),
           "afternoon": (12, 18), "evening": (18, 24), "night": (18, 30), "overnight": (24, 30), "midnight": (23, 25)}
-_PAST = re.compile(r"\b(?:has|have) (?:come to an end|ended|been|moved|pushed|seen|cleared)|\bpushed (?:through|east|south)|\blatest radar|\bradar (?:shows|continues)|\bcurrently\b(?! (?:forecast|expected|expecting|anticipat|have|in the forecast))|\bobserved\b|\bsatellite\b", re.I)
+# "Models have been showing" and "a watch has been issued" are about what is to come.
+_PAST = re.compile(r"\b(?:has|have) (?:come to an end|ended|been(?! (?:\w+ly )?(?:show|trend|hint|indicat|suggest|advertis|consistent|in \w* ?agreement|issued|posted|added|extended|expanded|upgraded|raised|lowered|increased|adjusted|introduced|included))|moved|pushed|seen|cleared)|\bpushed (?:through|east|south)|\blatest radar|\bradar (?:shows|continues)|\bcurrently\b(?! (?:forecast|expected|expecting|anticipat|have|in the forecast))|\bobserved\b|\bsatellite\b", re.I)
 
 
 @dataclass
@@ -156,6 +162,10 @@ def _one(m: re.Match, ref: datetime, offset: int) -> Tuple[datetime, datetime]:
         if w == "next week":
             return _hours(week, 0, 120)
         this = week - timedelta(days=7)
+        if w.endswith(("workweek", "work week")) and not w.startswith(("rest", "remainder", "end")):
+            return _hours(week, 0, 120) if ref.weekday() > 4 else (ref, this + timedelta(days=5))
+        if w.endswith(("this week", "coming week")) and not w.startswith(("rest", "remainder", "end", "late")):
+            return ref, this + timedelta(days=7)
         if w == "midweek":
             wednesday = _date("wednesday", ref)
             return _hours(wednesday, -12, 36)
@@ -173,8 +183,19 @@ def _one(m: re.Match, ref: datetime, offset: int) -> Tuple[datetime, datetime]:
             return max(ref, day + timedelta(hours=6)), day + timedelta(hours=18 if ref.hour < 17 else 24)
         return _hours(day, *{"early": (0, 10), "late": (15, 24), "mid": (9, 15), "midday": (10, 14)}.get(g["mod"] or "", (0, 24)))
     midnight = ref.replace(hour=0, minute=0, second=0, microsecond=0)
+    if g["month"]:
+        month, first = _MONTHS.index(g["month"][:3]) + 1, int(g["date"])
+        try:  # the nearest such date, whatever the year
+            day = min((datetime(ref.year + k, month, first) for k in (-1, 0, 1)), key=lambda d: abs(d - midnight))
+        except ValueError:  # "Feb 31"
+            return midnight - timedelta(days=30), midnight - timedelta(days=29)
+        days = int(g["last"]) - first if g["last"] else 0
+        return _hours(day, 0, 24 * (days + 1 if 0 <= days < 31 else 1))
     if g["this"]:
-        return _hours(midnight, *_narrow(*_HOURS[g["this"]], g["thismod"]))
+        mod = (g["before"] or g["thismod"] or "").strip().replace("later", "late")
+        if g["this"] == "morning" and mod == "early":  # before dawn too, which is when many are written
+            return _hours(midnight, *_HOURS["early morning"])
+        return _hours(midnight, *_narrow(*_HOURS[g["this"]], mod))
     words = g["alone"]
     if "hours" in words and words.startswith("next"):
         count = int(g["few"]) if g["few"].isdigit() else {"few": 4, "couple": 2, "several": 6}[g["few"]]
@@ -406,6 +427,9 @@ def link(discussion: Discussion) -> List[Passage]:
                 if past and said and said.start > ref + timedelta(hours=1):
                     said = None  # "pushed through late Monday" is the Monday gone by: the present shows what it left
                 if said:
+                    # "Continuing into next week" goes on from the time under discussion, if that is still ahead.
+                    if said.start <= ref and time.start < said.end and re.search(r"\binto\b", sentence, re.I) and time.start > ref:
+                        said.start = time.start
                     time = said
                 heading_leads = subjects and n == 0 and paragraph.heading and subjects[0] in own
                 now = [subjects[0], *(k for k in own if k != subjects[0])] if heading_leads else own or subjects

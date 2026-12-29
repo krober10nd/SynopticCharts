@@ -1,0 +1,394 @@
+{
+ "sentences": {
+  "AKQ-7d2823": {
+   "subjects": [],
+   "from": 0,
+   "to": 0,
+   "denied": false
+  },
+  "AKQ-904adf": {
+   "subjects": [
+    "low"
+   ],
+   "from": 0,
+   "to": 1,
+   "denied": false
+  },
+  "BOI-6fa73a": {
+   "subjects": [
+    "rain",
+    "temperature",
+    "front",
+    "advection"
+   ],
+   "from": 18,
+   "to": 23,
+   "denied": false
+  },
+  "BOI-9d01eb": {
+   "subjects": [
+    "snow",
+    "band"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "BOI-c8aab5": {
+   "subjects": [
+    "rain",
+    "wind",
+    "moisture",
+    "lift"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "BRO-606840": {
+   "subjects": [
+    "rain",
+    "cloud"
+   ],
+   "from": 0,
+   "to": 23,
+   "denied": true
+  },
+  "BRO-ddb6e4": {
+   "subjects": [
+    "temperature",
+    "wind",
+    "moisture",
+    "cloud"
+   ],
+   "from": 3,
+   "to": 3,
+   "denied": false
+  },
+  "CRP-795d6f": {
+   "subjects": [
+    "trough",
+    "low"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "CRP-ee75f5": {
+   "subjects": [
+    "wind",
+    "advection",
+    "front"
+   ],
+   "from": 16,
+   "to": 19,
+   "denied": false
+  },
+  "CYS-1467fa": {
+   "subjects": [
+    "snow",
+    "temperature",
+    "wind"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "CYS-e11dbf": {
+   "subjects": [
+    "trough",
+    "wind"
+   ],
+   "from": 3,
+   "to": 7,
+   "denied": false
+  },
+  "DLH-4cc888": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "DLH-775c72": {
+   "subjects": [
+    "cloud",
+    "temperature",
+    "snow",
+    "advection",
+    "moisture"
+   ],
+   "from": 16,
+   "to": 31,
+   "denied": false
+  },
+  "DLH-a67226": {
+   "subjects": [
+    "snow",
+    "temperature",
+    "front",
+    "ice",
+    "rain",
+    "advection",
+    "trough",
+    "wind"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "GID-25e235": {
+   "subjects": [
+    "snow",
+    "ice",
+    "front",
+    "band",
+    "advection",
+    "temperature"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "GJT-783de6": {
+   "subjects": [
+    "high",
+    "lift",
+    "temperature"
+   ],
+   "from": 1,
+   "to": 7,
+   "denied": false
+  },
+  "GJT-a3761f": {
+   "subjects": [
+    "snow",
+    "temperature",
+    "moisture",
+    "band"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "GSP-1b0321": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 16,
+   "to": 31,
+   "denied": false
+  },
+  "GSP-37f566": {
+   "subjects": [
+    "snow"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "GSP-954052": {
+   "subjects": [
+    "trough",
+    "lift"
+   ],
+   "from": 2,
+   "to": 2,
+   "denied": false
+  },
+  "GSP-b3518b": {
+   "subjects": [
+    "trough",
+    "jet"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "ILX-026196": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "ILX-6f876e": {
+   "subjects": [
+    "temperature",
+    "rain",
+    "snow",
+    "ice"
+   ],
+   "from": 20,
+   "to": 31,
+   "denied": false
+  },
+  "ILX-b2c1a8": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "JKL-84c24a": {
+   "subjects": [
+    "temperature",
+    "cloud"
+   ],
+   "from": 24,
+   "to": 24,
+   "denied": false
+  },
+  "JKL-d094b7": {
+   "subjects": [
+    "trough",
+    "advection",
+    "rain"
+   ],
+   "from": 24,
+   "to": 27,
+   "denied": false
+  },
+  "LOT-4282c6": {
+   "subjects": [
+    "temperature",
+    "cloud",
+    "trough"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "LOT-8476af": {
+   "subjects": [
+    "low",
+    "wind",
+    "rain",
+    "front"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false
+  },
+  "LOT-cad030": {
+   "subjects": [
+    "trough"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false
+  },
+  "LOX-8a2315": {
+   "subjects": [
+    "wind",
+    "snow",
+    "rain",
+    "low"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "LOX-9a4714": {
+   "subjects": [
+    "sea"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "LOX-cbbdb5": {
+   "subjects": [
+    "rain",
+    "snow",
+    "ice",
+    "front",
+    "thunder",
+    "river",
+    "severe",
+    "band"
+   ],
+   "from": 24,
+   "to": 31,
+   "denied": false
+  },
+  "MKX-14a432": {
+   "subjects": [
+    "cloud",
+    "wind",
+    "moisture"
+   ],
+   "from": 3,
+   "to": 5,
+   "denied": false
+  },
+  "MKX-671ce8": {
+   "subjects": [
+    "rain"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "PIH-284388": {
+   "subjects": [
+    "snow",
+    "temperature"
+   ],
+   "from": 5,
+   "to": 5,
+   "denied": false
+  },
+  "RAH-0a2565": {
+   "subjects": [
+    "rain"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "RAH-0c295d": {
+   "subjects": [
+    "lift",
+    "cloud",
+    "rain"
+   ],
+   "from": 24,
+   "to": 31,
+   "denied": true
+  },
+  "RAH-7e2f19": {
+   "subjects": [
+    "rain"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "RAH-a6774a": {
+   "subjects": [
+    "rain",
+    "snow",
+    "ice",
+    "cloud",
+    "advection"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false
+  },
+  "REV-8f29d9": {
+   "subjects": [
+    "snow",
+    "band"
+   ],
+   "from": 8,
+   "to": 12,
+   "denied": false
+  }
+ },
+ "questions": {}
+}

@@ -41,6 +41,8 @@ const PLACES = {
 };
 const NAMES = Object.keys(PLACES).sort((a, b) => b.length - a.length);
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+// A day in full or shortened, and nothing longer: not "thunderstorms", "sunny", "month" or "Montauk".
+const DAY = /\b(sun|mon|tue|wed|thu|fri|sat)(?:day|s|sday|nesday|rs?|rsday|urday)?s?\b/;
 
 // `last` is the previous question, so that "what about rain?" keeps the rest.
 // Returns {field, place, lat, lon, lead, from, notes} or {problem}.
@@ -63,7 +65,7 @@ function read(text, last, leads, cycle) {
       s = s.replace(name, " "); changed = true;
     } else {
       const other = text.match(/\b(?:at|near|in|over|around|for)\s+((?:[A-Z][a-z]+\s?)+)/);
-      if (other && !DAYS.includes(other[1].slice(0, 3).toLowerCase()))
+      if (other && !DAY.test(other[1].trim().toLowerCase()))
         return {problem: "I don’t have a location for “" + other[1].trim() + "”. Tap it on the map, or give a latitude and longitude such as 41.1N 72.0W."};
     }
   }
@@ -74,7 +76,7 @@ function read(text, last, leads, cycle) {
 
   const nearest = h => leads.reduce((a, b) => Math.abs(b - h) < Math.abs(a - h) ? b : a);
   const hours = s.match(/\bf(\d{2,3})\b|\b(?:hour|day)\s*(\d+)\b|\b(\d+)\s*-?\s*(h|hr|hrs|hours?|days?)\b/);
-  const day = s.match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/), clock = s.match(/\b(\d{1,2})(?:00)?\s*(?:z|utc)\b/);
+  const day = s.match(DAY), clock = s.match(/\b(\d{1,2})(?:00)?\s*(?:z|utc)\b/);
   let wanted = null;
   if (hours) {
     const n = +(hours[1] || hours[2] || hours[3]);

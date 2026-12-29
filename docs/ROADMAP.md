@@ -81,7 +81,10 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
 8. **Forecast discussion reader** (done). Every office's latest discussion, split into sections and sentences, each tied by
    rule to a chart, its hours, a place and a marked feature, with the change over the last runs and the spread of the members. Numbers in
    the text are set beside the models'. Later: true office boundaries; a chart of the upper jet and one of moisture, which discussions often speak of;
-   how the discussion itself changed since the one before; and a score of how often sentences are read rightly, judged by hand.
+   how the discussion itself changed since the one before; and a score of how often sentences are read rightly,
+   judged by hand. Begun as an experiment in evaluation/reading.py, which also compares the rules
+   with small language models: on the first 40 sentences the subject was right in 34 and the time in 9 of 21, and the rules for time have since been mended.
+   evaluation/discussions.py saves every discussion twice a week, as text to train a small model with.
 9. **Radar.** The latest echoes, carried ahead by their measured motion and the changing steering wind, and handed over to
    the HRRR out to 12 hours. Doubtful echoes fade. Scored on past dates with `evaluation/radar.py`: the blend beats both
    of its parts to 6 hours. Growth and decay are the main error left. What lands, and as what, comes from the air below the echoes

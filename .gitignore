@@ -7,3 +7,6 @@ __pycache__/
 
 # Packaging
 *.egg-info/
+
+# What each reader made of the test in evaluation/reading.py
+evaluation/reading/answers/
