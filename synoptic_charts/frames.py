@@ -13,7 +13,7 @@ from typing import Dict, Optional
 import numpy as np
 
 from .dynamics import Diagnostic, SphereGrid
-from .explain import SPECS, Explanation, Panel, Surface
+from .explain import SPECS, Explanation, Ground, Panel, Surface
 from .mixing import Columns, Mixed
 from .severe import Storms
 
@@ -51,7 +51,7 @@ def _arrays(e: Explanation) -> Dict[str, Optional[np.ndarray]]:
     if e.surface is not None:
         for name in ("mslp", "thickness", "precipitation"):
             out[f"surface/{name}"] = getattr(e.surface, name)
-    for group, source, skip in (("columns", e.columns, ("lat", "lon")), ("mixed", e.mixed, ()), ("storms", e.storms, ())):
+    for group, source, skip in (("columns", e.columns, ("lat", "lon")), ("mixed", e.mixed, ()), ("storms", e.storms, ()), ("ground", e.ground, ())):
         if source is not None:
             for f in dataclass_fields(source):
                 if f.name not in skip:
@@ -101,4 +101,5 @@ def load(path: Path) -> Explanation:
         columns, mixed = group(Columns, "columns", lat=lat, lon=lon), group(Mixed, "mixed")
     storms = group(Storms, "storms") if "storms/cape" in a else None
     return Explanation(about["model"], datetime.fromisoformat(about["cycle"]), about["lead"], DISPLAY,
-                       SphereGrid(lat, lon), panels, surface, columns, mixed, storms=storms, coarse_levels=about["coarse"])
+                       SphereGrid(lat, lon), panels, surface, columns, mixed, storms=storms,
+                       ground=group(Ground, "ground") if "ground/temperature" in a else None, coarse_levels=about["coarse"])

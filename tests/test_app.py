@@ -271,7 +271,7 @@ def test_opening_page_and_choices(server):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")
-@pytest.mark.parametrize("page", ["app.html", "viewer.html", "trend.html", "ask.html", "radar.html", "tropics.html"])
+@pytest.mark.parametrize("page", ["app.html", "viewer.html", "trend.html", "ask.html", "radar.html", "tropics.html", "discussion/discussion.html"])
 def test_page_scripts_can_be_read(page, tmp_path):
     """One name used twice stops a whole page from working."""
     text = (Path(application.__file__).parent / page).read_text(encoding="utf-8")

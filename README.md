@@ -29,8 +29,8 @@ It prepares the latest run of each model first, then the three runs before, and 
 far it has got. You can use any time as soon as its part of the time bar turns blue. What
 you are looking at always goes first.
 
-**It downloads a lot:** about 1.9 GB for the latest runs, 3.8 GB for the three before, and
-1.9 GB more each time new runs come out while it is open. *Pause* stops it from preparing
+**It downloads a lot:** about 2.5 GB for the latest runs, 3.8 GB for the three before, and
+2.5 GB more each time new runs come out while it is open. *Pause* stops it from preparing
 more. Choosing a place adds about 300 MB for each ensemble run, to count its members; that is paced to
 respect the server's limit and takes about ten minutes, nearest day first. Finished times are kept on disk, about 1.5 GB for all eight runs, and runs too old to
 be offered are deleted.
@@ -65,7 +65,7 @@ words are assembled from the same numbers the charts draw; no language model is 
 
 | Map | Shows |
 | --- | --- |
-| Surface | Sea-level pressure, highs and lows, 1000-500 mb thickness, recent precipitation |
+| Surface | Sea-level pressure, highs and lows, 1000-500 mb thickness, recent precipitation; also the part that falls as snow or as freezing rain and sleet, and the temperature at 2 m |
 | Wind mixing | How much of the wind aloft could reach the surface |
 | Rising and sinking | Quasi-geostrophic forcing between 850 and 500 mb: green where the large-scale flow makes air rise, brown where it makes it sink. Split into vorticity advection that changes with height, and temperature advection |
 | Q-vectors | The same forcing as one term, with its arrows, split across and along the isotherms |
@@ -87,6 +87,19 @@ words are assembled from the same numbers the charts draw; no language model is 
 - Tap anywhere for the low-level wind and stability profile.
 
 ![Wind mixing centered on Montauk, with the low-level temperature and wind profile there](docs/images/place.png)
+
+**Discussion.** The latest forecast discussion of any of the 122 National Weather Service offices, read beside the charts. Choose an office on
+the map or from the list. As you scroll, the sentence you are at is lit, and next to it comes the chart that shows what it speaks of, at the hours it
+speaks of, with the feature marked: the shortwave, the low, the strongest gusts, the snow.
+
+- **Run to run:** how that number or feature moved over the last four runs of the American and European models.
+- **Ensemble members:** how far the 31 members differ on it, and how many are within what the text says. For a low or a trough, each member's own is a dot on the map.
+- **Numbers in the text**, such as gusts of 45 to 50 mph, are set beside what the models have now. A difference is shown as one, not as a mistake.
+- A sentence can touch several things. Buttons above the chart switch between them, and others open the same moment in Maps, Trend or Ask.
+- Arrow keys go from sentence to sentence. Sections on aviation, seas, rivers and fire are shown, but most have no chart here, and it says so.
+- Alaska, Hawaii, Guam and Puerto Rico are outside the charts, so only their text is shown.
+
+The text is read by rule, with no language model, so a sentence can be misread. What it was taken to mean, and which hours, always stands above the chart.
 
 **Radar.** The last hour of radar over the lower 48, then a forecast for 12 hours: the same echoes carried ahead, handed over
 gradually to the High-Resolution Rapid Refresh (HRRR), NOAA's hourly 3 km model. It is half and half at 3 hours, and the HRRR alone from 8.
@@ -164,6 +177,7 @@ For gusts and thunderstorms it also counts the members that reach a level that m
 | High-Resolution Rapid Refresh (HRRR) | Radar | 12 hours |
 | Rapid Refresh (RAP) | Radar: the air below the echoes | 12 hours |
 | Airport readings, from the Aviation Weather Center | Radar: temperature near the ground | Latest |
+| Forecast discussions, from the National Weather Service | Discussion | Latest |
 | Tropical cyclone forecast files, all basins | Tropics | 120 hours |
 
 Regions: `CONUS` (the lower 48), `NORTHEAST`, `SOUTHEAST`, `MIDWEST`, `SOUTH_CENTRAL`, `WEST`.
@@ -352,6 +366,8 @@ CHIPS is Emanuel's Coupled Hurricane Intensity Prediction System. HAFS-A is the 
 - **Wind radii.** Tested on the same storms, with the same split. Reported radii are estimates, good to about 20 to 40% where no aircraft flies. Outside American waters
   the files held no complete 50 or 64 kt radii for the later storms, so there only the reach of 34 kt could be scored. Missing ones are drawn at their usual share of the 34 kt radius, 45% and 22%.
   Size ahead is scored only where 34 kt radii were still being reported. Vortex winds are for open water.
+- **Discussion.** An office's own area is taken as 200 km around its town, not its true boundary. Areas named in the text are circles. "Stronger parts of the
+  area" is the 90th percentile. The ensemble has a time every 12 hours, so its numbers are for the nearest one.
 - **Severe thunderstorms.** Not scored yet. The rules are fixed in [evaluation/severe.py](evaluation/severe.py): against storm reports within 40 km,
   fitted on 2021 to 2024 and scored on 2025 and 2026. Instability and inhibition are the model's own; shear, storm motion and helicity are worked out here.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a straight-line

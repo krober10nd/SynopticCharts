@@ -74,12 +74,14 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    precipitation at the ground in Trend. Each day is set against similar
    past forecasts since 2021, with the number of storms (`evaluation/past.py`, `evaluation/similar.py`), and that
    record grows every week. Missing: the European
-   model and places outside the Northeast in that record, rare storms before 2021, and maps of precipitation type.
+   model and places outside the Northeast in that record, and rare storms before 2021.
    **Severe thunderstorms**: a map of instability, shear, helicity and inhibition, and words for the day at a place. Next: run
    `evaluation/severe.py`, whose rules are fixed, and give a chance only if it beats the usual rate and instability alone.
    Later: the HRRR's own storms for the first day.
-8. **Forecast discussion reader.** Splits a National Weather Service discussion
-   into claims, each marked supported, contradicted or not testable.
+8. **Forecast discussion reader** (done). Every office's latest discussion, split into sections and sentences, each tied by
+   rule to a chart, its hours, a place and a marked feature, with the change over the last runs and the spread of the members. Numbers in
+   the text are set beside the models'. Later: true office boundaries; a chart of the upper jet and one of moisture, which discussions often speak of;
+   how the discussion itself changed since the one before; and a score of how often sentences are read rightly, judged by hand.
 9. **Radar.** The latest echoes, carried ahead by their measured motion and the changing steering wind, and handed over to
    the HRRR out to 12 hours. Doubtful echoes fade. Scored on past dates with `evaluation/radar.py`: the blend beats both
    of its parts to 6 hours. Growth and decay are the main error left. What lands, and as what, comes from the air below the echoes
@@ -91,5 +93,5 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    and chances of 34, 50 and 64 kt at a place from the ensemble tracks. Later: slowing of the wind over land, and storm surge.
 11. **The app.** One window for all of this, opened with `synoptic-charts`. In place:
    maps, radar, tropical cyclones, marked examples, reminders, trends, questions, a time bar over runs prepared ahead,
-   zoom over a base map, and maps centered on a place. To come: the discussion reader and
+   zoom over a base map, maps centered on a place, and forecast discussions. To come:
    feature tracks inside it.

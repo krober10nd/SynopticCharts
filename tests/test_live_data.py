@@ -571,3 +571,63 @@ def test_the_app_finds_the_days_added_since(tmp_path, monkeypatch):
     past.refresh(tmp_path)
     print("RECORD to", past.archive().last)
     assert (tmp_path / "added.npz").exists() and past.archive().days > past.Archive().days
+
+
+SEVERAL_OFFICES = ["OKX", "BOX", "PHI", "LWX", "FFC", "TBW", "BMX", "FWD", "OUN", "DDC", "LOT", "MPX", "BOU", "SLC", "SEW", "LOX", "BUF", "GYX"]
+
+
+def test_discussions_of_many_offices():
+    """Whatever the layout, a discussion must come apart into sections, and most of its forecast must be understood."""
+    from synoptic_charts.discussion.desk import Desk
+    from synoptic_charts.discussion.link import SUBJECTS
+
+    desk = Desk()
+    listed = desk.latest()
+    wrote = [o for o in listed["offices"] if o["issued"]]
+    print("DISCUSSIONS listed", listed["state"], len(wrote), "offices")
+    assert listed["state"] == "ok" and len(wrote) > 100
+    shares, charted, unread = [], [], []
+    for code in SEVERAL_OFFICES:
+        try:
+            _, d, passages = desk.get(code)
+        except Exception as error:  # one office may be quiet, or the service slow
+            unread.append(code)
+            print("DISCUSSION", code, repr(error)[:150])
+            continue
+        weather = [p for p in passages if d.sections[p.section].kind == "weather"]
+        about = sum(bool(p.subjects) for p in weather)
+        shares.append(about / max(len(weather), 1))
+        charted.append(sum(bool(p.subjects) and any(SUBJECTS[k].chart for k in p.subjects) for p in weather) / max(len(weather), 1))
+        print("DISCUSSION", code, d.issued, d.zone, [f"{s.title} ({s.kind})" for s in d.sections], f"{about} of {len(weather)} sentences understood,",
+              sum(bool(p.when) for p in weather), "with a time,", sum(bool(p.claim) for p in weather), "with a number")
+        assert d.issued and d.sections and weather
+        odd = [(p.text, p.start, p.end) for p in passages if not timedelta(0) < p.end - p.start < timedelta(days=14)]
+        assert not odd, (code, odd)
+    print("DISCUSSIONS understood", np.round(np.median(shares), 2), "with a chart", np.round(np.median(charted), 2))
+    assert len(unread) <= 4 and np.median(shares) > 0.75 and min(shares) > 0.4
+
+
+def test_a_discussion_beside_a_real_run(config, tmp_path):
+    """Every sentence about the next day must find its chart in the newest run, with numbers that make sense."""
+    from synoptic_charts.app import lead_times, recent_cycles
+    from synoptic_charts.data.fields import fetch_time
+    from synoptic_charts.discussion.desk import Desk, office_area
+    from synoptic_charts.discussion.evidence import Runs, find_evidence
+    from synoptic_charts.explain import explain_time
+    from synoptic_charts.frames import DISPLAY, save
+
+    cycle = recent_cycles("GFS", datetime.now(timezone.utc).replace(tzinfo=None))[1]  # the newest may still be on its way
+    for lead in (24, 27):
+        save(explain_time(fetch_time("GFS", cycle, lead, config), DISPLAY, "GFS", cycle, lead), tmp_path / f"gfs-{cycle:%Y%m%d%H}-{lead}.npz")
+    runs = Runs(lambda key: str(p) if (p := tmp_path / f"{key}.npz").exists() else None, {"GFS": [cycle]}, {"GFS": lead_times("GFS")})
+    desk, shown = Desk(), 0
+    for code in ("OKX", "FWD", "SEW"):
+        for p in desk.get(code)[2]:
+            if not p.subjects:
+                continue
+            p.start, p.end = cycle + timedelta(hours=22), cycle + timedelta(hours=27)
+            e = find_evidence(p, p.subjects[0], office_area(code), runs, None)
+            assert e["chart"], (code, p.text)
+            shown += bool(e["said"])
+            print("BESIDE", code, p.subjects[0], "|", p.text[:80], "|", e["said"], "|", (e["claim"] or {}).get("text"))
+    assert shown > 10
