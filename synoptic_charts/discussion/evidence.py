@@ -31,6 +31,7 @@ LOCAL_KM = 200.0  # an office's own area, around its town
 WIDE_KM = 1000
 NEAR_KM = 400  # the map for weather at the ground
 REACH_KM = 2200.0  # how far from the office a feature of the pattern is looked for
+NAMED_KM = 600.0  # how far beyond an area that the text names
 SAME_KM = 900.0  # two runs, or two members, have the same feature if theirs are this close
 RUNS = 4
 SHARE = 90  # percentile that stands for "the stronger parts of the area"
@@ -491,12 +492,13 @@ def _area_evidence(out, passage, name, where, office, runs, members, claim, unit
 def _system_evidence(out, passage, kind, where, office, runs, members, claim) -> None:
     middle = passage.start + (passage.end - passage.start) / 2
     pressure = (claim["low"] + claim["high"]) / 2 if claim else None
+    limit = NAMED_KM if passage.places else REACH_KM
     units, best = Units(), None
     for model, cycles in runs.cycles.items():
         for cycle in cycles[:RUNS]:
             times = [t for t, path in runs.times(model, cycle, passage.start, passage.end) if path]
             for when in sorted(times, key=lambda t: abs(t - middle)):
-                best = system_run(runs, model, cycle, when, kind, where, pressure)
+                best = system_run(runs, model, cycle, when, kind, where, pressure, limit)
                 if best:
                     break
             if best:

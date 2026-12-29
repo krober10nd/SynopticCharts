@@ -164,9 +164,9 @@ def _surface_panel(explanation: Explanation, sheet: Sheet) -> dict:
                 views.append({"name": name, "field": field, **_scale([0.1, 0.25, 0.5, 1, 2.5, 5, 10, 15], "mm as liquid", stops)})
         fields["temperature"] = ground.temperature
         # Freezing falls between two colors, and the ends leave room for the extremes of the lower 48.
-        levels = [float(v) for v in range(-30, 46, 5)]
-        colors = shades(WARMTH[:4], 7) + shades(WARMTH[4:], len(levels) + 1 - 7)
-        views.append({"name": "Temperature", "field": "temperature", "units": "°C at 2 m", "levels": levels, "colors": colors, "low": "−30", "high": "45"})
+        degrees = [float(v) for v in range(-30, 46, 5)]
+        colors = shades(WARMTH[:4], 7) + shades(WARMTH[4:], len(degrees) + 1 - 7)
+        views.append({"name": "Temperature", "field": "temperature", "units": "°C at 2 m", "levels": degrees, "colors": colors, "low": "−30", "high": "45"})
     return _panel(
         sheet, "Surface", fields, views,
         [Lines("thickness", 6, "#b3361d", 0.9, dashed=True, bold=540), Lines("mslp", 4, "#0b0b0b", 1.2)],

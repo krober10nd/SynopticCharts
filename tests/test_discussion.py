@@ -268,6 +268,26 @@ def test_a_low_is_found_and_followed(runs, members):
     assert trough["chart"]["panel"] == "waves" and abs(trough["focus"]["lon"] + 80) < 4  # where it was planted
 
 
+def test_a_low_elsewhere_is_not_taken_for_the_one_named(runs):
+    e = find_evidence(*passage("Low pressure forms in the lee of the southern Rockies."), OFFICE, runs, None)
+    assert e["focus"] is None and "No surface low stands out" in e["said"] and e["chart"]
+
+
+def test_each_view_of_the_surface_map_keeps_its_own_scale(runs):
+    """The temperature's colors once replaced those of precipitation, and painted dry land as wet."""
+    from synoptic_charts.app import map_data
+    from test_explain import REGION
+
+    panel = map_data(Path(runs.path("GFS", CYCLE, CYCLE + timedelta(hours=48))), "surface", REGION)
+    assert [v["name"] for v in panel["views"]] == ["Precipitation", "Snow", "Freezing rain and sleet", "Temperature"]
+    assert panel["levels"][0] == 0.25 and panel["units"] == "mm" and "levels" not in panel["views"][0]
+    for v in panel["views"]:
+        look = {**panel, **v}
+        assert len(look["colors"]) == len(look["levels"]) + 1 and look["levels"] == sorted(look["levels"])
+        dry = panel["fields"][v["field"]]
+        assert dry["data"]
+
+
 def test_what_has_no_chart_says_so(runs):
     e = find_evidence(*passage("Dense fog is likely."), OFFICE, runs, None)
     assert e["none"] and e["chart"]["background"] and not e["focus"] and not e["trend"] and not e["claim"]
