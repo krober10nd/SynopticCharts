@@ -76,6 +76,15 @@ def test_a_few_labels_give_no_verdict():
     assert "Too few for a verdict" in text and "too few to say" in text and "none labeled yet" in text
 
 
+def test_sentences_the_rules_were_mended_with_count_toward_nothing():
+    rules = {"reader": "rules", "sentences": {s["id"]: s["rules"] for s in reading.sentences()}, "questions": {}}
+    labels = json.loads((reading.HERE / "labels.json").read_text())
+    used = json.loads((reading.HERE / "used.json").read_text())
+    assert set(used) <= set(labels["sentences"]) and set(labels["sentences"]) <= set(rules["sentences"])
+    text = reading.score({"sentences": {k: labels["sentences"][k] for k in used}}, {"rules": rules}, used)
+    assert f"Set aside: {len(used)}" in text and "Sentences: none labeled since" in text
+
+
 def test_a_range_comes_from_groups():
     low, high = reading.spread([1] * 10 + [0] * 10, ["a"] * 10 + ["b"] * 10)
     assert (low, high) == (0, 1)  # two groups say little, however many items are in them

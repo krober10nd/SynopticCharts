@@ -1,4 +1,4 @@
-"""Who reads better, the app's rules or a small language model? No result yet: the labels come first.
+"""Experimental. Who reads better, the app's rules or a small language model? No verdict yet.
 
     python evaluation/reading.py page                          # the labeling page, from the texts in reading/
     python evaluation/reading.py read rules                    # what the app's rules make of every item
@@ -26,6 +26,10 @@ Settled before any label or result was seen:
 * A model is better, or worse, than the rules only if the 90% range of the difference leaves out zero. Offices
   are drawn again for that, since sentences of one office are alike, and questions one by one.
 * No verdict below 60 labeled sentences or 25 questions.
+
+So far: 40 sentences labeled by hand, no question, and no model run. On those 40 the rules had the subject right
+in 34, the time in 9 of 21, and all of it in 24. The rules for time were then mended with those sentences in
+view, so ``used.json`` sets them aside: they are shown on a line of their own and count toward no verdict.
 
 Every sentence is from one winter week, so nothing here says how summer thunderstorms are read. The questions
 were written by Claude, with a proposed reading that the labeler confirms or changes, so they may be easier or
@@ -138,6 +142,8 @@ def make_page(path: Path) -> None:
 
 def rules_on_questions() -> dict:
     """The app's own reader, run by Node."""
+    import synoptic_charts
+
     items = questions()
     before = {q["id"]: q for q in items}
     asked = []
@@ -155,7 +161,7 @@ for (const a of asked.items) {
 }
 console.log(JSON.stringify(out));"""
     given = {"items": asked, "leads": LEADS, "cycle": (RUN - datetime(1970, 1, 1)).total_seconds() * 1000}
-    done = subprocess.run(["node", "-e", script, str(ROOT / "synoptic_charts" / "questions.js")], input=json.dumps(given), capture_output=True, text=True, check=True)
+    done = subprocess.run(["node", "-e", script, str(Path(synoptic_charts.__file__).parent / "questions.js")], input=json.dumps(given), capture_output=True, text=True, check=True)
     return json.loads(done.stdout)
 
 
@@ -296,13 +302,18 @@ def spread(rows: list, groups: list) -> tuple:
     return tuple(np.percentile(total[draw].sum(1) / count[draw].sum(1), [5, 95]))
 
 
-def score(labels: dict, readers: dict) -> str:
+def score(labels: dict, readers: dict, used: list = ()) -> str:
+    """The table and the verdicts. ``used`` are items that a reader was changed with, which no longer test it."""
     lines = []
     office = {s["id"]: s["office"] for s in sentences()}
     for part, judge, columns in (("sentences", judge_sentence, ("wholly", "subject", "time", "denial")), ("questions", judge_question, ("wholly", "kind", "variable", "place", "time"))):
         known = {k: v for k, v in labels.get(part, {}).items() if not v.get("skipped")}
+        spent = {k: known.pop(k) for k in used if k in known}
+        if spent and "rules" in readers:
+            found = [judge(label, readers["rules"][part][k])["wholly"] for k, label in spent.items()]
+            lines.append(f"\nSet aside: {len(spent)} {part} that the rules were mended with. They get {sum(found)} of them wholly right now, which proves nothing.")
         if not known:
-            lines.append(f"\n{part.capitalize()}: none labeled yet.")
+            lines.append(f"\n{part.capitalize()}: none labeled {'since' if spent else 'yet'}.")
             continue
         every = {name: answers[part] for name, answers in readers.items() if set(known) <= set(answers[part])}
         for name in [n for n in readers if n not in every]:
@@ -352,7 +363,7 @@ def main() -> None:
         readers = {a["reader"]: a for a in (json.loads(p.read_text(encoding="utf-8")) for p in sorted((HERE / "answers").glob("*.json")))}
         if not readers:
             raise SystemExit("Nothing has been read yet. Start with: python evaluation/reading.py read rules")
-        print(score(json.loads(labels.read_text(encoding="utf-8")), dict(sorted(readers.items(), key=lambda x: x[0] != "rules"))))
+        print(score(json.loads(labels.read_text(encoding="utf-8")), dict(sorted(readers.items(), key=lambda x: x[0] != "rules")), json.loads((HERE / "used.json").read_text(encoding="utf-8"))))
 
 
 if __name__ == "__main__":

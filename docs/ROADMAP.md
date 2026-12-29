@@ -82,7 +82,8 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    rule to a chart, its hours, a place and a marked feature, with the change over the last runs and the spread of the members. Numbers in
    the text are set beside the models'. Later: true office boundaries; a chart of the upper jet and one of moisture, which discussions often speak of;
    how the discussion itself changed since the one before; and a score of how often sentences are read rightly,
-   judged by hand. The sentences, a labeling page and the scoring are in evaluation/reading.py; the labels are to come.
+   judged by hand. Begun as an experiment in evaluation/reading.py, which also compares the rules
+   with small language models: on the first 40 sentences the subject was right in 34 and the time in 9 of 21, and the rules for time have since been mended.
 9. **Radar.** The latest echoes, carried ahead by their measured motion and the changing steering wind, and handed over to
    the HRRR out to 12 hours. Doubtful echoes fade. Scored on past dates with `evaluation/radar.py`: the blend beats both
    of its parts to 6 hours. Growth and decay are the main error left. What lands, and as what, comes from the air below the echoes

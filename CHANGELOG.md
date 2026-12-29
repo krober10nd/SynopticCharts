@@ -33,3 +33,4 @@ The branches of #1 to #9 hold nothing that is missing from `main`.
 | [#27](https://github.com/krober10nd/SynopticCharts/pull/27) | `severe-storms` | Severe thunderstorm map: instability, shear, helicity and inhibition; words for the day at a place; rules for scoring it |
 | [#28](https://github.com/krober10nd/SynopticCharts/pull/28) | `ask-hazards` | Ask what drives the uncertainty in gusts, snow, ice, temperature at the ground and severe thunderstorms |
 | [#29](https://github.com/krober10nd/SynopticCharts/pull/29) | `discussion-reader` | Forecast discussions of every National Weather Service office, read beside the charts, with trends and ensemble spread; surface maps of snow, ice and temperature |
+| [#30](https://github.com/krober10nd/SynopticCharts/pull/30) | `reading-test` | Discussion: workweeks, dates and early mornings are understood; Ask no longer takes "thunderstorms" for Thursday; an experimental test of the rules against small language models |

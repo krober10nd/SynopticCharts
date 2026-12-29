@@ -144,6 +144,14 @@ def test_words_that_look_alike(text, absent):
     ("next week and into next weekend", (35, 0), (42, 0)),
     ("the next few hours", (29, 8), (29, 13)),
     ("Saturday afternoon to early evening hours", (33, 12), (33, 21)),
+    ("Quiet through the upcoming workweek", (29, 8), (33, 0)),
+    ("the rest of the work week", (29, 8), (33, 0)),
+    ("showers this week", (29, 8), (35, 0)),
+    ("later this week", (31, 12), (33, 0)),
+    ("fog early this morning", (29, 0), (29, 9)),
+    ("late this afternoon", (29, 15), (29, 18)),
+    ("the outlook for Jan 3-7th", (34, 0), (39, 0)),
+    ("rain on December 31st", (31, 0), (32, 0)),
 ])
 def test_when(text, start, end):
     """Given as day of December and hour, by the clock of an office in the East, written on a Tuesday morning."""
@@ -162,7 +170,27 @@ def test_days_gone_by_are_not_taken_for_days_to_come():
         assert all(timedelta(0) < p.end - p.start < timedelta(days=14) for p in link(read(name)))
 
 
+def written(*sentences, section="LONG TERM /Friday through Tuesday/"):
+    """Sentences as an office would send them on Tuesday morning."""
+    return link(parse("Area Forecast Discussion\nNational Weather Service New York NY\n816 AM EST Tue Dec 29 2026\n\n." + section + "...\n" + "\n".join(sentences) + "\n\n&&\n\n$$\n"))
+
+
+def test_what_models_have_been_showing_is_still_ahead():
+    shown, gone = written("Models have been showing stronger winds by Saturday.", "The rain has ended and the front has moved offshore.")
+    assert not shown.past and shown.start == datetime(2027, 1, 2, 5) and gone.past
+    assert not written("A wind advisory has been issued for Thursday.")[0].past
+
+
+def test_continuing_into_next_week_goes_on_from_the_time_under_discussion():
+    _, later = written("Rain arrives Sunday.", "Active weather may continue well into next week.")
+    assert later.start == datetime(2027, 1, 3, 5) and later.end > datetime(2027, 1, 8)
+    now, = written("Dry weather lasts into Thursday.", section="SHORT TERM")
+    assert now.start == datetime(2026, 12, 29, 13, 16)  # nothing later was spoken of, so from now
+
+
 def test_no_time_is_made_up():
+    for text in ("winds may 10 to 15 mph", "similar to October 2021", "the storm of 10/26/2021", "warm for this time of year", "rain earlier this week"):
+        assert find_time(text, TUESDAY) is None, text
     assert find_time("Gusts of 40 mph.", TUESDAY) is None
     assert find_time("The latest 00z guidance shows snow.", TUESDAY, -5) is None  # a model run, not a time
     # Written just after midnight, tonight is the night going on; before dawn it is the one to come.
