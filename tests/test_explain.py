@@ -59,7 +59,7 @@ def panel(result, key):
 
 
 def test_every_diagnostic_has_a_reminder():
-    assert {"surface", "mixing", "trend", "radar", "intensity", "vortex"} | {s.key for s in SPECS} == set(REMINDERS)
+    assert {"surface", "mixing", "severe", "trend", "radar", "intensity", "vortex"} | {s.key for s in SPECS} == set(REMINDERS)
 
 
 @pytest.mark.parametrize("key, trough", [("waves", -80), ("ascent", -77), ("q_vector", -77),
@@ -110,7 +110,7 @@ def test_every_chart_says_what_to_look_for():
     for key in ("surface", *(s.key for s in SPECS)):
         cue = describe_panel(explanation(), key, LambertMap(REGION))["cue"]
         assert 40 < len(cue) < 230 and cue.endswith(".")
-    assert REMINDERS["mixing"].cue
+    assert REMINDERS["mixing"].cue and 40 < len(REMINDERS["severe"].cue) < 230
 
 
 def test_high_ground_uses_the_higher_layer_without_a_seam():

@@ -73,7 +73,10 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
    precipitation at the ground in Trend. Each day is set against similar
    past forecasts since 2021, with the number of storms (`evaluation/past.py`, `evaluation/similar.py`), and that
    record grows every week. Missing: the European
-   model and places outside the Northeast in that record, rare storms before 2021, maps of precipitation type, and wind shear with instability for severe thunderstorms.
+   model and places outside the Northeast in that record, rare storms before 2021, and maps of precipitation type.
+   **Severe thunderstorms**: a map of instability, shear, helicity and inhibition, and words for the day at a place. Next: run
+   `evaluation/severe.py`, whose rules are fixed, and give a chance only if it beats the usual rate and instability alone.
+   Later: the HRRR's own storms for the first day.
 8. **Forecast discussion reader.** Splits a National Weather Service discussion
    into claims, each marked supported, contradicted or not testable.
 9. **Radar.** The latest echoes, carried ahead by their measured motion and the changing steering wind, and handed over to

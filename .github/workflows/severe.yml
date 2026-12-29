@@ -1,0 +1,51 @@
+# Scores instability and shear against storm reports: about 1100 forecasts, 130 GB read, nothing kept but numbers.
+# Started by hand. The app gives no chance of severe storms until this has been run and its result written in.
+name: severe-storm-scores
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reports:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: python evaluation/severe.py reports results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: results/*.json
+  forecast:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - run: python evaluation/severe.py forecast ${{ matrix.share }} 12 results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forecast-${{ matrix.share }}
+          path: results/*.json
+  score:
+    needs: [reports, forecast]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+      - run: pip install .
+      - run: python evaluation/severe.py score results

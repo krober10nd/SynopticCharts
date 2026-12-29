@@ -24,11 +24,12 @@ from synoptic_charts.dynamics.diagnostics import DRY_AIR_GAS_CONSTANT as R
 from synoptic_charts.dynamics.diagnostics import KAPPA
 from synoptic_charts.dynamics.sphere import EARTH_RADIUS_M, GRAVITY, ROTATION_RATE
 from synoptic_charts.mixing import KNOTS, Columns, mix, moist_theta_v_gradient
+from synoptic_charts.severe import helicity, storm_motion, to_heights
 
 ROOT = Path(__file__).parent.parent
 SOURCE = ROOT / "docs" / "theory"
 PAGES = ROOT / "synoptic_charts" / "theory"
-KEYS = ("surface", "ascent", "q_vector", "waves", "temperature_advection", "frontogenesis", "mixing")
+KEYS = ("surface", "ascent", "q_vector", "waves", "temperature_advection", "frontogenesis", "mixing", "severe")
 E18, SIX_HOURS = 1e18, 21600.0
 
 LATITUDE = np.radians(45)
@@ -116,6 +117,22 @@ def warm_blob(r, peak=8.0, width=5e5, pressure=67500.0):
     return R / pressure * peak / SIX_HOURS * (2 - (r / width) ** 2) / width**2 * np.exp(-(r**2) / (2 * width**2))
 
 
+# Height above ground (m) and wind (from, degrees; kt) of the severe example, and its instability in J/kg.
+STORM_WIND = np.array([(10, 160, 12), (500, 180, 28), (1000, 200, 34), (2000, 220, 38), (3000, 235, 42), (4500, 245, 50), (6000, 250, 60)], dtype=float)
+STORM_CAPE = 2000.0
+
+
+def hodograph():
+    """The example wind every 250 m, with what the app makes of it; m/s."""
+    z, came_from, speed = STORM_WIND.T
+    parts = [(-speed / KNOTS * f(np.radians(came_from)))[:, None, None] for f in (np.sin, np.cos)]
+    u, v = (to_heights(z[:, None, None], p, np.arange(0, 6001, 250)) for p in parts)
+    cu, cv = storm_motion(u, v)
+    return {"u": u[:, 0, 0], "v": v[:, 0, 0], "cu": float(cu[0, 0]), "cv": float(cv[0, 0]),
+            "shear": float(np.hypot(u[-1] - u[0], v[-1] - v[0])[0, 0]), "low": float(np.hypot(u[4] - u[0], v[4] - v[0])[0, 0]),
+            "h3": float(helicity(u, v, cu, cv, 3000)[0, 0]), "h1": float(helicity(u, v, cu, cv, 1000)[0, 0])}
+
+
 def quoted():
     """Every computed number in the documents, in the words that carry it."""
     x = np.linspace(0, Wave.length, 100001)
@@ -141,7 +158,15 @@ def quoted():
     box = 400 * (60 / layer) / (1.2 * F0 * 2e5**2) * SIX_HOURS
     reduced = lambda t: 850 * np.exp(GRAVITY * 1500 / (R * t))  # noqa: E731
     warmed = R / GRAVITY * np.log(2) * 3
+    h = hodograph()
+    updraft = np.sqrt(2 * STORM_CAPE)
     return {
+        "severe": [
+            f"{updraft:.0f} m s⁻¹", f"{h['shear'] * KNOTS:.0f} kt", f"{h['shear']:.1f} m s⁻¹", f"{h['low'] * KNOTS:.0f} kt",
+            f"from {np.degrees(np.arctan2(-h['cu'], -h['cv'])) % 360:.0f}° at {np.hypot(h['cu'], h['cv']) * KNOTS:.0f} kt",
+            f"{h['h3']:.0f} m² s⁻²", f"{h['h1']:.0f} m² s⁻²", f"= {updraft * h['shear']:.0f}$ m² s⁻²",
+            f"{h['shear'] / 6000 * 1e3:.1f} × 10⁻³ s⁻¹", f"{np.sqrt(2 * 500) * h['shear']:.0f} m² s⁻²",
+        ],
         "ascent": [
             f"{x[at] / 1e3:.0f} km east", f"| {here['vorticity']:.1f} | {here['temperature']:.1f} | {total[at] * E18:.1f} |",
             f"| {moving['vorticity']:.1f} | −{-moving['temperature']:.1f} | {moving['q'] + moving['planetary']:.1f} |",
@@ -239,6 +264,36 @@ def draw_ascent():
     left.set_ylabel("forcing, 10⁻¹⁸ m kg⁻¹ s⁻¹")
     fig.legend(*left.get_legend_handles_labels(), loc="outside lower center", ncols=4, frameon=False, fontsize=8.6, columnspacing=1.2, handlelength=1.8)
     _save(fig, "ascent")
+
+
+def draw_severe():
+    from matplotlib.patches import Polygon
+
+    fig, (left, right) = _figure(3.7, 2, width_ratios=[1.15, 1])
+    h = hodograph()
+    u, v, cu, cv = (h[k] * KNOTS for k in ("u", "v", "cu", "cv"))
+    left.add_patch(Polygon([(cu, cv), *zip(u[:13], v[:13])], closed=True, facecolor="#cfe3fb", edgecolor="none"))
+    left.plot(u, v, color=INK, linewidth=2.2)
+    for k, name, at in ((0, "10 m", (-12, -11)), (4, "1 km", (-30, 2)), (12, "3 km", (4, 6)), (24, "6 km", (-3, 7))):
+        left.plot(u[k], v[k], "o", color=INK, markersize=5)
+        left.annotate(name, (u[k], v[k]), xytext=at, textcoords="offset points")
+    left.annotate("", (u[-1], v[-1]), (u[0], v[0]), arrowprops={"arrowstyle": "-|>", "color": WARM, "linewidth": 1.6, "shrinkA": 4, "shrinkB": 4})
+    left.text(2, 14.5, "6 km shear", color=WARM, rotation=9)
+    left.plot(cu, cv, "D", color=HUES[0], markersize=7)
+    left.text(cu, cv - 5.5, "storm motion", color=HUES[0], ha="center")
+    left.set(title="Wind at each height (kt)", xlabel="toward the east", ylabel="toward the north", xlim=(-12, 62), ylim=(-4, 42))
+    left.set_aspect("equal")
+    left.grid(color=GRID, linewidth=0.7)
+    cape = np.linspace(0, 4000, 200)
+    shear = np.linspace(0, 80, 160)
+    C, S = np.meshgrid(cape, shear)
+    lines = right.contour(C, S, np.sqrt(2 * C) * S / KNOTS, [300, 500, 900, 1300, 2000], colors=INK, linewidths=1.1)
+    right.clabel(lines, fmt="%d", fontsize=8.2)
+    right.axhline(40, color=HUES[2], linewidth=1.4, linestyle=(0, (5, 2)))
+    right.text(3950, 35.5, "rotating storms favored above", ha="right", color=SOFT, fontsize=8.4)
+    right.plot(STORM_CAPE, h["shear"] * KNOTS, "D", color=HUES[0], markersize=7)
+    right.set(title="√(2 CAPE) × shear (m² s⁻²)", xlabel="instability, J/kg", ylabel="shear over 6 km, kt")
+    _save(fig, "severe")
 
 
 def _shade(fig, ax, x, y, values, limit, positive, negative, label):

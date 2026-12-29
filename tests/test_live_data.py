@@ -356,6 +356,29 @@ def test_mixing_on_real_profiles(config, model, monkeypatch):
               f" needs {now.warming[i, j]:.1f} K gust {c.gust[i, j] * KNOTS if c.gust is not None else np.nan:.0f}")
 
 
+@pytest.mark.parametrize("model", ["GFS", "ECMWF"])
+def test_severe_ingredients(config, model):
+    """Helicity worked out here must follow the model's own; the wind must reach 6 km nearly everywhere."""
+    from synoptic_charts.constants import REGIONS
+    from synoptic_charts.data import fields
+    from synoptic_charts.explain import explain_time
+    from synoptic_charts.mixing import KNOTS
+
+    time = fields.fetch_time(model, CYCLE, 48, config)
+    e = explain_time(time, REGIONS["CONUS"], model, CYCLE, 48)
+    s = e.storms
+    print("SEVERE", model, "CAPE 50/99/100%", np.nanpercentile(s.cape, [50, 99, 100]).round(), "shear kt", np.nanpercentile(s.shear * KNOTS, [5, 50, 95]).round(),
+          "helicity", np.nanpercentile(s.helicity, [5, 50, 95]).round(), "gaps", np.isnan(s.shear).mean().round(3), "terrain ok", [x.sentence for x in e.severe_examples])
+    assert np.isnan(s.shear).mean() < 0.02 and 0 <= np.nanmin(s.cape) and np.nanmax(s.cape) < 9000
+    if model == "GFS":
+        assert s.inhibition.min() >= 0 and s.inhibition.max() > 0
+        own = next(r for r in fields.decode(fields._ranges(fields._source(model, CYCLE, 48, config), ":HLCY:3000-0 m above ground:")))
+        ok = np.isfinite(s.helicity) & np.isfinite(own.values)
+        r, slope = np.corrcoef(own.values[ok], s.helicity[ok])[0, 1], np.polyfit(own.values[ok], s.helicity[ok], 1)[0]
+        print("HELICITY against the model's own: correlation", r.round(3), "slope", slope.round(2))
+        assert r > 0.9 and 0.75 < slope < 1.25
+
+
 def test_check_command_on_a_past_storm(config):
     """Observations and archived forecasts still arrive. Scores are in evaluation/storms.py."""
     from synoptic_charts.check import collect, summarize

@@ -15,6 +15,7 @@ import numpy as np
 from .dynamics import Diagnostic, SphereGrid
 from .explain import SPECS, Explanation, Panel, Surface
 from .mixing import Columns, Mixed
+from .severe import Storms
 
 # What can be shown. The data reach farther, to keep edge errors off the map.
 DISPLAY = {"extent": [-131.0, -61.0, 20.0, 54.0]}  # west, east, south, north
@@ -50,7 +51,7 @@ def _arrays(e: Explanation) -> Dict[str, Optional[np.ndarray]]:
     if e.surface is not None:
         for name in ("mslp", "thickness", "precipitation"):
             out[f"surface/{name}"] = getattr(e.surface, name)
-    for group, source, skip in (("columns", e.columns, ("lat", "lon")), ("mixed", e.mixed, ())):
+    for group, source, skip in (("columns", e.columns, ("lat", "lon")), ("mixed", e.mixed, ()), ("storms", e.storms, ())):
         if source is not None:
             for f in dataclass_fields(source):
                 if f.name not in skip:
@@ -98,5 +99,6 @@ def load(path: Path) -> Explanation:
 
     if "columns/height" in a:
         columns, mixed = group(Columns, "columns", lat=lat, lon=lon), group(Mixed, "mixed")
+    storms = group(Storms, "storms") if "storms/cape" in a else None
     return Explanation(about["model"], datetime.fromisoformat(about["cycle"]), about["lead"], DISPLAY,
-                       SphereGrid(lat, lon), panels, surface, columns, mixed, coarse_levels=about["coarse"])
+                       SphereGrid(lat, lon), panels, surface, columns, mixed, storms=storms, coarse_levels=about["coarse"])

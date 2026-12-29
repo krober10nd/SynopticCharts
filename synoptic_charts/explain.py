@@ -21,6 +21,7 @@ from .dynamics import (
 )
 from .dynamics.sphere import EARTH_RADIUS_M
 from .mixing import KNOTS, LEVELS, OBSERVED_ABOVE, OBSERVED_BELOW, TESTED_JET_KT, Columns, Mixed, make_columns, mix, saturation_vapor_pressure
+from .severe import SOME_CAPE, SOME_POTENTIAL, Storms, describe_storms, storms_from
 
 logger = logging.getLogger("synoptic_charts.explain")
 
@@ -148,6 +149,8 @@ class Explanation:
     columns: Optional[Columns] = None  # low-level profiles, for wind mixing
     mixed: Optional[Mixed] = None
     mixing_examples: List[Example] = field(default_factory=list)
+    storms: Optional[Storms] = None  # ingredients for severe thunderstorms
+    severe_examples: List[Example] = field(default_factory=list)
     coarse_levels: bool = False
 
     @property
@@ -317,6 +320,8 @@ def mark(explanation: Explanation, region: dict, only: Optional[str] = None) -> 
         explanation.surface.centers = _centers(grid, explanation.surface.mslp, inside)
     if explanation.mixed is not None and only in (None, "mixing"):
         explanation.mixing_examples = _mixing_examples(explanation, inside)
+    if explanation.storms is not None and only in (None, "severe"):
+        explanation.severe_examples = _severe_examples(explanation, inside)
 
 
 def place_region(lat: float, lon: float, km: float) -> dict:
@@ -367,6 +372,30 @@ def _mixing_examples(explanation: Explanation, inside: np.ndarray) -> List[Examp
     return examples
 
 
+def _severe_examples(explanation: Explanation, inside: np.ndarray) -> List[Example]:
+    """Where instability and shear overlap most, and what lifts the air there."""
+    grid, storms, surface = explanation.grid, explanation.storms, explanation.surface
+    ready = np.where(storms.cape >= SOME_CAPE, storms.potential, np.nan)
+    weights = np.broadcast_to(grid.cos, inside.shape)
+    examples = find_examples(grid, ready, inside, SOME_POTENTIAL)
+    for e in examples:
+        i, j = np.argmin(np.abs(grid.lat - e.lat)), np.argmin(np.abs(grid.lon - e.lon))
+        wet = None
+        if surface is not None and surface.precipitation is not None:
+            wet = bool(np.nanmax(np.where(e.mask, surface.precipitation, 0)) >= 1)
+        e.sentence = " ".join(describe_storms(
+            float(storms.cape[i, j]), float(storms.shear[i, j]) * KNOTS, float(storms.helicity[i, j]),
+            None if storms.inhibition is None else float(storms.inhibition[i, j]), wet))
+        parts = []
+        for p in explanation.panels:
+            if p.spec.key in ("ascent", "temperature_advection", "frontogenesis"):
+                value = _mean(p.result.total, e.mask, weights) * p.spec.scale
+                if np.isfinite(value) and abs(value) >= p.spec.floor / 4:
+                    parts.append(f"{p.spec.phrases[0 if value > 0 else 1]} ({value:+.1f} {p.spec.units})")
+        e.elsewhere = "; ".join(parts)
+    return examples
+
+
 def describe_mixing(wind, jet) -> str:
     wind, jet = wind * KNOTS, jet * KNOTS
     text = f"About {wind:.0f} kt could mix down"
@@ -411,6 +440,11 @@ def explain_time(time, region: dict, model: str, cycle: datetime, lead_time: int
         return explanation
     profile = (np.stack([time.aloft[(n, p)] for p in levels]) for n in names)
     add_mixing(explanation, make_columns(time.lat, time.lon, levels, *profile, time.near), model == "ECMWF")
+    explanation.storms = storms_from(time, explanation.columns, model)
+    if explanation.storms is None:
+        logger.warning(f"No severe thunderstorm map; {model} lacks instability or wind aloft")
+    else:
+        explanation.severe_examples = _severe_examples(explanation, inside_region(explanation.grid, region))
     return explanation
 
 
