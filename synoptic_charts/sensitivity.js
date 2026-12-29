@@ -295,7 +295,7 @@ function analyze(E, field, lead, lat, lon, from, count) {
     Object.assign(d, relate(E, d, from));
     const local = areaMean(E, d, from);
     const unit = residual(local, all, []), own = residual(values, all, []);
-    d.total = unit.reduce((s, v, k) => s + v * own[k], 0);
+    d.total = unit && own ? unit.reduce((s, v, k) => s + v * own[k], 0) : 0;
     d.effect = d.total * deviation;
     d.typical = Math.sqrt(local.reduce((s, v) => s + v * v, 0) / (E.members - 1));
   }

@@ -56,7 +56,8 @@ What each past pull request did is in the [changelog](../CHANGELOG.md).
 4. **Ask what drives the uncertainty** (done). A question box on the map. Name a
    variable, place and time; the page finds the earlier features that go with the
    ensemble spread, outlines them, and says how much they explain when tested on
-   members left out. The box only reads the question. Every statement about the
+   members left out. The hazards themselves can be asked about: gusts, snow, ice, temperature at the ground and severe
+   thunderstorm potential. The box only reads the question. Every statement about the
    weather is computed. Later: the European ensemble.
 5. **Wind mixing** (done). How much of a low-level jet could reach the surface. Tap a place for
    its profile. Scored on past storms with `evaluation/storms.py`: ahead of the GFS gust

@@ -23,7 +23,7 @@ import numpy as np
 from .calculations.features import find_closed_minima
 from .dynamics import SphereGrid
 from .dynamics.sphere import EARTH_RADIUS_M
-from .uncertainty import DOMAIN, KNOTS, QUANTITIES, SMOOTHING_KM
+from .uncertainty import DOMAIN, KNOTS, QUANTITIES, SMOOTHING_KM, STATES
 
 logger = logging.getLogger("synoptic_charts.trend")
 
@@ -45,7 +45,7 @@ GROUND = {
     "t2m": ("2 m temperature", "°C", 1, 5, None),
     "precip": ("precipitation", "mm", 1, 10, None),
 }
-SHOWN = {**GROUND, **{k: v for k, v in QUANTITIES.items() if k not in GROUND}}
+SHOWN = {**GROUND, **{k: v for k, v in QUANTITIES.items() if k in (*STATES, "wind925") and k not in GROUND}}
 
 # Names in the files, by the name used here.
 _NAMES = {"gh": "z", "prmsl": "mslp", "msl": "mslp", "t": "t", "pwat": "pwat", "tcwv": "pwat",

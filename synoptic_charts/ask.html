@@ -59,7 +59,8 @@ ol { margin:6px 0; padding-left:24px; } li { margin:6px 0; }
 const E = Sensitivity.load($data);
 const $$ = id => document.getElementById(id);
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const WORDS = {z500: ["higher", "lower"], mslp: ["higher", "lower"], t850: ["warmer", "colder"], pwat: ["moister", "drier"], wind925: ["stronger", "weaker"], precip: ["wetter", "drier"]};
+const WORDS = {z500: ["higher", "lower"], mslp: ["higher", "lower"], t850: ["warmer", "colder"], pwat: ["moister", "drier"], wind925: ["stronger", "weaker"], precip: ["wetter", "drier"],
+  gust: ["stronger", "weaker"], t2m: ["warmer", "colder"], snow: ["snowier", "less snowy"], ice: ["icier", "less icy"], cape: ["more unstable", "more stable"], severe: ["higher", "lower"]};
 const time = h => { const t = new Date(E.cycle + h * 3600e3); return DAY[t.getUTCDay()] + " " + String(t.getUTCHours()).padStart(2, "0") + " UTC"; };
 const round = (v, key) => v.toFixed(E.quantities[key].decimals).replace("-", "−");
 const at = (lat, lon) => Math.abs(lat).toFixed(0) + "°" + (lat < 0 ? "S" : "N") + " " + Math.abs(lon).toFixed(0) + "°" + (lon < 0 ? "W" : "E");
@@ -227,8 +228,10 @@ function ask(text) {
   const sorted = Array.from(values).sort((a, b) => a - b), avg = sorted.reduce((a, b) => a + b) / sorted.length;
   say(capital(t.name) + " near " + q.place + ", " + time(q.lead) + " (" + q.lead + " hours): members average " + round(avg, q.field) + " " + t.unit + ", from " + round(sorted[0], q.field) + " to " + round(sorted[sorted.length - 1], q.field) + ".");
   for (const n of q.notes) say(n);
-  if (sorted[sorted.length - 1] - sorted[0] < {precip: 1, wind925: 3, mslp: 1, t850: 0.7, z500: 1, pwat: 1.5}[q.field]) { say("The members nearly agree, so there is little uncertainty to explain."); block.scrollIntoView({block: "nearest"}); return; }
-  if (q.field === "precip") { const dry = sorted.filter(v => v < 0.25).length; if (dry > E.members / 4) say(dry + " of " + E.members + " members are nearly dry, so a straight-line estimate is weak here."); }
+  if (sorted[sorted.length - 1] - sorted[0] < {precip: 1, wind925: 3, mslp: 1, t850: 0.7, z500: 1, pwat: 1.5, gust: 3, t2m: 0.7, snow: 0.7, ice: 0.3, cape: 100, severe: 80}[q.field]) { say("The members nearly agree, so there is little uncertainty to explain."); block.scrollIntoView({block: "nearest"}); return; }
+  if (t.mark) { const over = sorted.filter(v => v >= t.mark).length; say(over + " of " + E.members + " members reach " + t.mark + " " + t.unit + "."); }
+  if (t.limit) say(t.limit);
+  if (t.sparse) { const none = sorted.filter(v => v < t.sparse).length; if (none > E.members / 4) say(none + " of " + E.members + " members have next to none, so a straight-line estimate is weak here."); }
   const box = node("div"); block.append(box); box.append(node("p", "Searching the members…", "soft"));
   block.scrollIntoView({block: "nearest"});
   setTimeout(() => {
@@ -257,8 +260,8 @@ $$("canvas").onpointermove = event => {
 $$("canvas").onpointerleave = () => { $$("tip").hidden = true; };
 $$("run").textContent = "Global Ensemble Forecast System, " + E.members + " members, " + time(0) + " run. Forecasts to " + time(E.leads[E.leads.length - 1]) + ".";
 const intro = node("div"), end = E.leads[E.leads.length - 1];
-intro.append(node("p", "Ask about precipitation, 925 mb wind, sea-level pressure, 850 mb temperature, 500 mb height or precipitable water. Tap the map to choose a place."));
-for (const t of ["What’s driving the uncertainty in 925 mb wind near Montauk at " + end + " hours?", "Why is rain uncertain near Boston at " + end + " hours?"]) { const b = node("button", t); b.type = "button"; b.onclick = () => ask(t); const r = node("div", null, "row"); r.append(b); intro.append(r); }
+intro.append(node("p", "Ask about " + Questions.HELD + ". Tap the map to choose a place."));
+for (const t of ["What’s driving the uncertainty in 925 mb wind near Montauk at " + end + " hours?", "Why is snow uncertain near Boston at " + end + " hours?", "What drives the gusts at the ground near New York at " + end + " hours?"]) { const b = node("button", t); b.type = "button"; b.onclick = () => ask(t); const r = node("div", null, "row"); r.append(b); intro.append(r); }
 $$("log").append(intro);
 paint();
 if (window.parent !== window) {

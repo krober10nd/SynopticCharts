@@ -147,6 +147,10 @@ they explain. Follow up with "what about rain?" or tap another place. Answers ar
 from the ensemble members; no language model is involved. When nothing stands out from chance,
 it says so.
 
+You can ask about the weather at the ground, as well as the pattern behind it: gusts, snow, freezing rain and sleet, temperature, instability and
+severe thunderstorm potential, besides precipitation, 925 mb wind, 850 mb temperature, 500 mb height, sea-level pressure and precipitable water.
+For gusts and thunderstorms it also counts the members that reach a level that matters.
+
 ![A question about 925 mb wind near Montauk. Sea-level pressure off New Jersey 12 hours earlier is outlined, and accounts for 33% of the spread.](docs/images/ask.png)
 
 ## Data

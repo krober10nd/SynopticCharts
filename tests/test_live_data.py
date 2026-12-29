@@ -100,7 +100,7 @@ def test_explain_page(config, model, monkeypatch):
     assert os.path.getsize(out) > 100_000
 
 
-def test_ask_page(config):
+def test_ask_page(config, monkeypatch):
     """Real members, a real question, answered by the engine in the page."""
     import json
     import subprocess
@@ -109,7 +109,16 @@ def test_ask_page(config):
     import synoptic_charts
     from synoptic_charts.uncertainty import fetch_ensemble, pack, write_ask_page
 
+    from synoptic_charts.data import fields as source
+
+    fetched, ranges = [], source._ranges
+    monkeypatch.setattr(source, "_ranges", lambda *a: (fetched.append(ranges(*a)), fetched[-1])[1])
     fields, lat, lon = fetch_ensemble(CYCLE, range(0, 49, 12), config.cache_dir)
+    print("FETCHED MB for 5 times", round(sum(map(len, fetched)) / 1e6))
+    # Each hazard must be there, and vary between members.
+    for name in ("gust", "t2m", "cape", "severe"):
+        assert fields[name, 48].std(axis=0).max() > 0, name
+    assert (fields["snow", 48] + fields["ice", 48] <= fields["precip", 48] + 0.01).all() and fields["snow", 48].max() > 0
     for (name, lead), values in sorted(fields.items()):
         print("ENSEMBLE", name, lead, values.shape, round(float(values.min()), 1), round(float(values.mean()), 1),
               round(float(values.max()), 1), "spread", round(float(values.std(axis=0).mean()), 2))
@@ -124,7 +133,7 @@ def test_ask_page(config):
     script = f"""
     const S = require('{here}/sensitivity.js'), Q = require('{here}/questions.js');
     const E = S.load(JSON.parse(require('fs').readFileSync('{packed}')));
-    for (const t of ['925 wind near Montauk at 48 hours', 'rain near Boston at 48 hours', 'pressure near Buffalo at 48 hours']) {{
+    for (const t of ['925 wind near Montauk at 48 hours', 'rain near Boston at 48 hours', 'pressure near Buffalo at 48 hours', 'gusts near New York at 48 hours', 'snow near Buffalo at 48 hours', 'severe storms near Atlanta at 48 hours']) {{
       const q = Q.read(t, null, E.leads, E.cycle), from = [0, 12, 24, 36];
       const start = Date.now();
       const v = S.target(E, q.field, q.lead, q.lat, q.lon), s = from.map(h => S.skill(E, h, v, 2).toFixed(2));
