@@ -200,17 +200,19 @@ class ChartMap {
   }
 
   paintFill() {
-    const d = this.data, field = d.fields[d.views[this.chosen].field], raw = field.raw, n = d.grid.columns;
+    const d = this.data, view = d.views[this.chosen], field = d.fields[view.field], raw = field.raw, n = d.grid.columns;
+    // A view may be measured in units of its own, with its own colors.
+    const steps = view.levels || d.levels;
     const fine = this.quick ? 0.5 : Math.min(this.dense, 1.5);
     const w = Math.round(this.width * fine), h = Math.round(this.height * fine), {at, across, up} = this.locate(w, h);
     // Color for every possible stored number.
     if (!field.colors) {
       field.colors = new Uint32Array(65536);
-      const rgb = d.colors.map(c => (255 << 24 | parseInt(c.slice(5, 7), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16)) >>> 0);
+      const rgb = (view.colors || d.colors).map(c => (255 << 24 | parseInt(c.slice(5, 7), 16) << 16 | parseInt(c.slice(3, 5), 16) << 8 | parseInt(c.slice(1, 3), 16)) >>> 0);
       let bin = 0;
       for (let v = 0; v < 65536; v++) {
         const real = (v - 32768) * field.scale + field.offset;
-        while (bin < d.levels.length && real >= d.levels[bin]) bin++;
+        while (bin < steps.length && real >= steps[bin]) bin++;
         field.colors[v] = rgb[bin];
       }
     }

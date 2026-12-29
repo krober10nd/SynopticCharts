@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="source" content="dc2066fb6d86ec21">
+<title>Severe thunderstorms</title>
+<style>
+:root { color-scheme:light; --ink:#0b0b0b; --soft:#52514e; --line:#d5d4cf; --page:#f9f9f7; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:17px/1.6 system-ui, sans-serif; }
+main { max-width:46rem; margin:auto; padding:24px 20px 80px; }
+h1 { font-size:1.7rem; line-height:1.25; margin:0 0 12px; } h2 { font-size:1.25rem; margin:2.2em 0 .5em; padding-top:.7em; border-top:1px solid var(--line); } h3 { font-size:1.03rem; margin:1.6em 0 .3em; }
+p, ul, ol { margin:0 0 1em; } li { margin:.25em 0; } a { color:#1c5cab; } a:focus-visible { outline:3px solid #2a78d6; outline-offset:2px; }
+nav { background:#fff; border:1px solid var(--line); border-radius:6px; padding:10px 18px; margin:0 0 1.4em; } nav ol { margin:0; padding-left:1.3em; } @media (min-width:600px) { nav ol { columns:2; column-gap:2.5em; } } nav a { text-decoration:none; } nav a:hover { text-decoration:underline; }
+.eq { overflow-x:auto; overflow-y:hidden; margin:0 0 1em; padding:4px 0; } math { font-family:"STIX Two Math", "Cambria Math", "Latin Modern Math", "Noto Sans Math", math; } .eq math { font-size:1.08em; } mfrac { margin-inline:.1em; }
+.wide { overflow-x:auto; margin:0 0 1em; } table { border-collapse:collapse; font-size:.95em; } th, td { text-align:left; vertical-align:top; padding:6px 14px 6px 0; border-bottom:1px solid var(--line); } th { color:var(--soft); font-weight:600; }
+figure { margin:1.4em 0; } figure svg { display:block; width:100%; height:auto; min-width:560px; border:1px solid var(--line); } figcaption { color:var(--soft); font-size:.92em; margin-top:8px; }
+blockquote { margin:0 0 1em; padding:2px 0 2px 14px; border-left:3px solid var(--ink); } blockquote p { margin:0; }
+@media print { body { background:#fff; font-size:11pt; } main { max-width:none; padding:0; } nav { display:none; } figure, .eq, tr { break-inside:avoid; } h2, h3 { break-after:avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1 id="severe-thunderstorms">Severe thunderstorms</h1>
+<nav aria-label="Contents"><ol><li><a href="#what-the-chart-is-for">What the chart is for</a></li><li><a href="#symbols">Symbols</a></li><li><a href="#how-strong-the-updraft-could-be">How strong the updraft could be</a></li><li><a href="#why-shear-matters">Why shear matters</a></li><li><a href="#helicity">Helicity</a></li><li><a href="#the-storm-motion">The storm motion</a></li><li><a href="#a-worked-example">A worked example</a></li><li><a href="#what-the-app-computes">What the app computes</a></li><li><a href="#reading-the-map">Reading the map</a></li><li><a href="#where-it-fails">Where it fails</a></li><li><a href="#further-reading">Further reading</a></li></ol></nav>
+<p>The map shows where unstable air and strong wind shear overlap. The first view multiplies the two. The others show each ingredient alone: instability, shear, the turning of the low-level wind, and inhibition.</p>
+<blockquote>
+<p><strong>In one sentence:</strong> instability gives the updraft its strength, shear keeps the updraft apart from its own rain and gives it something to rotate, and neither starts a storm.</p>
+</blockquote>
+<h2 id="what-the-chart-is-for">What the chart is for</h2>
+<p>A thunderstorm needs moisture, instability and lift. To last for hours and turn severe it also needs shear. The large-scale maps tell you about lift. This one tells you what a storm would become if lift arrives. Read it together with the maps of rising air and frontogenesis, never alone.</p>
+<h2 id="symbols">Symbols</h2>
+<div class="wide"><table>
+<thead>
+<tr class="header">
+<th>Symbol</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><math display="inline"><mi>B</mi></math></td>
+<td>buoyancy of the rising parcel</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><msub><mi>T</mi><mi>v</mi></msub></math></td>
+<td>virtual temperature</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><msub><mi>z</mi><mi>f</mi></msub></math>, <math display="inline"><msub><mi>z</mi><mi>e</mi></msub></math></td>
+<td>levels where the parcel becomes, and stops being, warmer than its surroundings</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><mi>w</mi></math></td>
+<td>vertical velocity</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><mi>𝐕</mi></math>, <math display="inline"><mi>𝐂</mi></math></td>
+<td>wind, and motion of the storm</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><msub><mi>𝛚</mi><mi>h</mi></msub></math></td>
+<td>horizontal vorticity of the environment</td>
+</tr>
+<tr class="odd">
+<td><math display="inline"><mi>ζ</mi></math></td>
+<td>vertical vorticity</td>
+</tr>
+<tr class="even">
+<td><math display="inline"><mi>H</mi></math></td>
+<td>storm-relative helicity</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="how-strong-the-updraft-could-be">How strong the updraft could be</h2>
+<p>Leave out drag, mixing and the pressure field of the storm. The vertical momentum equation of a parcel is then</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mfrac><mrow><mi>d</mi><mi>w</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>w</mi><mfrac><mrow><mi>d</mi><mi>w</mi></mrow><mrow><mi>d</mi><mi>z</mi></mrow></mfrac><mo>=</mo><mfrac><mi>d</mi><mrow><mi>d</mi><mi>z</mi></mrow></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><mfrac><msup><mi>w</mi><mn>2</mn></msup><mn>2</mn></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>B</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>B</mi><mo>=</mo><mi>g</mi><mspace width="0.167em"></mspace><mfrac><mrow><msub><mi>T</mi><mrow><mi>v</mi><mo>,</mo><mtext mathvariant="normal">parcel</mtext></mrow></msub><mo>−</mo><msub><mi>T</mi><mi>v</mi></msub></mrow><msub><mi>T</mi><mi>v</mi></msub></mfrac><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>Integrate from the level where the parcel becomes buoyant to the level where it stops. The integral of buoyancy is the convective available potential energy, CAPE:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">A</mi><mi mathvariant="normal">P</mi><mi mathvariant="normal">E</mi></mrow><mo>=</mo><msubsup><mo>∫</mo><msub><mi>z</mi><mi>f</mi></msub><msub><mi>z</mi><mi>e</mi></msub></msubsup><mi>B</mi><mspace width="0.167em"></mspace><mi>d</mi><mi>z</mi><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>w</mi><mtext mathvariant="normal">max</mtext></msub><mo>=</mo><msqrt><mrow><mn>2</mn><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">A</mi><mi mathvariant="normal">P</mi><mi mathvariant="normal">E</mi></mrow></mrow></msqrt><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>Real updrafts reach perhaps half of that. Below <math display="inline"><msub><mi>z</mi><mi>f</mi></msub></math> the same integral is negative. Its size is the inhibition, and lift or heating has to overcome it before anything happens.</p>
+<h2 id="why-shear-matters">Why shear matters</h2>
+<p><strong>It separates updraft and rain.</strong> Without shear, rain falls back through the updraft and kills it within an hour. With shear, the rain falls downstream, and the updraft goes on.</p>
+<p><strong>It brings rotation.</strong> A wind that changes with height has horizontal vorticity,</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><msub><mi>𝛚</mi><mi>h</mi></msub><mo>=</mo><mi>𝐤</mi><mo>×</mo><mfrac><mrow><mi>∂</mi><mi>𝐕</mi></mrow><mrow><mi>∂</mi><mi>z</mi></mrow></mfrac><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mo>−</mo><mfrac><mrow><mi>∂</mi><mi>v</mi></mrow><mrow><mi>∂</mi><mi>z</mi></mrow></mfrac><mo>,</mo><mspace width="0.222em"></mspace><mfrac><mrow><mi>∂</mi><mi>u</mi></mrow><mrow><mi>∂</mi><mi>z</mi></mrow></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>3</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>and an updraft tilts it into the vertical. To first order</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mfrac><mrow><mi>∂</mi><mi>ζ</mi></mrow><mrow><mi>∂</mi><mi>t</mi></mrow></mfrac><mo>≈</mo><msub><mi>𝛚</mi><mi>h</mi></msub><mo>⋅</mo><msub><mi>∇</mi><mi>h</mi></msub><mi>w</mi><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>4</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>Look at a single updraft in westerly shear. The vorticity <math display="inline"><msub><mi>𝛚</mi><mi>h</mi></msub></math> points north, so <math display="inline"><mi>ζ</mi></math> grows on the south side, where <math display="inline"><mi>w</mi></math> increases northward, and becomes negative on the north side. The result is a pair of vortices on the flanks, with the updraft between them. Each vortex lowers the pressure at mid-level and lifts new air beneath it. That is how a storm splits, and why the halves move off to the right and left of the shear.</p>
+<p>For the <em>updraft itself</em> to rotate, the inflow has to carry vorticity along its own direction, so that vorticity and updraft are fed in together.</p>
+<h2 id="helicity">Helicity</h2>
+<p>That streamwise part, summed over the inflow layer, is the storm-relative helicity:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mi>H</mi><mo>=</mo><msubsup><mo>∫</mo><mn>0</mn><mi>h</mi></msubsup><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐕</mi><mo>−</mo><mi>𝐂</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>⋅</mo><msub><mi>𝛚</mi><mi>h</mi></msub><mspace width="0.167em"></mspace><mi>d</mi><mi>z</mi><mo>=</mo><mo>−</mo><msubsup><mo>∫</mo><mn>0</mn><mi>h</mi></msubsup><mi>𝐤</mi><mo>⋅</mo><mrow><mo stretchy="true" form="prefix">[</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>𝐕</mi><mo>−</mo><mi>𝐂</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>×</mo><mfrac><mrow><mi>∂</mi><mi>𝐕</mi></mrow><mrow><mi>∂</mi><mi>z</mi></mrow></mfrac><mo stretchy="true" form="postfix">]</mo></mrow><mi>d</mi><mi>z</mi><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>5</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p><strong>It is an area.</strong> Draw the wind vectors at each height from one origin and join their tips: that is the hodograph. In equation 5, the cross product of the relative wind with a small step along the hodograph is twice the triangle between them. So <math display="inline"><mi>H</mi></math> is twice the area swept out around the storm motion, positive when the wind turns clockwise with height.</p>
+<p>Two consequences are worth remembering:</p>
+<ul>
+<li>It depends on <math display="inline"><mi>𝐂</mi></math>. The same wind profile gives a storm that moves to the right more helicity than one that moves with the mean wind.</li>
+<li>A straight hodograph has none for a storm that moves on the line, but has some for one that leaves it. Moving off the hodograph is what turns crosswise vorticity into streamwise.</li>
+</ul>
+<h2 id="the-storm-motion">The storm motion</h2>
+<p>The storm is not there yet, so its motion has to be assumed. Bunkers and others (2000) found that rotating storms move with the mean wind of the lowest 6 km, plus 7.5 m s⁻¹ to the right of the shear:</p>
+<div class="eq" tabindex="0"><math display="block"><mrow><mi>𝐂</mi><mo>=</mo><msub><mover><mi>𝐕</mi><mo accent="true">‾</mo></mover><mrow><mn>0</mn><mo>−</mo><mn>6</mn></mrow></msub><mo>+</mo><mn>7.5</mn><mspace width="0.222em"></mspace><msup><mtext mathvariant="normal">m s</mtext><mrow><mo>−</mo><mn>1</mn></mrow></msup><mspace width="0.278em"></mspace><mfrac><mrow><mi>Δ</mi><mi>𝐕</mi><mo>×</mo><mi>𝐤</mi></mrow><mrow><mo stretchy="true" form="prefix">|</mo><mi>Δ</mi><mi>𝐕</mi><mo stretchy="true" form="postfix">|</mo></mrow></mfrac><mspace width="2.0em"></mspace><mrow><mo stretchy="true" form="prefix">(</mo><mn>6</mn><mo stretchy="true" form="postfix">)</mo></mrow></mrow></math></div>
+<p>Here <math display="inline"><mrow><mi>Δ</mi><mi>𝐕</mi></mrow></math> is the mean wind from 5.5 to 6 km less that of the lowest 500 m.</p>
+<h2 id="a-worked-example">A worked example</h2>
+<p><strong>Example.</strong> A spring afternoon has 2000 J/kg of instability. The wind is from 160° at 12 kt near the ground, 200° at 34 kt at 1 km, 235° at 42 kt at 3 km and 250° at 60 kt at 6 km.</p>
+<p><em>Updraft.</em> Equation 2 gives <math display="inline"><msqrt><mrow><mn>2</mn><mo>×</mo><mn>2000</mn></mrow></msqrt></math>, or 63 m s⁻¹.</p>
+<p><em>Shear.</em> The vector change of wind from the ground to 6 km is 61 kt, or 31.5 m s⁻¹. That is a horizontal vorticity of about 5.2 × 10⁻³ s⁻¹, some fifty times the Coriolis parameter. Over the lowest kilometer it is 26 kt.</p>
+<p><em>Storm motion.</em> Equation 6 gives a storm from 252° at 33 kt.</p>
+<p><em>Helicity.</em> 347 m² s⁻² below 3 km, of which 246 m² s⁻² lies below 1 km. So most of the turning is near the ground, which is the pattern of concern for tornadoes.</p>
+<p><em>The product.</em> <math display="inline"><mrow><msqrt><mrow><mn>2</mn><mspace width="0.167em"></mspace><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">A</mi><mi mathvariant="normal">P</mi><mi mathvariant="normal">E</mi></mrow></mrow></msqrt><mo>×</mo><mtext mathvariant="normal">shear</mtext><mo>=</mo><mn>1991</mn></mrow></math> m² s⁻².</p>
+<p><em>Sensitivity.</em> Drier air near the ground that leaves 500 J/kg would halve it, to 995 m² s⁻². The shear of a strong system is usually forecast well. The instability is not.</p>
+<figure><div class="wide"><svg role="img" aria-label="Left: hodograph of the example, with the area swept out below 3 km around the storm motion shaded. Right: the product of instability and shear, with the example at 2000 J/kg and 61 kt" viewBox="0 0 532.8 266.4" version="1.1">
+<defs>
+<style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+</defs>
+<g id="figure_1">
+<g id="patch_1">
+<path d="M 0 266.4 
+L 532.8 266.4 
+L 532.8 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="axes_1">
+<g id="patch_2">
+<path d="M 35.58 198.82 
+L 271.20 198.82 
+L 271.20 52.36 
+L 35.58 52.36 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="patch_3">
+<path d="M 173.02 154.46 
+L 60.72 150.18 
+L 67.13 124.10 
+L 73.79 96.93 
+L 92.31 90.64 
+L 110.82 84.36 
+L 121.00 86.62 
+L 131.19 88.88 
+L 141.38 91.14 
+L 151.56 93.40 
+L 159.51 97.39 
+L 167.45 101.39 
+L 175.39 105.39 
+L 183.34 109.38 
+z
+" clip-path="url(#pbda86b8b9a)" style="fill: #cfe3fb"/>
+</g>
+<g id="matplotlib.axis_1">
+<g id="xtick_1">
+<g id="line2d_1">
+<path d="M 41.95 198.82 
+L 41.95 52.36 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_2">
+<defs>
+<path id="m4184146170" d="M 0 0 
+L 0 3.5 
+" style="stroke: #52514e; stroke-width: 0.8"/>
+</defs>
+<g>
+<use xlink:href="#m4184146170" x="41.95" y="198.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_1">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="41.95" y="213.04" transform="rotate(-0 41.95 213.04)">−10</text>
+</g>
+</g>
+<g id="xtick_2">
+<g id="line2d_3">
+<path d="M 73.79 198.82 
+L 73.79 52.36 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_4">
+<g>
+<use xlink:href="#m4184146170" x="73.79" y="198.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_2">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="73.79" y="213.04" transform="rotate(-0 73.79 213.04)">0</text>
+</g>
+</g>
+<g id="xtick_3">
+<g id="line2d_5">
+<path d="M 105.63 198.82 
+L 105.63 52.36 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_6">
+<g>
+<use xlink:href="#m4184146170" x="105.63" y="198.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_3">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="105.63" y="213.04" transform="rotate(-0 105.63 213.04)">10</text>
+</g>
+</g>
+<g id="xtick_4">
+<g id="line2d_7">
+<path d="M 137.47 198.82 
+L 137.47 52.36 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_8">
+<g>
+<use xlink:href="#m4184146170" x="137.47" y="198.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_4">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="137.47" y="213.04" transform="rotate(-0 137.47 213.04)">20</text>
+</g>
+</g>
+<g id="xtick_5">
+<g id="line2d_9">
+<path d="M 169.31 198.82 
+L 169.31 52.36 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_10">
+<g>
+<use xlink:href="#m4184146170" x="169.31" y="198.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_5">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="169.31" y="213.04" transform="rotate(-0 169.31 213.04)">30</text>
+</g>
+</g>
+<g id="xtick_6">
+<g id="line2d_11">
+<path d="M 201.15 198.82 
+L 201.15 52.36 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_12">
+<g>
+<use xlink:href="#m4184146170" x="201.15" y="198.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_6">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="201.15" y="213.04" transform="rotate(-0 201.15 213.04)">40</text>
+</g>
+</g>
+<g id="xtick_7">
+<g id="line2d_13">
+<path d="M 232.99 198.82 
+L 232.99 52.36 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_14">
+<g>
+<use xlink:href="#m4184146170" x="232.99" y="198.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_7">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="232.99" y="213.04" transform="rotate(-0 232.99 213.04)">50</text>
+</g>
+</g>
+<g id="xtick_8">
+<g id="line2d_15">
+<path d="M 264.83 198.82 
+L 264.83 52.36 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_16">
+<g>
+<use xlink:href="#m4184146170" x="264.83" y="198.82" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_8">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="264.83" y="213.04" transform="rotate(-0 264.83 213.04)">60</text>
+</g>
+</g>
+<g id="text_9">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="153.39" y="226.54" transform="rotate(-0 153.39 226.54)">toward the east</text>
+</g>
+</g>
+<g id="matplotlib.axis_2">
+<g id="ytick_1">
+<g id="line2d_17">
+<path d="M 35.58 186.08 
+L 271.20 186.08 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_18">
+<defs>
+<path id="mca2a421517" d="M 0 0 
+L -3.5 0 
+" style="stroke: #52514e; stroke-width: 0.8"/>
+</defs>
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="186.08" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_10">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="189.69" transform="rotate(-0 28.58 189.69)">0</text>
+</g>
+</g>
+<g id="ytick_2">
+<g id="line2d_19">
+<path d="M 35.58 154.24 
+L 271.20 154.24 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_20">
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="154.24" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_11">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="157.85" transform="rotate(-0 28.58 157.85)">10</text>
+</g>
+</g>
+<g id="ytick_3">
+<g id="line2d_21">
+<path d="M 35.58 122.40 
+L 271.20 122.40 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_22">
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="122.40" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_12">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="126.01" transform="rotate(-0 28.58 126.01)">20</text>
+</g>
+</g>
+<g id="ytick_4">
+<g id="line2d_23">
+<path d="M 35.58 90.56 
+L 271.20 90.56 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_24">
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="90.56" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_13">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="94.17" transform="rotate(-0 28.58 94.17)">30</text>
+</g>
+</g>
+<g id="ytick_5">
+<g id="line2d_25">
+<path d="M 35.58 58.72 
+L 271.20 58.72 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #e4e3dd; stroke-width: 0.7; stroke-linecap: square"/>
+</g>
+<g id="line2d_26">
+<g>
+<use xlink:href="#mca2a421517" x="35.58" y="58.72" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_14">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="28.58" y="62.33" transform="rotate(-0 28.58 62.33)">40</text>
+</g>
+</g>
+<g id="text_15">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="10.21" y="125.59" transform="rotate(-90 10.21 125.59)">toward the north</text>
+</g>
+</g>
+<g id="line2d_27">
+<path d="M 60.72 150.18 
+L 67.13 124.10 
+L 73.79 96.93 
+L 92.31 90.64 
+L 110.82 84.36 
+L 121.00 86.62 
+L 131.19 88.88 
+L 141.38 91.14 
+L 151.56 93.40 
+L 159.51 97.39 
+L 167.45 101.39 
+L 175.39 105.39 
+L 183.34 109.38 
+L 189.13 110.95 
+L 194.92 112.52 
+L 200.71 114.09 
+L 206.50 115.66 
+L 212.29 117.23 
+L 218.08 118.80 
+L 223.95 119.13 
+L 229.82 119.45 
+L 235.69 119.77 
+L 241.57 120.10 
+L 247.44 120.42 
+L 253.31 120.74 
+" clip-path="url(#pbda86b8b9a)" style="fill: none; stroke: #0b0b0b; stroke-width: 2.2; stroke-linecap: square"/>
+</g>
+<g id="line2d_28">
+<defs>
+<path id="mb0b083fdd4" d="M 0 2.5 
+C 0.66 2.5 1.29 2.23 1.76 1.76 
+C 2.23 1.29 2.5 0.66 2.5 0 
+C 2.5 -0.66 2.23 -1.29 1.76 -1.76 
+C 1.29 -2.23 0.66 -2.5 0 -2.5 
+C -0.66 -2.5 -1.29 -2.23 -1.76 -1.76 
+C -2.23 -1.29 -2.5 -0.66 -2.5 0 
+C -2.5 0.66 -2.23 1.29 -1.76 1.76 
+C -1.29 2.23 -0.66 2.5 0 2.5 
+z
+" style="stroke: #0b0b0b"/>
+</defs>
+<g clip-path="url(#pbda86b8b9a)">
+<use xlink:href="#mb0b083fdd4" x="60.72" y="150.18" style="fill: #0b0b0b; stroke: #0b0b0b"/>
+</g>
+</g>
+<g id="line2d_29">
+<g clip-path="url(#pbda86b8b9a)">
+<use xlink:href="#mb0b083fdd4" x="110.82" y="84.36" style="fill: #0b0b0b; stroke: #0b0b0b"/>
+</g>
+</g>
+<g id="line2d_30">
+<g clip-path="url(#pbda86b8b9a)">
+<use xlink:href="#mb0b083fdd4" x="183.34" y="109.38" style="fill: #0b0b0b; stroke: #0b0b0b"/>
+</g>
+</g>
+<g id="line2d_31">
+<g clip-path="url(#pbda86b8b9a)">
+<use xlink:href="#mb0b083fdd4" x="253.31" y="120.74" style="fill: #0b0b0b; stroke: #0b0b0b"/>
+</g>
+</g>
+<g id="line2d_32">
+<defs>
+<path id="mb113aa3d4e" d="M -0 4.94 
+L 4.94 0 
+L 0 -4.94 
+L -4.94 -0 
+z
+" style="stroke: #257de0; stroke-linejoin: miter"/>
+</defs>
+<g clip-path="url(#pbda86b8b9a)">
+<use xlink:href="#mb113aa3d4e" x="173.02" y="154.46" style="fill: #257de0; stroke: #257de0; stroke-linejoin: miter"/>
+</g>
+</g>
+<g id="patch_4">
+<path d="M 35.58 198.82 
+L 35.58 52.36 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="patch_5">
+<path d="M 35.58 198.82 
+L 271.20 198.82 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="text_16">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="48.72" y="161.18" transform="rotate(-0 48.72 161.18)">10 m</text>
+</g>
+<g id="text_17">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="80.82" y="82.36" transform="rotate(-0 80.82 82.36)">1 km</text>
+</g>
+<g id="text_18">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="187.34" y="103.38" transform="rotate(-0 187.34 103.38)">3 km</text>
+</g>
+<g id="text_19">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="250.31" y="113.74" transform="rotate(-0 250.31 113.74)">6 km</text>
+</g>
+<g id="patch_6">
+<path d="M 64.68 149.58 
+Q 157.02 135.46 247.59 121.62 
+" style="fill: none; stroke: #b3361d; stroke-width: 1.6; stroke-linecap: round"/>
+<path d="M 243.55 120.31 
+L 247.59 121.62 
+L 244.12 124.07 
+z
+" style="fill: #b3361d; stroke: #b3361d; stroke-width: 1.6; stroke-linecap: round"/>
+</g>
+<g id="text_20">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; fill: #b3361d" transform="translate(81.29 139.94) rotate(-9)">6 km shear</text>
+</g>
+<g id="text_21">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #257de0" x="173.02" y="171.97" transform="rotate(-0 173.02 171.97)">storm motion</text>
+</g>
+<g id="text_22">
+<text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="35.58" y="46.36" transform="rotate(-0 35.58 46.36)">Wind at each height (kt)</text>
+</g>
+</g>
+<g id="axes_2">
+<g id="patch_7">
+<path d="M 312.82 233.39 
+L 517.71 233.39 
+L 517.71 17.78 
+L 312.82 17.78 
+z
+" style="fill: #ffffff"/>
+</g>
+<g id="matplotlib.axis_3">
+<g id="xtick_9">
+<g id="line2d_33">
+<g>
+<use xlink:href="#m4184146170" x="312.82" y="233.39" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_23">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="312.82" y="247.61" transform="rotate(-0 312.82 247.61)">0</text>
+</g>
+</g>
+<g id="xtick_10">
+<g id="line2d_34">
+<g>
+<use xlink:href="#m4184146170" x="364.04" y="233.39" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_24">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="364.04" y="247.61" transform="rotate(-0 364.04 247.61)">1000</text>
+</g>
+</g>
+<g id="xtick_11">
+<g id="line2d_35">
+<g>
+<use xlink:href="#m4184146170" x="415.26" y="233.39" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_25">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="415.26" y="247.61" transform="rotate(-0 415.26 247.61)">2000</text>
+</g>
+</g>
+<g id="xtick_12">
+<g id="line2d_36">
+<g>
+<use xlink:href="#m4184146170" x="466.49" y="233.39" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_26">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="466.49" y="247.61" transform="rotate(-0 466.49 247.61)">3000</text>
+</g>
+</g>
+<g id="xtick_13">
+<g id="line2d_37">
+<g>
+<use xlink:href="#m4184146170" x="517.71" y="233.39" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_27">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="517.71" y="247.61" transform="rotate(-0 517.71 247.61)">4000</text>
+</g>
+</g>
+<g id="text_28">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="415.26" y="261.11" transform="rotate(-0 415.26 261.11)">instability, J/kg</text>
+</g>
+</g>
+<g id="matplotlib.axis_4">
+<g id="ytick_6">
+<g id="line2d_38">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="233.39" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_29">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="237.00" transform="rotate(-0 305.82 237.00)">0</text>
+</g>
+</g>
+<g id="ytick_7">
+<g id="line2d_39">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="206.44" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_30">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="210.05" transform="rotate(-0 305.82 210.05)">10</text>
+</g>
+</g>
+<g id="ytick_8">
+<g id="line2d_40">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="179.49" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_31">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="183.10" transform="rotate(-0 305.82 183.10)">20</text>
+</g>
+</g>
+<g id="ytick_9">
+<g id="line2d_41">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="152.54" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_32">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="156.15" transform="rotate(-0 305.82 156.15)">30</text>
+</g>
+</g>
+<g id="ytick_10">
+<g id="line2d_42">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="125.59" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_33">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="129.20" transform="rotate(-0 305.82 129.20)">40</text>
+</g>
+</g>
+<g id="ytick_11">
+<g id="line2d_43">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="98.64" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_34">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="102.25" transform="rotate(-0 305.82 102.25)">50</text>
+</g>
+</g>
+<g id="ytick_12">
+<g id="line2d_44">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="71.69" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_35">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="75.29" transform="rotate(-0 305.82 75.29)">60</text>
+</g>
+</g>
+<g id="ytick_13">
+<g id="line2d_45">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="44.73" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_36">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="48.34" transform="rotate(-0 305.82 48.34)">70</text>
+</g>
+</g>
+<g id="ytick_14">
+<g id="line2d_46">
+<g>
+<use xlink:href="#mca2a421517" x="312.82" y="17.78" style="fill: #52514e; stroke: #52514e; stroke-width: 0.8"/>
+</g>
+</g>
+<g id="text_37">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="305.82" y="21.39" transform="rotate(-0 305.82 21.39)">80</text>
+</g>
+</g>
+<g id="text_38">
+<text style="font-size: 9.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: middle; fill: #52514e" x="287.45" y="125.59" transform="rotate(-90 287.45 125.59)">shear over 6 km, kt</text>
+</g>
+</g>
+<g id="QuadContourSet_1">
+<path d="M 314.57 40.75 
+L 315.08 65.24 
+L 315.83 88.30 
+L 316.35 99.15 
+L 317.18 112.71 
+L 318.07 123.55 
+L 319.11 133.05 
+L 320.27 141.18 
+L 321.50 147.96 
+L 322.71 153.39 
+L 323.80 157.46 
+L 325.18 161.84 
+L 326.59 165.59 
+L 328.40 169.66 
+L 330.33 173.27 
+L 332.38 176.53 
+L 334.44 179.30 
+L 336.65 181.86 
+L 339.37 184.58 
+L 341.65 186.55 
+L 344.74 188.87 
+L 347.83 190.88 
+L 351.05 192.71 
+L 355.03 194.68 
+L 359.15 196.44 
+L 363.72 198.14 
+L 368.42 199.66 
+L 373.57 201.12 
+L 379.74 202.65 
+L 386.95 204.18 
+L 395.19 205.68 
+L 404.45 207.12 
+L 414.75 208.48 
+L 426.07 209.76 
+L 439.46 211.04 
+L 454.90 212.29 
+L 472.41 213.48 
+L 493.00 214.66 
+L 516.68 215.78 
+L 517.71 215.82 
+L 517.71 215.82 
+" clip-path="url(#p23de6034f3)" style="fill: none; stroke: #0b0b0b; stroke-width: 1.1"/>
+<path d="M 316.62 17.78 
+L 317.38 36.77 
+L 318.32 54.40 
+L 319.36 69.31 
+L 320.45 81.52 
+L 321.67 92.37 
+L 322.78 100.50 
+L 323.88 107.28 
+L 325.18 114.13 
+L 326.70 120.84 
+L 328.27 126.72 
+L 329.82 131.69 
+L 331.35 136.02 
+L 333.41 141.01 
+L 335.47 145.31 
+L 337.68 149.32 
+L 339.59 152.37 
+L 342.24 156.10 
+L 344.74 159.19 
+L 347.83 162.54 
+L 350.92 165.47 
+L 354.01 168.07 
+L 357.09 170.39 
+L 360.18 172.48 
+L 364.30 174.97 
+L 368.42 177.17 
+L 372.55 179.15 
+L 377.69 181.34 
+L 382.83 183.29 
+L 389.01 185.37 
+L 395.49 187.29 
+L 402.39 189.10 
+L 410.63 191.01 
+L 419.01 192.71 
+L 428.13 194.36 
+L 438.43 195.99 
+L 449.75 197.57 
+L 463.14 199.20 
+L 477.55 200.73 
+L 492.42 202.11 
+L 492.42 202.11 
+" clip-path="url(#p23de6034f3)" style="fill: none; stroke: #0b0b0b; stroke-width: 1.1"/>
+<path d="M 325.07 17.78 
+L 326.22 27.27 
+L 327.76 38.12 
+L 329.32 47.62 
+L 331.15 57.11 
+L 332.64 63.89 
+L 334.44 71.12 
+L 336.50 78.33 
+L 338.56 84.66 
+L 340.91 91.01 
+L 343.18 96.43 
+L 345.06 100.50 
+L 347.13 104.57 
+L 349.89 109.45 
+L 351.95 112.76 
+L 355.03 117.26 
+L 358.12 121.28 
+L 361.21 124.92 
+L 364.30 128.23 
+L 367.87 131.69 
+L 371.51 134.90 
+L 375.63 138.18 
+L 379.78 141.18 
+L 383.90 143.89 
+L 389.01 146.95 
+L 394.16 149.73 
+L 399.31 152.26 
+L 405.48 155.01 
+L 411.66 157.50 
+L 417.84 159.76 
+L 425.05 162.17 
+L 432.25 164.35 
+L 440.49 166.61 
+L 449.75 168.91 
+L 459.15 171.02 
+L 469.32 173.08 
+L 480.64 175.15 
+L 488.46 176.46 
+L 488.46 176.46 
+" clip-path="url(#p23de6034f3)" style="fill: none; stroke: #0b0b0b; stroke-width: 1.1"/>
+<path d="M 338.38 17.78 
+L 340.06 24.56 
+L 341.92 31.34 
+L 343.98 38.12 
+L 346.26 44.90 
+L 348.80 51.68 
+L 351.05 57.11 
+L 353.52 62.53 
+L 356.23 67.96 
+L 359.22 73.38 
+L 362.53 78.80 
+L 365.33 82.98 
+L 368.42 87.22 
+L 371.51 91.12 
+L 374.92 95.08 
+L 378.74 99.15 
+L 382.92 103.21 
+L 386.95 106.80 
+L 391.07 110.18 
+L 395.19 113.30 
+L 400.34 116.89 
+L 405.48 120.17 
+L 411.29 123.55 
+L 416.81 126.51 
+L 422.99 129.55 
+L 429.16 132.35 
+L 436.37 135.34 
+L 443.58 138.08 
+L 451.81 140.95 
+L 460.05 143.57 
+L 469.32 146.27 
+L 475.52 147.94 
+M 510.63 155.90 
+L 517.71 157.25 
+L 517.71 157.25 
+" clip-path="url(#p23de6034f3)" style="fill: none; stroke: #0b0b0b; stroke-width: 1.1"/>
+<path d="M 373.30 17.78 
+L 376.47 23.21 
+L 379.74 28.42 
+L 382.83 32.99 
+L 386.56 38.12 
+L 390.04 42.57 
+L 394.29 47.62 
+L 398.28 52.00 
+L 402.39 56.22 
+L 406.51 60.16 
+L 411.66 64.73 
+L 416.81 68.96 
+L 421.96 72.88 
+L 427.10 76.54 
+L 432.57 80.16 
+L 438.43 83.78 
+L 444.61 87.33 
+L 451.51 91.01 
+L 457.99 94.22 
+L 465.73 97.79 
+L 473.43 101.08 
+L 481.32 104.22 
+M 515.25 115.54 
+L 517.71 116.25 
+L 517.71 116.25 
+" clip-path="url(#p23de6034f3)" style="fill: none; stroke: #0b0b0b; stroke-width: 1.1"/>
+</g>
+<g id="line2d_47">
+<path d="M 312.82 125.59 
+L 517.71 125.59 
+" clip-path="url(#p23de6034f3)" style="fill: none; stroke-dasharray: 7,2.8; stroke-dashoffset: 0; stroke: #00b894; stroke-width: 1.4"/>
+</g>
+<g id="line2d_48">
+<g clip-path="url(#p23de6034f3)">
+<use xlink:href="#mb113aa3d4e" x="415.26" y="68.48" style="fill: #257de0; stroke: #257de0; stroke-linejoin: miter"/>
+</g>
+</g>
+<g id="patch_8">
+<path d="M 312.82 233.39 
+L 312.82 17.78 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="patch_9">
+<path d="M 312.82 233.39 
+L 517.71 233.39 
+" style="fill: none; stroke: #8c8b86; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+</g>
+<g id="text_39">
+<text style="font-size: 8.4px; font-family: 'DejaVu Sans', sans-serif; text-anchor: end; fill: #52514e" x="515.14" y="137.72" transform="rotate(-0 515.14 137.72)">rotating storms favored above</text>
+</g>
+<g id="text_40">
+<text style="font-weight: 700; font-size: 10.5px; font-family: 'DejaVu Sans', sans-serif; text-anchor: start; fill: #0b0b0b" x="312.82" y="11.78" transform="rotate(-0 312.82 11.78)">√(2 CAPE) × shear (m² s⁻²)</text>
+</g>
+<g id="text_41">
+<g clip-path="url(#p23de6034f3)">
+<text style="font-size: 8.2px; font-family: 'DejaVu Sans', sans-serif; fill: #0b0b0b" transform="translate(312.12 19.48) rotate(-270.74)">300</text>
+</g>
+</g>
+<g id="text_42">
+<g clip-path="url(#p23de6034f3)">
+<text style="font-size: 8.2px; font-family: 'DejaVu Sans', sans-serif; fill: #0b0b0b" transform="translate(499.43 204.79) rotate(-355.06)">500</text>
+</g>
+</g>
+<g id="text_43">
+<g clip-path="url(#p23de6034f3)">
+<text style="font-size: 8.2px; font-family: 'DejaVu Sans', sans-serif; fill: #0b0b0b" transform="translate(495.23 179.58) rotate(-350.88)">900</text>
+</g>
+</g>
+<g id="text_44">
+<g clip-path="url(#p23de6034f3)">
+<text style="font-size: 8.2px; font-family: 'DejaVu Sans', sans-serif; fill: #0b0b0b" transform="translate(482.36 151.71) rotate(-345.84)">1300</text>
+</g>
+</g>
+<g id="text_45">
+<g clip-path="url(#p23de6034f3)">
+<text style="font-size: 8.2px; font-family: 'DejaVu Sans', sans-serif; fill: #0b0b0b" transform="translate(487.62 108.58) rotate(-339.60)">2000</text>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<clipPath id="pbda86b8b9a">
+<rect x="35.58" y="52.36" width="235.61" height="146.46"/>
+</clipPath>
+<clipPath id="p23de6034f3">
+<rect x="312.82" y="17.78" width="204.88" height="215.61"/>
+</clipPath>
+</defs>
+</svg>
+</div><figcaption>Left: twice the shaded area is the helicity below 3 km. Right: the same product comes from much instability with little shear, or the reverse, so look at both.</figcaption></figure>
+<h2 id="what-the-app-computes">What the app computes</h2>
+<ul>
+<li><strong>Instability and inhibition</strong> are the model's own, for the most unstable air in the lowest 180 mb. That includes storms fed from above a cool surface layer. The European open data have no inhibition.</li>
+<li><strong>The wind</strong> is put on steps of 250 m above ground, straight between the model's levels. Shear, storm motion and helicity are worked out here from that. The levels at 450, 400 and 350 mb are used so that 6 km is reached over high ground. Where the profile ends too low, nothing is drawn.</li>
+<li><strong>Outlines</strong> mark where the product is at least 300 m² s⁻² and half of its peak, with at least 250 J/kg.</li>
+<li><strong>The day at a place</strong> takes the strongest overlap within 40 km, since storms do not form at a point.</li>
+</ul>
+<h2 id="reading-the-map">Reading the map</h2>
+<ol type="1">
+<li><strong>Start with the overlap</strong>, then switch to <em>Instability</em> and <em>Shear to 6 km</em> to see which one limits it.</li>
+<li><strong>Look for lift</strong> arriving there: a front, a trough with rising air ahead of it, an old outflow boundary.</li>
+<li><strong>Check the inhibition.</strong> None by morning often means early, messy storms. Strong inhibition with strong lift late in the day means few storms, but bad ones.</li>
+<li><strong>Compare the arrows with the front.</strong> Shear along the front favors lines. Shear across it lets storms stay apart and rotate.</li>
+<li><strong>For tornadoes</strong>, look at shear and helicity below 1 km, and at how moist the air near the ground is.</li>
+</ol>
+<p>As rough guides from collections of observed storms, 25 to 40 kt over 6 km supports organized clusters and lines, and 40 kt or more favors rotating storms. Helicity below 3 km above about 150 m² s⁻² is common with those that rotate. None is a threshold in the atmosphere.</p>
+<h2 id="where-it-fails">Where it fails</h2>
+<ul>
+<li><strong>It is not a chance of storms.</strong> Most places with both ingredients stay dry. The map has not been scored against storm reports yet. Until it is, the app gives no probability.</li>
+<li><strong>Moisture near the ground.</strong> One degree in the surface dew point can change the instability by several hundred J/kg.</li>
+<li><strong>Cool-season storms.</strong> With strong shear, damaging wind and tornadoes happen with under 500 J/kg, often in thin lines that a global model does not resolve.</li>
+<li><strong>Convection in the model.</strong> Where the model has already made storms, it has used up the instability and disturbed the wind. Look at the hours before.</li>
+<li><strong>The assumed storm.</strong> Lines, storms on boundaries and storms over mountains do not move as equation 6 says, so their helicity is different.</li>
+</ul>
+<h2 id="further-reading">Further reading</h2>
+<ul>
+<li>Weisman, M. L., and J. B. Klemp, 1982: The dependence of numerically simulated convective storms on vertical wind shear and buoyancy. <em>Monthly Weather Review</em>, 110, 504-520.</li>
+<li>Davies-Jones, R., 1984: Streamwise vorticity: the origin of updraft rotation in supercell storms. <em>Journal of the Atmospheric Sciences</em>, 41, 2991-3006.</li>
+<li>Bunkers, M. J., and others, 2000: Predicting supercell motion using a new hodograph technique. <em>Weather and Forecasting</em>, 15, 61-79.</li>
+<li>Thompson, R. L., and others, 2003: Close proximity soundings within supercell environments obtained from the Rapid Update Cycle. <em>Weather and Forecasting</em>, 18, 1243-1261.</li>
+</ul>
+</main>
+</body>
+</html>

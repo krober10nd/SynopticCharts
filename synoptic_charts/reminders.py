@@ -88,6 +88,17 @@ REMINDERS = {
         "temperature did not improve it, so treat the slider as a what-if, not a forecast.",
         "A strong jet just above a shallow stable layer, and places where most of it can mix down.",
     ),
+    "severe": Reminder(
+        "Where instability and wind shear overlap, the two things a long-lived severe thunderstorm needs besides lift.",
+        "√(2 CAPE) × |V₆ₖₘ − V₁₀ₘ|, where CAPE = g ∫ (Tv,parcel − Tv)/Tv dz;  helicity = −∫ k·(V − C) × ∂V/∂z dz",
+        "Overlap first, then lift: a front, a trough or its rising air crossing the overlap while inhibition is small. Deep shear of "
+        "40 kt or more favors rotating storms, 25 to 40 kt clusters and lines. Strong turning in the lowest kilometer with little "
+        "inhibition raises the tornado threat. Arrows that lie along a front favor lines, arrows across it separate storms.",
+        "Ingredients are not storms: most places with both stay dry. The model's moisture near the ground decides the instability "
+        "and is often wrong by enough to matter. Cool-season storms can be damaging with under 500 J/kg when shear is strong. "
+        "The map has not been scored against storm reports yet, so it gives no chance.",
+        "Where instability and shear overlap, and what lifts the air there. Strong inhibition can hold storms back all day.",
+    ),
     "trend": Reminder(
         "How the forecast for one fixed time has changed from run to run.",
         "Steadiness = (newest − oldest) / Σ|change between runs|: ±1 is all one way, near 0 is back and forth",

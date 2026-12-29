@@ -95,8 +95,9 @@ function make(tag, text, attributes) {
   return node;
 }
 const TABS = [["surface", "Surface"], ["ascent", "Rising and sinking"], ["q_vector", "Q-vectors"], ["waves", "Waves at 500 mb"],
-  ["temperature_advection", "Temperature advection"], ["frontogenesis", "Frontogenesis"], ["mixing", "Wind mixing"]];
+  ["temperature_advection", "Temperature advection"], ["frontogenesis", "Frontogenesis"], ["mixing", "Wind mixing"], ["severe", "Severe thunderstorms"]];
 let tab = "surface", view = 0, chosen = 0, data = null, column = null;
+const scaled = () => ({...data, ...data.views[view]});  // units and colors, which a view may have of its own
 let spot = null;  // the place whose profile is shown: {lat, lon, name}
 const chart = new Charts.ChartMap($$("map"), {
   pick: (lat, lon) => { spot = {lat, lon}; getProfile(); overlay(); },
@@ -104,8 +105,8 @@ const chart = new Charts.ChartMap($$("map"), {
     const tip = $$("tip"), v = x === null || !data ? NaN : chart.value(x, y);
     tip.hidden = x === null || !data;
     if (tip.hidden) return;
-    const decimals = 1, shown = v.toFixed(decimals).replace("-", "−");
-    tip.textContent = Number.isFinite(v) ? (v > 0 && data.levels[0] < 0 ? "+" : "") + shown + " " + data.units : "No data";
+    const scale = scaled(), decimals = Math.abs(v) >= 100 ? 0 : 1, shown = v.toFixed(decimals).replace("-", "−");
+    tip.textContent = Number.isFinite(v) ? (v > 0 && scale.levels[0] < 0 ? "+" : "") + shown + " " + scale.units : "No data";
     tip.style.left = Math.min(x + 14, chart.width - tip.offsetWidth - 4) + "px"; tip.style.top = Math.max(y - 34, 4) + "px";
   },
   moved: () => overlay(),
@@ -160,8 +161,9 @@ function draw() {
   $$("views").hidden = p.views.length < 2;
   choices("views", p.views.map(q => q.name), view, i => { view = i; draw(); });
   chart.canvas.setAttribute("aria-label", p.title + " map. " + p.examples.map(e => e.name + ", " + e.place + ". " + e.sentence).join(" "));
-  $$("low").textContent = p.low; $$("high").textContent = p.high; $$("units").textContent = p.units;
-  const shades = p.levels[0] < 0 ? p.colors : p.colors.slice(1);
+  const look = scaled();
+  $$("low").textContent = look.low; $$("high").textContent = look.high; $$("units").textContent = look.units;
+  const shades = look.levels[0] < 0 ? look.colors : look.colors.slice(1);
   $$("bar").style.background = "linear-gradient(90deg, " + shades.map((c, i) => c + " " + 100 * i / shades.length + "% " + 100 * (i + 1) / shades.length + "%").join(", ") + ")";
   $$("cue").replaceChildren(make("strong", "Look for: "), p.cue);
   $$("caption").textContent = p.caption;

@@ -21,6 +21,7 @@ from .calculations.features import find_closed_minima
 from .dynamics.diagnostics import DRY_AIR_GAS_CONSTANT, KAPPA
 from .dynamics.sphere import GRAVITY
 from .explain import SPECS, _distance_km
+from .severe import CAPPED, ORGANIZED_KT, SOME_CAPE, SUPERCELL_KT, TURNING
 from .frames import restore
 from .mixing import KNOTS, LEVELS, saturation_vapor_pressure
 
@@ -35,6 +36,8 @@ GUST_KT, STRONG_GUST_KT = 40, 50
 COLD_C, HOT_C = -26.0, 37.8  # as felt: about -15 and 100 degrees Fahrenheit
 HEAVY_RAIN_MM, SNOW_MM, ICE_MM, WET_MM = 25.0, 2.5, 0.25, 1.0  # a day, as liquid
 STORM_CAPE = 500.0  # J/kg, while it is raining
+STORM_KM = 40.0  # a thunderstorm this close counts as here
+SEVERE_POTENTIAL = 500.0  # m2/s2; instability and shear together, before the day's words mention organized storms
 
 KINDS = ("rain", "snow", "sleet", "freezing rain")
 
@@ -130,6 +133,7 @@ class Moment:
     sinking: float  # the same for sinking air, positive
     parts: Tuple[float, float]  # vorticity and temperature advection, where the forcing for rising air is strongest
     systems: List[Tuple[str, float, float, float]] = field(default_factory=list)  # "L" or "H", km, bearing, hPa
+    severe: Dict[str, float] = field(default_factory=dict)  # ingredients where they overlap most within STORM_KM; kt
 
 
 def bearing(lat1, lon1, lat2, lon2) -> float:
@@ -201,6 +205,19 @@ def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
                 strongest = values >= dynamics["ascent"]
                 parts = tuple(float(np.nanmean((get(f"ascent/term/{name}", *near)[close] * spec.scale)[strongest]))
                               for name in ("Vorticity advection", "Temperature advection"))
+        severe = {}
+        if "storms/potential" in scales:
+            around = box(STORM_KM)
+            here = _distance_km(*np.meshgrid(lats[around[0]], lons[around[1]], indexing="ij"), lat, lon) <= STORM_KM
+            potential, unstable = get("storms/potential", *around), get("storms/cape", *around)
+            potential = np.where(here & (unstable >= SOME_CAPE), potential, np.nan)
+            if np.isfinite(potential).any():
+                at = np.unravel_index(np.nanargmax(potential), potential.shape)
+                severe = {"potential": float(potential[at]), "cape": float(unstable[at]), "shear": float(get("storms/shear", *around)[at]) * KNOTS,
+                          "helicity": float(get("storms/helicity", *around)[at])}
+                held = get("storms/inhibition", *around)
+                if held is not None:
+                    severe["inhibition"] = float(held[at])
         # Wider than is mentioned, since a center counts only if its isobar closes.
         wide = box(2 * max(SYSTEM_KM.values()))
         pressure, y, x = get("surface/mslp", *wide), lats[wide[0]], lons[wide[1]]
@@ -219,7 +236,7 @@ def read_moment(path: str, lat: float, lon: float) -> Optional[Moment]:
     return Moment(
         lead=about["lead"], valid=datetime.fromisoformat(about["cycle"]) + timedelta(hours=about["lead"]),
         cloud=float(cloud) / 100, hours=about["hours"], advection=advection, dynamics=dynamics, sinking=sinking,
-        parts=parts, systems=systems, **ground)
+        parts=parts, systems=systems, severe=severe, **ground)
 
 
 # ---------------------------------------------------------------- days
@@ -375,9 +392,27 @@ def _advection(day: Day) -> Tuple[float, int]:
     return (float(np.mean(values)), len(values)) if values else (float("nan"), 0)
 
 
+def _severe(day: Day) -> Optional[Moment]:
+    """The time when instability and shear overlap most near the place, if enough for organized storms."""
+    ready = [m for m in day.moments if m.severe.get("potential", 0) >= SEVERE_POTENTIAL and m.severe["shear"] >= ORGANIZED_KT]
+    return max(ready, key=lambda m: m.severe["potential"], default=None)
+
+
+def _severe_sentence(moment: Moment, raining: bool) -> str:
+    s = moment.severe
+    kind = "rotating, long-lived storms" if s["shear"] >= SUPERCELL_KT else "organized clusters or lines of storms"
+    text = (f"{'Within 40 km around' if raining else 'If a storm forms around'} {clock(moment.valid)}, {'' if raining else 'it would meet '}"
+            f"{round(s['cape'], -1):.0f} J/kg of instability and {s['shear']:.0f} kt of wind shear over 6 km{' are' if raining else ','} enough for {kind}")
+    if s["shear"] >= SUPERCELL_KT and s["helicity"] >= TURNING:
+        text += ", with strong turning of the wind near the ground"
+    if s.get("inhibition", 0) >= CAPPED:
+        text += f"; inhibition of {round(s['inhibition'], -1):.0f} J/kg may hold them back"
+    return text + ". How often that comes true has not been scored yet, so no chance is given."
+
+
 def describe(day: Day, units: Units) -> dict:
     """The blurb for a day, and the chart that goes with it."""
-    icon, said = day.icon, []
+    icon, said, severe = day.icon, [], _severe(day)
     gusts = f"Gusts near {round(day.gust.gust):.0f} kt around {clock(day.gust.valid)}."
     if icon in WET:
         heaviest = max(day.moments, key=lambda m: m.precipitation)
@@ -388,7 +423,7 @@ def describe(day: Day, units: Units) -> dict:
             if not _lift(key)[1]:  # the dynamics may have done their work earlier in the storm
                 key = heaviest
         said.append(_wet_sentence(day, units))
-        if icon == "storm":
+        if icon == "storm" and not severe:
             most = max(day.moments, key=lambda m: m.cape if m.precipitation >= 1 else 0)
             key = most
             said.append(f"Instability (convective available potential energy) reaches {round(most.cape, -1):.0f} J/kg while it rains.")
@@ -398,6 +433,8 @@ def describe(day: Day, units: Units) -> dict:
         (reason, panel), it = _lift(key), key.kind if len(_kinds(day)) > 1 else "it"
         said.append(f"When {it} is heaviest, around {clock(key.valid)}, {reason}.")
         panel = panel or "surface"
+        if icon == "storm" and severe:
+            key, panel = severe, "severe"
     elif icon == "wind":
         key, panel = day.gust, "mixing"
         said += [gusts, _system_sentence(day, "L")]
@@ -426,6 +463,8 @@ def describe(day: Day, units: Units) -> dict:
         rate, count = _advection(day)
         if count and abs(rate) >= 1:
             said.append(f"{'Warm' if rate > 0 else 'Cold'} advection at 850 mb averages {abs(rate):.1f} K per 6 hours.")
+    if severe:
+        said.append(_severe_sentence(severe, icon == "storm"))
     if key.lead > 72 and day.icons[0]:
         said.append("This far ahead the details will change; see how it moved from run to run.")
     return {"text": " ".join(s for s in said if s), "lead": key.lead, "panel": panel,

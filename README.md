@@ -29,8 +29,8 @@ It prepares the latest run of each model first, then the three runs before, and 
 far it has got. You can use any time as soon as its part of the time bar turns blue. What
 you are looking at always goes first.
 
-**It downloads a lot:** about 1.6 GB for the latest runs, 3.2 GB for the three before, and
-1.6 GB more each time new runs come out while it is open. *Pause* stops it from preparing
+**It downloads a lot:** about 1.9 GB for the latest runs, 3.8 GB for the three before, and
+1.9 GB more each time new runs come out while it is open. *Pause* stops it from preparing
 more. Choosing a place adds about 300 MB for each ensemble run, to count its members; that is paced to
 respect the server's limit and takes about ten minutes, nearest day first. Finished times are kept on disk, about 1.5 GB for all eight runs, and runs too old to
 be offered are deleted.
@@ -72,6 +72,7 @@ words are assembled from the same numbers the charts draw; no language model is 
 | Waves at 500 mb | Absolute vorticity and its advection by the geostrophic wind, split into relative and planetary parts, for following troughs and shortwaves |
 | Temperature advection | 850 mb |
 | Frontogenesis | 850 mb, split into deformation and convergence |
+| Severe thunderstorms | Where instability and wind shear overlap; also each alone, the turning of the low-level wind around a rotating storm (helicity), and inhibition. Ingredients only: no chance is given, since none has been scored yet |
 
 - A line above each map says what to look for on it.
 - The strongest examples on each map are outlined, with their values and what the other maps
@@ -81,7 +82,8 @@ words are assembled from the same numbers the charts draw; no language model is 
   example, what the app computes, and where it fails. They can be read here too:
   [surface](docs/theory/surface.md), [rising and sinking](docs/theory/ascent.md), [Q-vectors](docs/theory/q_vector.md),
   [waves at 500 mb](docs/theory/waves.md), [temperature advection](docs/theory/temperature_advection.md),
-  [frontogenesis](docs/theory/frontogenesis.md), [wind mixing](docs/theory/mixing.md).
+  [frontogenesis](docs/theory/frontogenesis.md), [wind mixing](docs/theory/mixing.md),
+  [severe thunderstorms](docs/theory/severe.md).
 - Tap anywhere for the low-level wind and stability profile.
 
 ![Wind mixing centered on Montauk, with the low-level temperature and wind profile there](docs/images/place.png)
@@ -346,6 +348,8 @@ CHIPS is Emanuel's Coupled Hurricane Intensity Prediction System. HAFS-A is the 
 - **Wind radii.** Tested on the same storms, with the same split. Reported radii are estimates, good to about 20 to 40% where no aircraft flies. Outside American waters
   the files held no complete 50 or 64 kt radii for the later storms, so there only the reach of 34 kt could be scored. Missing ones are drawn at their usual share of the 34 kt radius, 45% and 22%.
   Size ahead is scored only where 34 kt radii were still being reported. Vortex winds are for open water.
+- **Severe thunderstorms.** Not scored yet. The rules are fixed in [evaluation/severe.py](evaluation/severe.py): against storm reports within 40 km,
+  fitted on 2021 to 2024 and scored on 2025 and 2026. Instability and inhibition are the model's own; shear, storm motion and helicity are worked out here.
 - **Uncertainty drivers.** Association between ensemble members, not proof of cause, and a straight-line
   estimate. The share explained is tested on members left out of the search.
 - **Dynamics.** Written here in NumPy and SciPy, and tested for second-order accuracy against exact solutions on the sphere.

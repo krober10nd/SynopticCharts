@@ -22,7 +22,7 @@ QUOTED = make.quoted()
 
 
 def test_every_map_has_a_document():
-    assert set(theory.keys()) == {"surface", "mixing"} | {s.key for s in SPECS} == set(make.KEYS)
+    assert set(theory.keys()) == {"surface", "mixing", "severe"} | {s.key for s in SPECS} == set(make.KEYS)
 
 
 @pytest.mark.parametrize("key", make.KEYS)

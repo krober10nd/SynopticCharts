@@ -16,6 +16,7 @@ from .explain import MIXING_FRACTION, Example, Explanation, Panel, format_place
 from .frames import quantize
 from .mixing import KNOTS, OBSERVED_ABOVE, OBSERVED_BELOW, TESTED_JET_KT, pack_columns
 from .reminders import REMINDERS
+from .severe import CAPPED, SOME_CAPE
 
 logger = logging.getLogger("synoptic_charts.viewer")
 
@@ -29,6 +30,7 @@ GRADIENT = ["#37474f", "#84969e", "#cdd6da", "#f0efec", "#f0c4da", "#cc4a8e", "#
 PALETTES = {"ascent": VERTICAL, "q_vector": VERTICAL, "waves": VORTICITY, "frontogenesis": GRADIENT}
 BINS = 20
 SEQUENTIAL = ["#cde2fb", "#86b6ef", "#3987e5", "#1c5cab", "#0d366b"]
+STORM = ["#fbe7b0", "#f6c453", "#e8853b", "#c22a2a", "#6d1247"]
 
 
 def shades(stops: List[str], count: int) -> List[str]:
@@ -187,6 +189,49 @@ def _mixing_panel(explanation: Explanation, sheet: Sheet) -> dict:
     )
 
 
+def _scale(levels: List[float], units: str, colors: List[str] = SEQUENTIAL) -> dict:
+    """Colors for one view of a map whose views are measured in different units."""
+    levels = [float(v) for v in levels]
+    return {"units": units, "levels": levels, "colors": ["#f5f4f0"] + shades(colors, len(levels)), "low": f"{levels[0]:g}", "high": f"{levels[-1]:g}"}
+
+
+def _severe_panel(explanation: Explanation, sheet: Sheet) -> dict:
+    storms = explanation.storms
+    # Shear and turning matter only to a storm that can form, so they are drawn everywhere but marked only there.
+    fields = {"Instability with shear": storms.potential, "Instability": storms.cape, "Shear to 6 km": storms.shear * KNOTS,
+              "Shear to 1 km": storms.low_shear * KNOTS, "Helicity to 3 km": storms.helicity, "Helicity to 1 km": storms.low_helicity}
+    scales = {"Instability with shear": _scale([300, 500, 700, 900, 1100, 1300, 1600, 2000], "m² s⁻²", STORM),
+              "Instability": _scale([100, 250, 500, 1000, 1500, 2000, 3000, 4000], "J/kg", STORM),
+              "Shear to 6 km": _scale(range(20, 81, 10), "kt"), "Shear to 1 km": _scale(range(10, 51, 5), "kt"),
+              "Helicity to 3 km": _scale([50, 100, 150, 200, 300, 400, 500, 700], "m² s⁻²"),
+              "Helicity to 1 km": _scale([50, 100, 150, 200, 300, 400, 500], "m² s⁻²")}
+    if storms.inhibition is not None:
+        fields["Inhibition"], scales["Inhibition"] = storms.inhibition, _scale([10, 25, 50, 75, 100, 150, 200, 300], "J/kg", GRADIENT[3:])
+    views = [{"name": name, "field": name, **scales[name]} for name in fields]
+    fields["east"], fields["north"] = storms.east * KNOTS, storms.north * KNOTS
+    length = np.hypot(sheet.cut(fields["east"]), sheet.cut(fields["north"]))
+    longest = float(np.nanpercentile(length, 98)) if np.isfinite(length).any() else 0
+    views[0]["vectors"] = views[2]["vectors"] = longest
+    lines = []
+    if explanation.surface:
+        fields["mslp"], lines = explanation.surface.mslp, [Lines("mslp", 4, "#0b0b0b", 1.0)]
+    first = {k: views[0][k] for k in ("units", "levels", "colors", "low", "high")}
+    return _panel(
+        sheet, "Severe thunderstorms", fields, views, lines, **first,
+        caption="Color, first view: √(2 × instability) × shear, high only where both are. Instability is the convective available potential "
+                "energy of the most unstable air in the lowest 180 mb. Arrows: change of wind from the ground to 6 km. Lines: sea-level pressure (hPa). "
+                "Helicity is relative to a storm moving to the right of the mean wind."
+                + (f" Inhibition above {CAPPED:.0f} J/kg often keeps storms from forming." if storms.inhibition is not None else " This model gives no inhibition.")
+                + " These are ingredients. How often they lead to severe storms has not been scored yet.",
+        empty="Instability and shear do not overlap enough anywhere on this chart",
+        examples=[_example(e, n, outline=_outline(explanation, np.where(storms.cape >= SOME_CAPE, storms.potential, 0), e, 0.5),
+                           ask=f"What drives the uncertainty in precipitation at {abs(e.lat):.1f}N {abs(e.lon):.1f}W at {explanation.lead_time} hours?"
+                           if e.lat > 0 > e.lon and explanation.lead_time else "")
+                  for n, e in enumerate(explanation.severe_examples, 1)],
+        cue=REMINDERS["severe"].cue, reminder=_card("severe"),
+    )
+
+
 def _direction(spec, example: Example) -> dict:
     """Arrows in place of numbers where air is made to rise or sink."""
     if not spec.both:
@@ -234,7 +279,7 @@ def _diagnostic_panel(explanation: Explanation, panel: Panel, sheet: Sheet) -> d
 
 def panel_keys(explanation: Explanation) -> List[str]:
     keys = ["surface"] if explanation.surface else []
-    return keys + (["mixing"] if explanation.mixed is not None else []) + [p.spec.key for p in explanation.panels]
+    return keys + (["mixing"] if explanation.mixed is not None else []) + (["severe"] if explanation.storms is not None else []) + [p.spec.key for p in explanation.panels]
 
 
 def describe_panel(explanation: Explanation, key: str, view: LambertMap) -> dict:
@@ -244,6 +289,8 @@ def describe_panel(explanation: Explanation, key: str, view: LambertMap) -> dict
         return _surface_panel(explanation, sheet)
     if key == "mixing":
         return _mixing_panel(explanation, sheet)
+    if key == "severe":
+        return _severe_panel(explanation, sheet)
     return _diagnostic_panel(explanation, next(p for p in explanation.panels if p.spec.key == key), sheet)
 
 

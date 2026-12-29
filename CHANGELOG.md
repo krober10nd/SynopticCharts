@@ -21,7 +21,13 @@ The branches of #1 to #9 hold nothing that is missing from `main`.
 | [#15](https://github.com/krober10nd/SynopticCharts/pull/15) | `agreement` | Official warnings for the place, and how many ensemble members reach each hazard each day |
 | [#16](https://github.com/krober10nd/SynopticCharts/pull/16) | `quasi-geostrophic` | One quasi-geostrophic chart of rising and sinking air in place of 500 mb vorticity advection; green and brown; what to look for, always on screen |
 | [#17](https://github.com/krober10nd/SynopticCharts/pull/17) | `day-scores` | The day view scored against airport reports, on 22 storms and 24 ordinary days |
+| [#18](https://github.com/krober10nd/SynopticCharts/pull/18) | `european-trend-scores` | Trends scored for the European model too, on the same dates as the GFS |
+| [#19](https://github.com/krober10nd/SynopticCharts/pull/19) | `radar` | Radar view: the latest echoes, carried ahead by their motion and the changing steering wind |
+| [#20](https://github.com/krober10nd/SynopticCharts/pull/20) | `handover` | Radar out to 12 hours, handed over to the HRRR; doubtful echoes fade |
 | [#21](https://github.com/krober10nd/SynopticCharts/pull/21) | `past-days` | Every day since March 2021 collected at 20 airports; what followed similar forecasts, with the number of storms behind it |
 | [#22](https://github.com/krober10nd/SynopticCharts/pull/22) | `growing-record` | The record of past forecasts grows every week, in the app too; forecasts judged within 40 km and 6 hours; charts in place of text on how far to trust it |
+| [#23](https://github.com/krober10nd/SynopticCharts/pull/23) | `dry-air` | Radar at the ground: which echoes evaporate, and what the rest lands as |
 | [#24](https://github.com/krober10nd/SynopticCharts/pull/24) | `tropical-cyclones` | Tropics view: every cyclone, winds from three vortex models and two numerical ones, and Emanuel's intensity model against the numerical forecasts |
+| [#25](https://github.com/krober10nd/SynopticCharts/pull/25) | `airport-air` | Radar: airport readings correct the air near the ground; a chance of ice in place of yes or no |
 | [#26](https://github.com/krober10nd/SynopticCharts/pull/26) | `chart-derivations` | A full document behind "Remind me" for each of the seven maps: derivation, meaning, worked example and limits |
+| [#27](https://github.com/krober10nd/SynopticCharts/pull/27) | `severe-storms` | Severe thunderstorm map: instability, shear, helicity and inhibition; words for the day at a place; rules for scoring it |

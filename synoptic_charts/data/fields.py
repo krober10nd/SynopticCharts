@@ -25,6 +25,7 @@ from ..config import Config
 from ..constants import MODELS
 from ..exceptions import DataFetchError
 from ..mixing import LEVELS, saturation_vapor_pressure
+from ..severe import UPPER
 
 logger = logging.getLogger("synoptic_charts.data.fields")
 
@@ -59,8 +60,9 @@ class TimeFields:
     """Fields for one time on one grid, latitude and longitude increasing.
 
     ``aloft`` is keyed by (name, level in hPa), in m, K, kg/kg and m/s. ``near``
-    holds 2 m temperature and humidity, 10 m wind, gust, CAPE, cloud (percent)
-    and surface "pressure" (Pa); "mslp" is in hPa.
+    holds 2 m temperature and humidity, 10 m wind, gust, CAPE of surface air, "unstable cape"
+    and "inhibition" (J/kg) of the most unstable air below 180 mb above ground, cloud
+    (percent) and surface "pressure" (Pa); "mslp" is in hPa.
     """
 
     lat: np.ndarray
@@ -82,7 +84,12 @@ class Record:
 
 
 def levels_needed(model: str) -> List[int]:
-    return sorted(set(LEVELS[model]) | {1000, 850, 700, 500})
+    return sorted(set(LEVELS[model]) | {1000, 850, 700, 500} | set(UPPER[model]))
+
+
+def only_wind(model: str) -> List[int]:
+    """Levels needed for height and wind alone."""
+    return [500] + UPPER[model]
 
 
 def split_messages(data: bytes) -> Iterator[bytes]:
@@ -158,9 +165,9 @@ def _filtered(cycle: datetime, lead: int, names: Optional[List[str]] = None, pla
     global _last_request
     west, east, south, north = DOMAIN
     if names is None or places is None:
-        names = ["HGT", "TMP", "SPFH", "UGRD", "VGRD", "PRMSL", "PRES", "GUST", "CAPE", "APCP", "LCDC", "MCDC", "HCDC"]
+        names = ["HGT", "TMP", "SPFH", "UGRD", "VGRD", "PRMSL", "PRES", "GUST", "CAPE", "CIN", "APCP", "LCDC", "MCDC", "HCDC"]
         places = [f"{p}_mb" for p in levels_needed("GFS")]
-        places += ["mean_sea_level", "surface", "2_m_above_ground", "10_m_above_ground",
+        places += ["mean_sea_level", "surface", "180-0_mb_above_ground", "2_m_above_ground", "10_m_above_ground",
                    "low_cloud_layer", "middle_cloud_layer", "high_cloud_layer"]
     url = (
         f"{_FILTER}?dir=%2Fgfs.{cycle:%Y%m%d}%2F{cycle:%H}%2Fatmos&file=gfs.t{cycle:%H}z.pgrb2.0p25.f{lead:03d}"
@@ -203,13 +210,14 @@ def _ranges(source, search: str) -> bytes:
 
 
 def _search(model: str) -> str:
-    # 500 mb needs only height and wind.
-    levels = "|".join(str(p) for p in levels_needed(model) if p != 500)
+    levels = "|".join(str(p) for p in levels_needed(model) if p not in only_wind(model))
+    high = "|".join(map(str, only_wind(model)))
     if model == "GFS":
-        return (rf":(?:(?:HGT|TMP|SPFH|UGRD|VGRD):(?:{levels}) mb|(?:HGT|UGRD|VGRD):500 mb|PRMSL:mean sea level|(?:PRES|GUST|CAPE):surface"
+        return (rf":(?:(?:HGT|TMP|SPFH|UGRD|VGRD):(?:{levels}) mb|(?:HGT|UGRD|VGRD):(?:{high}) mb|PRMSL:mean sea level|(?:PRES|GUST|CAPE):surface"
+                rf"|(?:CAPE|CIN):180-0 mb above ground"
                 rf"|(?:TMP|SPFH):2 m above ground|(?:UGRD|VGRD):10 m above ground"
                 rf"|LCDC:low cloud layer|MCDC:middle cloud layer|HCDC:high cloud layer):{_INSTANT}|:APCP:surface:")
-    return rf":(?:gh|t|q|u|v):(?:{levels}):pl:|:(?:gh|u|v):500:pl:|:(?:msl|sp|2t|2d|10u|10v|10fg|mucape|tcc|tp):sfc:"
+    return rf":(?:gh|t|q|u|v):(?:{levels}):pl:|:(?:gh|u|v):(?:{high}):pl:|:(?:msl|sp|2t|2d|10u|10v|10fg|mucape|tcc|tp):sfc:"
 
 
 def _source(model: str, cycle: datetime, lead: int, config: Config):
@@ -297,7 +305,8 @@ def collect(records: List[Record], model: str, cycle: datetime, lead: int) -> Ti
         if r.values.shape != first.values.shape:
             raise DataFetchError(f"{model} {r.name} at {r.level} is on a different grid")
         found.setdefault((r.name, r.level), r.values)
-    by_name = {name: values for (name, _), values in found.items()}
+    # Instability comes for surface air and for the most unstable air of a layer; the lower "level" is the surface.
+    by_name = {name: found[name, level] for name, level in sorted(found, key=lambda k: -k[1])}
 
     def need(value, what):
         if value is None:
@@ -317,6 +326,10 @@ def collect(records: List[Record], model: str, cycle: datetime, lead: int) -> Ti
         for short in shorts:
             if short in by_name:
                 out.near[name] = by_name[short]
+    layer = {name: values for (name, level), values in found.items() if name in ("cape", "cin") and level >= 1000}
+    for name, values in (("unstable cape", layer.get("cape", by_name.get("mucape"))), ("inhibition", layer.get("cin"))):
+        if values is not None:
+            out.near[name] = values
     if "low cloud" in out.near:
         # Layers overlap at random. High cloud counts half: much of it is thin enough to see through.
         low, middle, high = (out.near.pop(f"{k} cloud", np.zeros(first.values.shape)) / 100 for k in ("low", "middle", "high"))
