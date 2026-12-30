@@ -3,7 +3,8 @@
     python evaluation/reading.py page                          # the labeling page, from the texts in reading/
     python evaluation/reading.py read rules                    # what the app's rules make of every item
     python evaluation/reading.py read qwen3.5:2b               # the same from a model on this computer
-    python evaluation/reading.py score                         # everything read so far, against the labels
+    python evaluation/reading.py score                         # everything read so far, against Claude's answers
+    python evaluation/reading.py score --labels labels.json    # the same against the labels made by hand
 
 A model is asked through the interface that Ollama, llama.cpp and LM Studio share. ``--url`` says where it
 listens; the default is Ollama's. It sees the same text as the person who labels, and its answer is held to a
@@ -34,6 +35,12 @@ Settled before any label or result was seen:
 So far: 40 sentences labeled by hand, no question, and no model run. On those 40 the rules had the subject right
 in 34, the time in 9 of 21, and all of it in 24. The rules for time were then mended with those sentences in
 view, so ``used.json`` sets them aside: they are shown on a line of their own and count toward no verdict.
+
+There are two keys. ``labels.json`` was made by hand. ``labels-claude.json`` holds Claude's answers to the other 172
+sentences, given without seeing what the rules read, and for the 50 questions the readings it proposed when it wrote
+them. Against those the mended rules have the subject right in 151 of 172, the time in 101 of 146, all of a sentence
+in 110 (64%, 90% range 56 to 72), and 27 of 50 questions. How often Claude and a meteorologist agree is not known
+yet. These answers are for testing only: nothing may be trained on them, since Anthropic's terms limit that.
 
 Every sentence is from one winter week, so nothing here says how summer thunderstorms are read. The questions
 were written by Claude, with a proposed reading that the labeler confirms or changes, so they may be easier or
@@ -404,20 +411,22 @@ def main() -> None:
     read = commands.add_parser("read")
     read.add_argument("reader", help="rules, or the name of a model")
     read.add_argument("--url", default="http://localhost:11434/v1")
-    commands.add_parser("score")
+    commands.add_parser("score").add_argument("--labels", default="labels-claude.json", help="a file in evaluation/reading")
     given = parser.parse_args()
     if given.command == "page":
         make_page(given.path)
     elif given.command == "read":
         print(f"Written to {read_all(given.reader, given.url)}")
     else:
-        labels = HERE / "labels.json"
+        labels = HERE / given.labels
         if not labels.exists():
             raise SystemExit(f"There are no labels yet. Save them from the labeling page as {labels}.")
         readers = {a["reader"]: a for a in (json.loads(p.read_text(encoding="utf-8")) for p in sorted((HERE / "answers").glob("*.json")))}
         if not readers:
             raise SystemExit("Nothing has been read yet. Start with: python evaluation/reading.py read rules")
-        print(score(json.loads(labels.read_text(encoding="utf-8")), dict(sorted(readers.items(), key=lambda x: x[0] != "rules")), json.loads((HERE / "used.json").read_text(encoding="utf-8"))))
+        key = json.loads(labels.read_text(encoding="utf-8"))
+        print(f"Answers by: {key.get('by', 'hand')}\n")
+        print(score(key, dict(sorted(readers.items(), key=lambda x: x[0] != "rules")), json.loads((HERE / "used.json").read_text(encoding="utf-8"))))
 
 
 if __name__ == "__main__":

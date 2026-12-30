@@ -1,0 +1,3280 @@
+{
+ "by": "Claude, reading each sentence in its paragraph without the rules' reading; the questions are the readings it proposed when it wrote them",
+ "sentences": {
+  "AKQ-121429": {
+   "subjects": [
+    "low"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "New England",
+    "Gulf of Maine"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "AKQ-da6112": {
+   "subjects": [
+    "high"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "central/southern plains"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "AKQ-f2b300": {
+   "subjects": [
+    "cloud",
+    "temperature"
+   ],
+   "from": 4,
+   "to": 4,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "cloud",
+     "effect": "temperature"
+    }
+   ]
+  },
+  "AKQ-f48386": {
+   "subjects": [
+    "trough",
+    "front"
+   ],
+   "from": 15,
+   "to": 16,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "AKQ-29a99f": {
+   "subjects": [
+    "rain",
+    "temperature",
+    "cloud",
+    "moisture"
+   ],
+   "from": 16,
+   "to": 19,
+   "denied": true,
+   "stance": "ruled_out",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "moisture",
+     "effect": "rain"
+    }
+   ]
+  },
+  "ARX-f1c66e": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "ARX-0484f7": {
+   "subjects": [
+    "cloud",
+    "snow",
+    "temperature",
+    "moisture"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "southeast Minnesota",
+    "northeast Iowa",
+    "west-central Wisconsin"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "snow",
+     "effect": "temperature"
+    },
+    {
+     "cause": "snow",
+     "effect": "moisture"
+    }
+   ]
+  },
+  "ARX-319f20": {
+   "subjects": [
+    "advection",
+    "low",
+    "moisture"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "East Coast",
+    "central CONUS"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "ARX-c20b5f": {
+   "subjects": [
+    "cloud",
+    "snow",
+    "moisture",
+    "temperature"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "snow",
+     "effect": "cloud"
+    },
+    {
+     "cause": "moisture",
+     "effect": "cloud"
+    }
+   ]
+  },
+  "ARX-70eb44": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 8,
+   "to": 19,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "ARX-3ab7c8": {
+   "subjects": [
+    "rain",
+    "temperature"
+   ],
+   "from": 20,
+   "to": 31,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "temperature",
+     "effect": "rain"
+    }
+   ]
+  },
+  "ARX-1d4561": {
+   "subjects": [
+    "moisture",
+    "temperature"
+   ],
+   "from": 20,
+   "to": 31,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "IA/MO border",
+    "International Border"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "temperature",
+     "effect": "moisture"
+    }
+   ]
+  },
+  "ARX-9c6499": {
+   "subjects": [
+    "river",
+    "rain",
+    "snow"
+   ],
+   "from": 20,
+   "to": 31,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [
+    "track"
+   ],
+   "causes": [
+    {
+     "cause": "rain",
+     "effect": "river"
+    },
+    {
+     "cause": "snow",
+     "effect": "river"
+    }
+   ]
+  },
+  "BOI-4c5afc": {
+   "subjects": [
+    "front",
+    "snow"
+   ],
+   "from": 1,
+   "to": 1,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "front",
+     "effect": "snow"
+    }
+   ]
+  },
+  "BOI-614caf": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 2,
+   "to": 2,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BOI-7b9099": {
+   "subjects": [
+    "moisture"
+   ],
+   "from": 1,
+   "to": 15,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "CA"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BOI-2aa905": {
+   "subjects": [
+    "wind"
+   ],
+   "from": 4,
+   "to": 7,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "southern Malheur",
+    "Harney Counties",
+    "OR",
+    "southwest highlands",
+    "Owyhee Mountains",
+    "southern Twin Falls",
+    "ID"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BOI-b38df8": {
+   "subjects": [
+    "front"
+   ],
+   "from": 3,
+   "to": 5,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BOI-7d8930": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 3,
+   "to": 8,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BOI-4b6afc": {
+   "subjects": [
+    "front"
+   ],
+   "from": 6,
+   "to": 6,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "central OR"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BOI-7ea7ee": {
+   "subjects": [
+    "front",
+    "low"
+   ],
+   "from": 12,
+   "to": 15,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "CA"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BOI-7c29de": {
+   "subjects": [
+    "snow",
+    "rain"
+   ],
+   "from": 12,
+   "to": 19,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BOI-48cfa2": {
+   "subjects": [
+    "front",
+    "snow"
+   ],
+   "from": 24,
+   "to": 27,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BRO-59c3ee": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 4,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BRO-fe90d1": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 4,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BRO-c9eb1a": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": 0,
+   "to": 4,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BRO-874427": {
+   "subjects": [
+    "temperature",
+    "wind"
+   ],
+   "from": 4,
+   "to": 7,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "wind",
+     "effect": "temperature"
+    }
+   ]
+  },
+  "BRO-60e2a7": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": 4,
+   "to": 8,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "BRO-95e7ff": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": 8,
+   "to": 31,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-f8dc4c": {
+   "subjects": [
+    "low"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Cape Cod",
+    "Houlton"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-00350d": {
+   "subjects": [
+    "low"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-5d7b50": {
+   "subjects": [
+    "snow",
+    "band",
+    "temperature"
+   ],
+   "from": 0,
+   "to": 1,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "nern Aroostook County"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "band",
+     "effect": "snow"
+    },
+    {
+     "cause": "temperature",
+     "effect": "snow"
+    }
+   ]
+  },
+  "CAR-8e8d3e": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "Caribou"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-41fce1": {
+   "subjects": [
+    "snow",
+    "ice"
+   ],
+   "from": 0,
+   "to": 1,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Caribou to Ashland",
+    "Presque Isle"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-8381fb": {
+   "subjects": [
+    "ice",
+    "snow"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "Caribou",
+    "KCBW"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-ce6f07": {
+   "subjects": [
+    "snow"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "far north and Eastern Aroostook county"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-264a65": {
+   "subjects": [
+    "low",
+    "moisture",
+    "snow"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [
+    "track"
+   ],
+   "causes": [
+    {
+     "cause": "low",
+     "effect": "moisture"
+    },
+    {
+     "cause": "low",
+     "effect": "snow"
+    }
+   ]
+  },
+  "CAR-57d208": {
+   "subjects": [
+    "snow"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-ecaeec": {
+   "subjects": [
+    "wind"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Central Highlands",
+    "Northern regions"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CAR-c31040": {
+   "subjects": [
+    "low"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [
+    "track"
+   ],
+   "causes": []
+  },
+  "CRP-67a2b5": {
+   "subjects": [
+    "trough"
+   ],
+   "from": 0,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Desert SW",
+    "Mexico",
+    "TX"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CRP-aa4763": {
+   "subjects": [
+    "high",
+    "wind",
+    "temperature",
+    "moisture"
+   ],
+   "from": 0,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "S TX"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "high",
+     "effect": "wind"
+    },
+    {
+     "cause": "wind",
+     "effect": "temperature"
+    },
+    {
+     "cause": "wind",
+     "effect": "moisture"
+    }
+   ]
+  },
+  "CRP-c24998": {
+   "subjects": [
+    "temperature",
+    "cloud",
+    "wind"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "wind",
+     "effect": "cloud"
+    }
+   ]
+  },
+  "CRP-d4e412": {
+   "subjects": [
+    "temperature",
+    "cloud"
+   ],
+   "from": 2,
+   "to": 2,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "cloud",
+     "effect": "temperature"
+    }
+   ]
+  },
+  "CRP-7129f9": {
+   "subjects": [
+    "trough",
+    "temperature",
+    "wind",
+    "lift"
+   ],
+   "from": 1,
+   "to": 19,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "temperature"
+    },
+    {
+     "cause": "wind",
+     "effect": "temperature"
+    }
+   ]
+  },
+  "CRP-a4d40a": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": 8,
+   "to": 11,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "S TX"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CRP-390f7f": {
+   "subjects": [
+    "front"
+   ],
+   "from": 20,
+   "to": 27,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "S TX"
+   ],
+   "uncertainty": [
+    "timing",
+    "amount"
+   ],
+   "causes": []
+  },
+  "CRP-b79c9e": {
+   "subjects": [
+    "rain",
+    "moisture",
+    "front",
+    "wind"
+   ],
+   "from": 20,
+   "to": 27,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "wind",
+     "effect": "moisture"
+    },
+    {
+     "cause": "moisture",
+     "effect": "rain"
+    }
+   ]
+  },
+  "CRP-a739b7": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 20,
+   "to": 27,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Victoria Crossroads"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CRP-bf116a": {
+   "subjects": [
+    "rain",
+    "trough"
+   ],
+   "from": 20,
+   "to": 27,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "rain"
+    }
+   ]
+  },
+  "CRP-45458b": {
+   "subjects": [
+    "thunder",
+    "trough"
+   ],
+   "from": 20,
+   "to": 27,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "S TX"
+   ],
+   "uncertainty": [
+    "track"
+   ],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "thunder"
+    }
+   ]
+  },
+  "CRP-4c1b34": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 20,
+   "to": 27,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "coastal waters"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CYS-40fc21": {
+   "subjects": [
+    "high"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CYS-84697b": {
+   "subjects": [
+    "temperature",
+    "cloud",
+    "wind"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CYS-d93805": {
+   "subjects": [],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [
+    "general"
+   ],
+   "causes": []
+  },
+  "CYS-ea4789": {
+   "subjects": [
+    "trough"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Rockies"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CYS-3e86f7": {
+   "subjects": [
+    "advection",
+    "wind"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "High Plains"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CYS-b482fa": {
+   "subjects": [
+    "advection"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CYS-096720": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "CYS-aa99a2": {
+   "subjects": [
+    "wind"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "plains"
+   ],
+   "uncertainty": [
+    "amount"
+   ],
+   "causes": []
+  },
+  "CYS-0376d1": {
+   "subjects": [
+    "wind"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [
+    "amount"
+   ],
+   "causes": []
+  },
+  "CYS-858204": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [
+    "general"
+   ],
+   "causes": []
+  },
+  "DLH-e18645": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 1,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "DLH-62bad5": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "Brainerd"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "DLH-3212a0": {
+   "subjects": [
+    "trough",
+    "low"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Rocky Mountains",
+    "Central High Plains"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "low"
+    }
+   ]
+  },
+  "DLH-c0b542": {
+   "subjects": [
+    "low"
+   ],
+   "from": 24,
+   "to": 31,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "central US"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "DLH-b6c782": {
+   "subjects": [
+    "wind",
+    "low",
+    "snow",
+    "rain"
+   ],
+   "from": 24,
+   "to": 31,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Big Lake",
+    "Northland"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "low",
+     "effect": "wind"
+    },
+    {
+     "cause": "low",
+     "effect": "rain"
+    },
+    {
+     "cause": "low",
+     "effect": "snow"
+    }
+   ]
+  },
+  "DLH-62ebfe": {
+   "subjects": [
+    "rain",
+    "snow"
+   ],
+   "from": 24,
+   "to": 31,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Iron Range"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GID-f17af2": {
+   "subjects": [
+    "rain",
+    "temperature",
+    "trough"
+   ],
+   "from": 0,
+   "to": 11,
+   "denied": true,
+   "stance": "ruled_out",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GID-4194b4": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GID-46c678": {
+   "subjects": [],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GID-87a493": {
+   "subjects": [
+    "rain",
+    "trough"
+   ],
+   "from": 16,
+   "to": 27,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Plains"
+   ],
+   "uncertainty": [
+    "general"
+   ],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "rain"
+    }
+   ]
+  },
+  "GID-d612c9": {
+   "subjects": [
+    "trough"
+   ],
+   "from": 16,
+   "to": 27,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [
+    "track",
+    "timing"
+   ],
+   "causes": []
+  },
+  "GID-2a8b40": {
+   "subjects": [
+    "trough",
+    "advection",
+    "rain"
+   ],
+   "from": 16,
+   "to": 27,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [
+    "track",
+    "timing",
+    "type"
+   ],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "advection"
+    },
+    {
+     "cause": "advection",
+     "effect": "rain"
+    }
+   ]
+  },
+  "GID-552312": {
+   "subjects": [
+    "rain",
+    "temperature"
+   ],
+   "from": 16,
+   "to": 27,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [
+    "type"
+   ],
+   "causes": [
+    {
+     "cause": "temperature",
+     "effect": "rain"
+    }
+   ]
+  },
+  "GJT-3c1d8d": {
+   "subjects": [
+    "trough",
+    "cloud",
+    "temperature"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "temperature"
+    },
+    {
+     "cause": "trough",
+     "effect": "cloud"
+    }
+   ]
+  },
+  "GJT-2c6358": {
+   "subjects": [
+    "trough",
+    "rain",
+    "cloud",
+    "moisture"
+   ],
+   "from": 3,
+   "to": 7,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "cloud"
+    },
+    {
+     "cause": "trough",
+     "effect": "rain"
+    },
+    {
+     "cause": "moisture",
+     "effect": "rain"
+    }
+   ]
+  },
+  "GJT-ebb5b0": {
+   "subjects": [
+    "low"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "West Coast",
+    "Desert Southwest"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GJT-8b69ef": {
+   "subjects": [
+    "rain",
+    "snow",
+    "low"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "low",
+     "effect": "rain"
+    },
+    {
+     "cause": "low",
+     "effect": "snow"
+    }
+   ]
+  },
+  "GJT-e9d594": {
+   "subjects": [
+    "snow",
+    "low"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "San Juans"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "low",
+     "effect": "snow"
+    }
+   ]
+  },
+  "GJT-4b9ad8": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "southern San Juans"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GJT-b9093a": {
+   "subjects": [],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [
+    "general"
+   ],
+   "causes": []
+  },
+  "GJT-15979b": {
+   "subjects": [
+    "snow",
+    "temperature"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [
+    "amount"
+   ],
+   "causes": [
+    {
+     "cause": "temperature",
+     "effect": "snow"
+    }
+   ]
+  },
+  "GJT-a1dbe9": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [
+    "amount"
+   ],
+   "causes": []
+  },
+  "GSP-cea3aa": {
+   "subjects": [
+    "snow",
+    "cloud"
+   ],
+   "from": 1,
+   "to": 1,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "Tennessee border"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "cloud",
+     "effect": "snow"
+    }
+   ]
+  },
+  "GSP-998da8": {
+   "subjects": [
+    "snow",
+    "lift"
+   ],
+   "from": 2,
+   "to": 2,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "lift",
+     "effect": "snow"
+    }
+   ]
+  },
+  "GSP-a5662e": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 2,
+   "to": 2,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GSP-d25eae": {
+   "subjects": [
+    "snow",
+    "lift",
+    "moisture"
+   ],
+   "from": 2,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "lift",
+     "effect": "snow"
+    },
+    {
+     "cause": "moisture",
+     "effect": "snow"
+    }
+   ]
+  },
+  "GSP-82257f": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 2,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Tennessee border"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GSP-021018": {
+   "subjects": [],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GSP-e29ee4": {
+   "subjects": [
+    "high",
+    "moisture"
+   ],
+   "from": 4,
+   "to": 15,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Great Plains",
+    "Appalachians"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "high",
+     "effect": "moisture"
+    }
+   ]
+  },
+  "GSP-e3ae44": {
+   "subjects": [
+    "trough",
+    "cloud",
+    "moisture"
+   ],
+   "from": 4,
+   "to": 7,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "cloud"
+    }
+   ]
+  },
+  "GSP-5829e8": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": 4,
+   "to": 19,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GSP-1a10f2": {
+   "subjects": [
+    "trough",
+    "low"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "California",
+    "Pacific Northwest",
+    "Rockies",
+    "Great Plains"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GSP-392a5a": {
+   "subjects": [
+    "rain"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [
+    "timing",
+    "track"
+   ],
+   "causes": []
+  },
+  "GYX-2e581f": {
+   "subjects": [
+    "wind",
+    "low"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "low",
+     "effect": "wind"
+    }
+   ]
+  },
+  "GYX-68999a": {
+   "subjects": [
+    "wind"
+   ],
+   "from": 3,
+   "to": 7,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GYX-eaea20": {
+   "subjects": [
+    "river"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GYX-effa28": {
+   "subjects": [
+    "river"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Saco River",
+    "southern NH"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GYX-96f378": {
+   "subjects": [
+    "river"
+   ],
+   "from": 4,
+   "to": 5,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Lamprey River"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "GYX-3826a9": {
+   "subjects": [
+    "trough",
+    "snow"
+   ],
+   "from": 4,
+   "to": 7,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "central Maine"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "snow"
+    }
+   ]
+  },
+  "GYX-44fe99": {
+   "subjects": [
+    "trough",
+    "temperature",
+    "cloud"
+   ],
+   "from": 8,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "temperature"
+    },
+    {
+     "cause": "trough",
+     "effect": "cloud"
+    }
+   ]
+  },
+  "ILX-fa2abe": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "central and eastern IL",
+    "Lacon",
+    "Decatur",
+    "Rantoul"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "ILX-6932f3": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "Champaign",
+    "Springfield"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "ILX-8066b2": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 1,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "central IL",
+    "McLean",
+    "Logan",
+    "Sangamon"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "ILX-87c604": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 1,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "ILX-277620": {
+   "subjects": [
+    "wind",
+    "high",
+    "cloud",
+    "moisture"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "WI/IL"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "high",
+     "effect": "wind"
+    },
+    {
+     "cause": "wind",
+     "effect": "cloud"
+    },
+    {
+     "cause": "moisture",
+     "effect": "cloud"
+    }
+   ]
+  },
+  "ILX-0d1fe9": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 1,
+   "to": 1,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "ILX-c4d6e4": {
+   "subjects": [
+    "temperature",
+    "rain"
+   ],
+   "from": 28,
+   "to": 31,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "JKL-68cfbd": {
+   "subjects": [],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "JKL-4f216a": {
+   "subjects": [],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "JKL-3cbc1f": {
+   "subjects": [
+    "temperature",
+    "cloud",
+    "wind"
+   ],
+   "from": 16,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "wind",
+     "effect": "temperature"
+    },
+    {
+     "cause": "wind",
+     "effect": "cloud"
+    }
+   ]
+  },
+  "JKL-cc1108": {
+   "subjects": [
+    "trough"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Great Plains"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "JKL-6a4d7f": {
+   "subjects": [
+    "trough"
+   ],
+   "from": 21,
+   "to": 31,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Mexico",
+    "Hudson Bay",
+    "Canada",
+    "Ohio River Valley"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "JKL-f530b0": {
+   "subjects": [
+    "temperature",
+    "rain",
+    "trough"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "Eastern Kentucky"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "JKL-36f2b7": {
+   "subjects": [
+    "advection",
+    "trough",
+    "wind"
+   ],
+   "from": 24,
+   "to": 27,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "advection"
+    }
+   ]
+  },
+  "JKL-200389": {
+   "subjects": [
+    "moisture",
+    "advection",
+    "wind"
+   ],
+   "from": 24,
+   "to": 31,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "advection",
+     "effect": "moisture"
+    }
+   ]
+  },
+  "LOT-ac7de5": {
+   "subjects": [
+    "cloud",
+    "high"
+   ],
+   "from": 1,
+   "to": 1,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOT-cbdb06": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 1,
+   "to": 1,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "central Illinois",
+    "Livingston",
+    "Ford Counties"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOT-0aef78": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 1,
+   "to": 1,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOT-44375d": {
+   "subjects": [
+    "rain",
+    "moisture",
+    "wind"
+   ],
+   "from": 0,
+   "to": 7,
+   "denied": true,
+   "stance": "ruled_out",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "moisture",
+     "effect": "rain"
+    }
+   ]
+  },
+  "LOT-79166d": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 1,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Fox",
+    "Kankakee Rivers"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOT-460c49": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "Benton county"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOT-e496f9": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOT-6e1939": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 0,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOT-3b905e": {
+   "subjects": [
+    "temperature",
+    "rain"
+   ],
+   "from": 20,
+   "to": 27,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOT-23653b": {
+   "subjects": [
+    "temperature",
+    "rain"
+   ],
+   "from": 20,
+   "to": 25,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Wisconsin state line"
+   ],
+   "uncertainty": [
+    "timing",
+    "type"
+   ],
+   "causes": [
+    {
+     "cause": "temperature",
+     "effect": "rain"
+    }
+   ]
+  },
+  "LOX-377ea7": {
+   "subjects": [
+    "low"
+   ],
+   "from": 4,
+   "to": 15,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOX-bdba1b": {
+   "subjects": [
+    "low",
+    "snow"
+   ],
+   "from": 11,
+   "to": 17,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOX-3651f6": {
+   "subjects": [
+    "snow"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOX-4284ec": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 1,
+   "to": 9,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOX-7da67e": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 9,
+   "to": 16,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "LOX-c73373": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 9,
+   "to": 16,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [
+    "amount"
+   ],
+   "causes": []
+  },
+  "LOX-cf180f": {
+   "subjects": [
+    "rain",
+    "low"
+   ],
+   "from": 22,
+   "to": 27,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "low",
+     "effect": "rain"
+    }
+   ]
+  },
+  "MKX-7927dd": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 0,
+   "to": 1,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "south central Wisconsin"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "MKX-7224ae": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 1,
+   "to": 1,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "southern Wisconsin",
+    "Lake Michigan"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "MKX-e3b288": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 1,
+   "to": 1,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "MKX-068f48": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 1,
+   "to": 2,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "southern Wisconsin"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "MKX-61a5ff": {
+   "subjects": [
+    "cloud"
+   ],
+   "from": 1,
+   "to": 4,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "MKX-613b72": {
+   "subjects": [
+    "wind",
+    "high"
+   ],
+   "from": 1,
+   "to": 4,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "high",
+     "effect": "wind"
+    }
+   ]
+  },
+  "MKX-836b8f": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "MKX-af6bec": {
+   "subjects": [
+    "rain",
+    "low",
+    "trough"
+   ],
+   "from": 20,
+   "to": 27,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "central Plains"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "low",
+     "effect": "rain"
+    },
+    {
+     "cause": "trough",
+     "effect": "rain"
+    }
+   ]
+  },
+  "OUN-9cfec2": {
+   "subjects": [
+    "temperature"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "OUN-2843e2": {
+   "subjects": [
+    "wind"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "western Oklahoma"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "OUN-6fec60": {
+   "subjects": [
+    "trough",
+    "cloud"
+   ],
+   "from": 1,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "cloud"
+    }
+   ]
+  },
+  "OUN-2e86ac": {
+   "subjects": [
+    "temperature",
+    "rain"
+   ],
+   "from": 4,
+   "to": 11,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "western north Texas"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "OUN-936b8d": {
+   "subjects": [
+    "cloud",
+    "wind"
+   ],
+   "from": 4,
+   "to": 11,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "OUN-184a97": {
+   "subjects": [
+    "fire",
+    "wind",
+    "front"
+   ],
+   "from": 20,
+   "to": 23,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "wind",
+     "effect": "fire"
+    },
+    {
+     "cause": "front",
+     "effect": "wind"
+    }
+   ]
+  },
+  "OUN-aca154": {
+   "subjects": [
+    "wind",
+    "moisture",
+    "fire"
+   ],
+   "from": 16,
+   "to": 19,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "moisture",
+     "effect": "fire"
+    }
+   ]
+  },
+  "PIH-6418aa": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 4,
+   "to": 15,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "southeast Idaho"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "PIH-48160f": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 4,
+   "to": 15,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "central mountains",
+    "Centennial mountains"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "PIH-cdef37": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 4,
+   "to": 15,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "central mountains"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "PIH-c14754": {
+   "subjects": [
+    "temperature",
+    "snow",
+    "rain"
+   ],
+   "from": 8,
+   "to": 11,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Snake River Plain"
+   ],
+   "uncertainty": [
+    "type"
+   ],
+   "causes": [
+    {
+     "cause": "temperature",
+     "effect": "snow"
+    }
+   ]
+  },
+  "PIH-b192f5": {
+   "subjects": [
+    "snow",
+    "temperature"
+   ],
+   "from": 4,
+   "to": 11,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [
+    "timing"
+   ],
+   "causes": [
+    {
+     "cause": "temperature",
+     "effect": "snow"
+    }
+   ]
+  },
+  "PIH-4738e1": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 4,
+   "to": 11,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "PIH-e94302": {
+   "subjects": [
+    "snow"
+   ],
+   "from": 4,
+   "to": 15,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "RAH-705525": {
+   "subjects": [
+    "rain",
+    "moisture"
+   ],
+   "from": 2,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "RAH-72fc3c": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 2,
+   "to": 3,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "US-1",
+    "US-64"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "RAH-ccb94c": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 2,
+   "to": 3,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "RAH-18cac5": {
+   "subjects": [
+    "high",
+    "advection"
+   ],
+   "from": 20,
+   "to": 31,
+   "denied": false,
+   "stance": "possible",
+   "places": [
+    "Mid-Atlantic",
+    "Carolinas"
+   ],
+   "uncertainty": [
+    "track"
+   ],
+   "causes": [
+    {
+     "cause": "high",
+     "effect": "advection"
+    }
+   ]
+  },
+  "RAH-d6bd12": {
+   "subjects": [
+    "high",
+    "trough"
+   ],
+   "from": 20,
+   "to": 31,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "trough",
+     "effect": "high"
+    }
+   ]
+  },
+  "RAH-94f7eb": {
+   "subjects": [
+    "rain"
+   ],
+   "from": 20,
+   "to": 31,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [
+    "type"
+   ],
+   "causes": []
+  },
+  "REV-fa04ee": {
+   "subjects": [],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "REV-06a5a4": {
+   "subjects": [],
+   "from": 3,
+   "to": 19,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [
+    "Sierra"
+   ],
+   "uncertainty": [],
+   "causes": []
+  },
+  "REV-526c6c": {
+   "subjects": [],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "REV-18f133": {
+   "subjects": [],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "REV-567eef": {
+   "subjects": [],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "not_forecast",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "REV-9122b8": {
+   "subjects": [
+    "snow",
+    "rain",
+    "temperature"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [
+    "type"
+   ],
+   "causes": [
+    {
+     "cause": "temperature",
+     "effect": "snow"
+    }
+   ]
+  },
+  "REV-ef1831": {
+   "subjects": [
+    "snow",
+    "rain"
+   ],
+   "from": 3,
+   "to": 9,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [],
+   "causes": []
+  },
+  "REV-531f25": {
+   "subjects": [
+    "rain",
+    "snow",
+    "low",
+    "band"
+   ],
+   "from": 14,
+   "to": 17,
+   "denied": false,
+   "stance": "expected",
+   "places": [
+    "central CA-NV",
+    "US-50"
+   ],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "low",
+     "effect": "rain"
+    },
+    {
+     "cause": "low",
+     "effect": "snow"
+    }
+   ]
+  },
+  "REV-d0b2eb": {
+   "subjects": [
+    "snow",
+    "lift",
+    "wind",
+    "rain"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "possible",
+   "places": [],
+   "uncertainty": [],
+   "causes": [
+    {
+     "cause": "lift",
+     "effect": "snow"
+    },
+    {
+     "cause": "wind",
+     "effect": "snow"
+    },
+    {
+     "cause": "wind",
+     "effect": "rain"
+    }
+   ]
+  },
+  "REV-345cce": {
+   "subjects": [
+    "low"
+   ],
+   "from": null,
+   "to": null,
+   "denied": false,
+   "stance": "expected",
+   "places": [],
+   "uncertainty": [
+    "timing",
+    "amount"
+   ],
+   "causes": []
+  }
+ },
+ "questions": {
+  "Q01": {
+   "kind": "uncertainty",
+   "field": "wind925",
+   "place": "Montauk",
+   "also": [],
+   "leads": [
+    48
+   ]
+  },
+  "Q02": {
+   "kind": "uncertainty",
+   "field": "precip",
+   "place": "Montauk",
+   "also": [],
+   "leads": [
+    48
+   ]
+  },
+  "Q03": {
+   "kind": "uncertainty",
+   "field": "wind925",
+   "place": "Montauk",
+   "also": [],
+   "leads": [
+    24
+   ]
+  },
+  "Q04": {
+   "kind": "uncertainty",
+   "field": "wind925",
+   "place": "Boston",
+   "also": [],
+   "leads": [
+    48
+   ]
+  },
+  "Q05": {
+   "kind": "uncertainty",
+   "field": "snow",
+   "place": "Albany",
+   "also": [],
+   "leads": [
+    48,
+    60,
+    72
+   ]
+  },
+  "Q06": {
+   "kind": "uncertainty",
+   "field": "snow",
+   "place": "Albany",
+   "also": [],
+   "leads": [
+    72,
+    84,
+    96
+   ]
+  },
+  "Q07": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "Albany",
+   "also": [],
+   "leads": [
+    48,
+    60,
+    72
+   ]
+  },
+  "Q08": {
+   "kind": "uncertainty",
+   "field": "snow",
+   "place": "Buffalo",
+   "also": [],
+   "leads": [
+    72,
+    84,
+    96
+   ]
+  },
+  "Q09": {
+   "kind": "uncertainty",
+   "field": "mslp",
+   "place": "40.5N 70W",
+   "also": [
+    "40.5°N 70°W",
+    "40.5, -70",
+    "40.5N 70.0W"
+   ],
+   "leads": [
+    72
+   ]
+  },
+  "Q10": {
+   "kind": "uncertainty",
+   "field": "z500",
+   "place": "Chicago",
+   "also": [],
+   "leads": [
+    96
+   ]
+  },
+  "Q11": {
+   "kind": "uncertainty",
+   "field": "precip",
+   "place": "Los Angeles",
+   "also": [
+    "LA"
+   ],
+   "leads": [
+    72,
+    84
+   ]
+  },
+  "Q12": {
+   "kind": "uncertainty",
+   "field": "snow",
+   "place": "Burlington",
+   "also": [],
+   "leads": [
+    60
+   ]
+  },
+  "Q13": {
+   "kind": "uncertainty",
+   "field": "snow",
+   "place": "Boston",
+   "also": [],
+   "leads": [
+    72,
+    84,
+    96
+   ]
+  },
+  "Q14": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "Atlantic City",
+   "also": [],
+   "leads": [
+    48
+   ]
+  },
+  "Q15": {
+   "kind": "uncertainty",
+   "field": "mslp",
+   "place": "Cape Hatteras",
+   "also": [
+    "Hatteras"
+   ],
+   "leads": [
+    96,
+    108,
+    120
+   ]
+  },
+  "Q16": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "Nantucket",
+   "also": [],
+   "leads": [
+    36
+   ]
+  },
+  "Q17": {
+   "kind": "uncertainty",
+   "field": "ice",
+   "place": "Syracuse",
+   "also": [],
+   "leads": [
+    96,
+    108,
+    120
+   ]
+  },
+  "Q18": {
+   "kind": "uncertainty",
+   "field": "snow",
+   "place": "Philadelphia",
+   "also": [
+    "Philly"
+   ],
+   "leads": [
+    72
+   ]
+  },
+  "Q19": {
+   "kind": "uncertainty",
+   "field": "cape",
+   "place": "Houston",
+   "also": [],
+   "leads": [
+    120
+   ]
+  },
+  "Q20": {
+   "kind": "uncertainty",
+   "field": "t850",
+   "place": "Denver",
+   "also": [],
+   "leads": [
+    96
+   ]
+  },
+  "Q21": {
+   "kind": "uncertainty",
+   "field": "t2m",
+   "place": "Minneapolis",
+   "also": [],
+   "leads": [
+    36
+   ]
+  },
+  "Q22": {
+   "kind": "uncertainty",
+   "field": "severe",
+   "place": "New Orleans",
+   "also": [],
+   "leads": [
+    108
+   ]
+  },
+  "Q23": {
+   "kind": "uncertainty",
+   "field": "pwat",
+   "place": "San Francisco",
+   "also": [
+    "San Fran"
+   ],
+   "leads": [
+    48
+   ]
+  },
+  "Q24": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "Boston",
+   "also": [],
+   "leads": [
+    36,
+    48
+   ]
+  },
+  "Q25": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "New York City",
+   "also": [
+    "NYC",
+    "New York"
+   ],
+   "leads": [
+    72
+   ]
+  },
+  "Q26": {
+   "kind": "uncertainty",
+   "field": "precip",
+   "place": "Portland Maine",
+   "also": [
+    "Portland, Maine",
+    "Portland, ME",
+    "Portland"
+   ],
+   "leads": [
+    48
+   ]
+  },
+  "Q27": {
+   "kind": "uncertainty",
+   "field": "t2m",
+   "place": "Chicago",
+   "also": [
+    "ORD",
+    "O'Hare",
+    "Chicago O'Hare"
+   ],
+   "leads": [
+    84
+   ]
+  },
+  "Q28": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "Provincetown",
+   "also": [
+    "Ptown"
+   ],
+   "leads": [
+    60,
+    72
+   ]
+  },
+  "Q29": {
+   "kind": "uncertainty",
+   "field": "ice",
+   "place": "Hartford",
+   "also": [],
+   "leads": [
+    60
+   ]
+  },
+  "Q30": {
+   "kind": "uncertainty",
+   "field": "precip",
+   "place": "Santa Barbara",
+   "also": [],
+   "leads": [
+    72
+   ]
+  },
+  "Q31": {
+   "kind": "uncertainty",
+   "field": "snow",
+   "place": "Lake Tahoe",
+   "also": [
+    "Tahoe"
+   ],
+   "leads": [
+    72,
+    84,
+    96
+   ]
+  },
+  "Q32": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "Block Island",
+   "also": [],
+   "leads": [
+    24
+   ]
+  },
+  "Q33": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "Montauk",
+   "also": [],
+   "leads": null
+  },
+  "Q34": {
+   "kind": "uncertainty",
+   "field": "snow",
+   "place": null,
+   "also": [],
+   "leads": [
+    48
+   ]
+  },
+  "Q35": {
+   "kind": "uncertainty",
+   "field": null,
+   "place": "Boston",
+   "also": [],
+   "leads": [
+    72,
+    84,
+    96
+   ]
+  },
+  "Q36": {
+   "kind": "uncertainty",
+   "field": null,
+   "place": null,
+   "also": [],
+   "leads": null
+  },
+  "Q37": {
+   "kind": "forecast",
+   "field": "snow",
+   "place": "Boston",
+   "also": [],
+   "leads": [
+    72,
+    84,
+    96
+   ]
+  },
+  "Q38": {
+   "kind": "forecast",
+   "field": "precip",
+   "place": "Charleston",
+   "also": [],
+   "leads": [
+    72
+   ]
+  },
+  "Q39": {
+   "kind": "forecast",
+   "field": "gust",
+   "place": "Glen Cove",
+   "also": [],
+   "leads": [
+    36,
+    48
+   ]
+  },
+  "Q40": {
+   "kind": "forecast",
+   "field": "gust",
+   "place": "Montauk",
+   "also": [],
+   "leads": [
+    48,
+    60,
+    72
+   ]
+  },
+  "Q41": {
+   "kind": "forecast",
+   "field": "t2m",
+   "place": "Atlanta",
+   "also": [],
+   "leads": [
+    96,
+    108,
+    120
+   ]
+  },
+  "Q42": {
+   "kind": "other",
+   "field": null,
+   "place": "Montauk",
+   "also": [],
+   "leads": [
+    48
+   ]
+  },
+  "Q43": {
+   "kind": "other",
+   "field": null,
+   "place": "Nantucket",
+   "also": [],
+   "leads": [
+    36
+   ]
+  },
+  "Q44": {
+   "kind": "other",
+   "field": null,
+   "place": null,
+   "also": [],
+   "leads": null
+  },
+  "Q45": {
+   "kind": "other",
+   "field": null,
+   "place": null,
+   "also": [],
+   "leads": null
+  },
+  "Q46": {
+   "kind": "other",
+   "field": "snow",
+   "place": "Boston",
+   "also": [],
+   "leads": null
+  },
+  "Q47": {
+   "kind": "other",
+   "field": "snow",
+   "place": "Boston",
+   "also": [],
+   "leads": [
+    72,
+    84,
+    96
+   ]
+  },
+  "Q48": {
+   "kind": "uncertainty",
+   "field": "gust",
+   "place": "Norfolk",
+   "also": [],
+   "leads": [
+    48
+   ]
+  },
+  "Q49": {
+   "kind": "uncertainty",
+   "field": "t2m",
+   "place": "Phoenix",
+   "also": [],
+   "leads": [
+    96
+   ]
+  },
+  "Q50": {
+   "kind": "uncertainty",
+   "field": "t850",
+   "place": "Albany",
+   "also": [],
+   "leads": [
+    60
+   ]
+  }
+ }
+}

@@ -131,6 +131,18 @@ def test_sentences_the_rules_were_mended_with_count_toward_nothing():
     assert f"Set aside: {len(used)}" in text and "Sentences: none labeled since" in text
 
 
+def test_the_second_key_is_whole_and_apart_from_the_first():
+    key = json.loads((reading.HERE / "labels-claude.json").read_text())
+    text = {s["id"]: s["text"] for s in reading.sentences()}
+    assert not set(key["sentences"]) & set(json.loads((reading.HERE / "used.json").read_text()))
+    assert set(key["questions"]) == {q["id"] for q in reading.questions()}
+    for k, label in key["sentences"].items():
+        assert label["stance"] in reading.STANCES and set(label["uncertainty"]) <= set(reading.DOUBTS)
+        assert label["denied"] == (label["stance"] == "ruled_out") and all(c["cause"] in label["subjects"] and c["effect"] in label["subjects"] for c in label["causes"])
+        assert all(word.lower() in text[k].lower() for place in label["places"] for word in place.split()), k
+        assert (label["from"] is None) == (label["to"] is None) and (label["from"] is None or 0 <= label["from"] <= label["to"] < 32)
+
+
 def test_a_range_comes_from_groups():
     low, high = reading.spread([1] * 10 + [0] * 10, ["a"] * 10 + ["b"] * 10)
     assert (low, high) == (0, 1)  # two groups say little, however many items are in them
