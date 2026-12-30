@@ -20,6 +20,10 @@ Settled before any label or result was seen:
   of 6 hours. Sentences labeled as having no clear time are left out.
 * Denial: right if it is seen that the sentence says something will not happen. The rules cannot see this.
 * A sentence is wholly right if all of these are.
+* Place, stance, uncertainty and cause were added after the first 40 labels, and before any label of them or any
+  model was seen. Each has a column of its own and no part in "wholly" or in a verdict, since the rules read only
+  the place. Places, kinds of uncertainty and causes are right if at least half of all those read or labeled are in
+  both; a place is the same if the words of one hold those of the other. Stance has to be the same.
 * Questions: right if the kind is, and for questions on uncertainty also the variable, place and time. Something
   missing from the question has to be found missing. A question that the rules turn away counts as "other".
 * "Rules, then model" uses the model only where the rules found nothing (sentences) or gave up (questions).
@@ -69,6 +73,18 @@ KINDS = {
     "forecast": "asks what the weather will be, or how likely it is",
     "other": "anything else: a variable not in the list, a time out of range, a definition, how a model did, a trend between runs",
 }
+STANCES = {
+    "expected": "it is expected, or stated as what will happen",
+    "possible": "it may happen: a chance, a risk, or only in some models",
+    "ruled_out": "it will not happen, or is not expected",
+    "not_forecast": "no forecast: weather now or before, how models compare, or a remark",
+}
+DOUBTS = {
+    "timing": "when it comes or ends", "track": "where a low, trough, front or band goes", "amount": "how much, how strong or how warm",
+    "type": "rain, snow or ice", "whether": "whether it happens at all", "general": "low confidence or differences between models without saying in what",
+}
+# Lines that say when a part was written. The page leaves them out.
+STAMP = re.compile(r"^As of \d{1,4} ?[AP]M", re.I)
 LEAST = {"sentences": 60, "questions": 25}
 AGAIN = 4000
 
@@ -84,7 +100,7 @@ def slots(day: datetime) -> list:
 def sentences() -> list:
     """Every sentence the app would light, with the paragraph around it and what the rules make of it."""
     from synoptic_charts.discussion import offices
-    from synoptic_charts.discussion.link import SUBJECTS, link
+    from synoptic_charts.discussion.link import SUBJECTS, find_places, link
     from synoptic_charts.discussion.text import parse
 
     out = []
@@ -106,7 +122,7 @@ def sentences() -> list:
                 "section": section.title + (f" ({section.span.lower()})" if section.span else ""), "heading": paragraph.heading,
                 "written": f"{section.issued + clock:%a} {(section.issued + clock).hour % 12 or 12}:{section.issued + clock:%M %p}" if section.issued else "",
                 "paragraph": paragraph.sentences, "at": p.sentence, "text": p.text,
-                "rules": {"subjects": shown, "from": blocks[0], "to": max(blocks), "denied": False, "gave_up": not p.subjects or p.follows},
+                "rules": {"subjects": shown, "from": blocks[0], "to": max(blocks), "denied": False, "places": [w.words for w in find_places(p.text)], "gave_up": not p.subjects or p.follows},
             })
     return out
 
@@ -125,12 +141,13 @@ def shuffled(items: list) -> list:
 
 def make_page(path: Path) -> None:
     keep = ("id", "name", "issued", "day", "section", "heading", "written", "at")
-    items, paragraphs = shuffled(sentences()), []
+    items, paragraphs = [s for s in shuffled(sentences()) if not STAMP.match(s["text"])], []
     for s in items:  # each paragraph once, since its sentences share it
         if s["paragraph"] not in paragraphs:
             paragraphs.append(s["paragraph"])
     # What the rules said is left out, so that it cannot sway the labels.
     data = {"paragraphs": paragraphs, "sentences": [{**{k: s[k] for k in keep}, "p": paragraphs.index(s["paragraph"])} for s in items], "questions": shuffled(questions()), "fields": FIELDS,
+            "used": json.loads((HERE / "used.json").read_text(encoding="utf-8")), "goal": LEAST,
             "leads": [[h, f"{RUN + timedelta(hours=h - 5):%a} {(RUN + timedelta(hours=h - 5)).hour % 12 or 12} {RUN + timedelta(hours=h - 5):%p}"] for h in LEADS]}
     text = (HERE / "label.html").read_text(encoding="utf-8")
     path.write_text(text.replace("__DATA__", json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")), encoding="utf-8")
@@ -176,13 +193,20 @@ def sentence_request(item: dict) -> tuple:
         + "\n".join(f"- {k}: {s.name}" for k, s in SUBJECTS.items())
         + "\nfrom, to: the first and last 6-hour block of the time it speaks of, on the office's clock. Night is midnight to 6 AM, morning 6 AM to noon, "
         "afternoon noon to 6 PM, evening 6 PM to midnight. Use the text around it if the sentence gives no time.\n"
-        "denied: true only if the sentence says that the weather it is about will not happen or is not expected."
+        "stance: how the sentence puts the weather it is about, one of\n" + "\n".join(f"- {k}: {v}" for k, v in STANCES.items())
+        + "\nplaces: the places that the sentence itself names, in its own words; empty if it names none.\n"
+        "uncertainty: what the sentence says is uncertain; empty if it speaks of no uncertainty. A chance alone, such as 30 percent, is none.\n" + "\n".join(f"- {k}: {v}" for k, v in DOUBTS.items())
+        + "\ncauses: where the sentence says that one of the subjects brings about, strengthens or prevents another, the two of them; else empty."
     )
     before = " ".join(item["paragraph"][: item["at"]])
     user = (f"Office: {item['name']}\nWritten: {item['written'] or item['issued']} (discussion of {item['issued']})\nSection: {item['section']}\n"
             + (f"Heading: {item['heading']}\n" if item["heading"] else "") + (f"Before it: {before}\n" if before else "") + f"Sentence: {item['text']}")
     form = {"subjects": {"type": "array", "items": {"type": "string", "enum": list(SUBJECTS)}, "maxItems": 5},
-            "from": {"type": "string", "enum": names}, "to": {"type": "string", "enum": names}, "denied": {"type": "boolean"}}
+            "from": {"type": "string", "enum": names}, "to": {"type": "string", "enum": names},
+            "stance": {"type": "string", "enum": list(STANCES)}, "places": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
+            "uncertainty": {"type": "array", "items": {"type": "string", "enum": list(DOUBTS)}, "maxItems": len(DOUBTS)},
+            "causes": {"type": "array", "maxItems": 4, "items": {"type": "object", "properties": {k: {"type": "string", "enum": list(SUBJECTS)} for k in ("cause", "effect")},
+                                                                 "required": ["cause", "effect"], "additionalProperties": False}}}
     return system, user, form
 
 
@@ -216,12 +240,13 @@ def ask(url: str, model: str, system: str, user: str, form: dict) -> dict:
     try:
         answer = json.loads(re.sub(r"^```(?:json)?|```$", "", text.strip()).strip())
         for key, rule in form.items():
-            values = answer[key] if key == "subjects" else [answer[key]]
-            allowed = rule["items"]["enum"] if key == "subjects" else rule.get("enum")
-            if allowed is not None and any(v not in allowed for v in values):
-                raise ValueError(f"{key} is off the list")
-        if "denied" in form and not isinstance(answer["denied"], bool):
-            raise ValueError("denied is not true or false")
+            listed = rule.get("type") == "array"
+            if listed and not isinstance(answer[key], list):
+                raise ValueError(f"{key} is not a list")
+            for value in answer[key] if listed else [answer[key]]:
+                pairs = [(value[k], r.get("enum")) for k, r in rule["items"]["properties"].items()] if listed and "properties" in rule["items"] else [(value, (rule["items"] if listed else rule).get("enum"))]
+                if any(allowed is not None and v not in allowed for v, allowed in pairs):
+                    raise ValueError(f"{key} is off the list")
         return {**{k: answer[k] for k in form}, "seconds": took}
     except (ValueError, KeyError, TypeError) as error:
         return {"failed": str(error), "text": text[:400], "seconds": took}
@@ -248,7 +273,7 @@ def read_all(reader: str, url: str) -> Path:
                 if part == "sentences" and "failed" not in answer:
                     names = slots(datetime.fromisoformat(item["day"]))
                     first, last = names.index(answer["from"]), names.index(answer["to"])
-                    answer.update({"from": min(first, last), "to": max(first, last)})
+                    answer.update({"from": min(first, last), "to": max(first, last), "denied": answer["stance"] == "ruled_out"})
                 out[part][item["id"]] = answer
                 path.write_text(json.dumps(out, indent=1, ensure_ascii=False))
                 if n % 20 == 0 or n == len(items):
@@ -264,11 +289,40 @@ def plain(place) -> str:
     return re.sub(r"[^a-z0-9.]", "", str(place).lower())
 
 
+def alike(said: list, meant: list, same=lambda a, b: a == b) -> bool:
+    """Whether at least half of all that was said or meant is in both. Nothing is only like nothing."""
+    if not said or not meant:
+        return not said and not meant
+    both = min(sum(any(same(a, b) for b in meant) for a in said), sum(any(same(a, b) for a in said) for b in meant))
+    return both >= 0.5 * (len(said) + len(meant) - both)
+
+
+def same_place(a: str, b: str) -> bool:
+    a, b = (set(re.findall(r"[a-z0-9]+", x.lower())) - {"the", "of", "and", "in", "over", "across"} for x in (a, b))
+    return bool(a and b) and (a <= b or b <= a)
+
+
+def judge_more(label: dict, answer: dict) -> dict:
+    """Place, stance, uncertainty and cause; None where the label or the reader has no such part."""
+    out = {}
+    for key, part in (("place", "places"), ("stance", "stance"), ("doubt", "uncertainty"), ("cause", "causes")):
+        if label.get(part) is None or (part not in answer and "failed" not in answer):
+            out[key] = None
+        elif "failed" in answer:
+            out[key] = 0
+        elif part == "stance":
+            out[key] = int(answer[part] == label[part])
+        else:
+            out[key] = int(alike(answer[part], label[part], same_place if part == "places" else lambda a, b: a == b))
+    return out
+
+
 def judge_sentence(label: dict, answer: dict) -> dict:
     """What is right about one reading; None where it does not count."""
+    more = judge_more(label, answer)
     if "failed" in answer:
         timed = label["from"] is not None
-        return {"subject": 0, "time": 0 if timed else None, "denial": 0, "wholly": 0}
+        return {"subject": 0, "time": 0 if timed else None, "denial": 0, "wholly": 0, **more}
     said, meant = answer["subjects"], label["subjects"]
     subject = said[0] in meant if said and meant else not said and not meant
     hours = None
@@ -276,7 +330,7 @@ def judge_sentence(label: dict, answer: dict) -> dict:
         a, b = set(range(answer["from"], answer["to"] + 1)), set(range(label["from"], label["to"] + 1))
         hours = len(a & b) >= 0.5 * len(a | b)
     denial = answer["denied"] == label["denied"]
-    return {"subject": int(subject), "time": None if hours is None else int(hours), "denial": int(denial), "wholly": int(subject and hours is not False and denial)}
+    return {"subject": int(subject), "time": None if hours is None else int(hours), "denial": int(denial), "wholly": int(subject and hours is not False and denial), **more}
 
 
 def judge_question(label: dict, answer: dict) -> dict:
@@ -306,7 +360,7 @@ def score(labels: dict, readers: dict, used: list = ()) -> str:
     """The table and the verdicts. ``used`` are items that a reader was changed with, which no longer test it."""
     lines = []
     office = {s["id"]: s["office"] for s in sentences()}
-    for part, judge, columns in (("sentences", judge_sentence, ("wholly", "subject", "time", "denial")), ("questions", judge_question, ("wholly", "kind", "variable", "place", "time"))):
+    for part, judge, columns in (("sentences", judge_sentence, ("wholly", "subject", "time", "denial", "place", "stance", "doubt", "cause")), ("questions", judge_question, ("wholly", "kind", "variable", "place", "time"))):
         known = {k: v for k, v in labels.get(part, {}).items() if not v.get("skipped")}
         spent = {k: known.pop(k) for k in used if k in known}
         if spent and "rules" in readers:

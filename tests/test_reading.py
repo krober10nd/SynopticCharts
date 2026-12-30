@@ -1,5 +1,6 @@
 """The labels, the judging and the page of evaluation/reading.py."""
 
+import io
 import json
 import re
 import shutil
@@ -32,9 +33,51 @@ def test_a_sentence_is_judged_by_its_parts(change, wrong):
     assert {k for k, v in found.items() if v == 0} == wrong | ({"wholly"} if wrong else set())
 
 
+MORE = {"stance": "possible", "places": ["Ohio Valley", "New Jersey"], "uncertainty": ["track"], "causes": [{"cause": "trough", "effect": "low"}]}
+
+
+@pytest.mark.parametrize("change, wrong", [
+    ({}, set()),
+    ({"places": ["the Ohio Valley", "off New Jersey"]}, set()),
+    ({"places": ["New Jersey"]}, set()),  # half of them
+    ({"places": []}, {"place"}),
+    ({"places": ["New Jersey", "Maine", "Texas"]}, {"place"}),
+    ({"stance": "expected"}, {"stance"}),
+    ({"uncertainty": ["track", "timing"]}, set()),
+    ({"uncertainty": ["amount"]}, {"doubt"}),
+    ({"causes": [{"cause": "low", "effect": "trough"}]}, {"cause"}),  # the wrong way round
+])
+def test_the_parts_added_later_have_no_say_in_the_verdict(change, wrong):
+    found = reading.judge_sentence({**LABEL, **MORE}, {**answer(), **MORE, **change})
+    assert {k for k, v in found.items() if v == 0} == wrong and found["wholly"] == 1
+
+
+def test_a_part_that_was_not_labeled_or_cannot_be_read_does_not_count():
+    parts = ("place", "stance", "doubt", "cause")
+    old, rules = reading.judge_sentence(LABEL, {**answer(), **MORE}), reading.judge_sentence({**LABEL, **MORE}, {**answer(), "places": ["Ohio Valley", "New Jersey"]})
+    assert all(old[k] is None for k in parts) and rules["place"] == 1 and all(rules[k] is None for k in parts[1:])
+
+
+def test_answers_off_the_form_are_failures(monkeypatch):
+    item = reading.sentences()[0]
+    system, user, form = reading.sentence_request(item)
+    names = form["from"]["enum"]
+    good = {"subjects": ["snow"], "from": names[4], "to": names[5], **MORE}
+
+    def given(content):
+        reply = io.BytesIO(json.dumps({"choices": [{"message": {"content": content}}]}).encode())
+        monkeypatch.setattr(reading.urllib.request, "urlopen", lambda *a, **k: reply)
+        return reading.ask("http://here", "m", system, user, form)
+
+    assert given(json.dumps(good))["causes"] == MORE["causes"]
+    for bad in ({"stance": "maybe"}, {"uncertainty": "track"}, {"causes": [{"cause": "ghost", "effect": "low"}]}, {"causes": ["low"]}, {"subjects": ["ghost"]}):
+        assert "failed" in given(json.dumps({**good, **bad})), bad
+    assert "failed" in given("sorry")
+
+
 def test_no_clear_time_is_not_counted_and_nothing_can_be_right():
     found = reading.judge_sentence({"subjects": [], "from": None, "to": None, "denied": False}, answer(subjects=[]))
-    assert found == {"subject": 1, "time": None, "denial": 1, "wholly": 1}
+    assert {k: found[k] for k in ("subject", "time", "denial", "wholly")} == {"subject": 1, "time": None, "denial": 1, "wholly": 1}
     assert reading.judge_sentence(LABEL, {"failed": "off the list"})["wholly"] == 0
 
 
@@ -62,7 +105,10 @@ def test_items_are_whole_and_none_was_seen_before():
 def test_the_page_does_not_give_the_rules_away(tmp_path):
     reading.make_page(tmp_path / "label.html")
     data = json.loads(re.search(r'id="data">(.*?)</script>', (tmp_path / "label.html").read_text(), re.S)[1])
-    assert len(data["sentences"]) == len(reading.sentences()) and "rules" not in data["sentences"][0] and "gave_up" not in json.dumps(data)
+    assert len(data["sentences"]) == len([s for s in reading.sentences() if not reading.STAMP.match(s["text"])]) and "rules" not in data["sentences"][0] and "gave_up" not in json.dumps(data)
+    # The parts are named alike on the page and in the form that a model fills in.
+    page = (tmp_path / "label.html").read_text()
+    assert all(re.search(rf"\b{k}: \"", page) for k in [*reading.STANCES, *reading.DOUBTS])
     first = data["sentences"][0]
     assert first["id"].split("-")[1] and data["paragraphs"][first["p"]][first["at"]]
 
