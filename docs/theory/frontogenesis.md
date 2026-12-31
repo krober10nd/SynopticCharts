@@ -1,3 +1,5 @@
+<!-- Built by docs/make_theory.py from source/frontogenesis.md: change the text there. 5e9c431047dc0ab5 -->
+
 # Frontogenesis at 850 mb
 
 The map shows how fast the 850 mb wind is tightening (magenta) or weakening (gray) the horizontal gradient of potential temperature, following the air.
@@ -12,55 +14,43 @@ Broad forcing for ascent says that it will precipitate. Frontogenesis helps say 
 
 | Symbol | Meaning |
 | --- | --- |
-| $\theta$ | potential temperature |
-| $F$ | frontogenesis, $d\lvert\nabla\theta\rvert/dt$ following the horizontal wind |
-| $D$ | divergence, $\partial u/\partial x+\partial v/\partial y$ |
-| $E$ | total deformation, always positive |
-| $\beta$ | angle between the isentropes and the axis of dilatation, the direction in which the flow stretches most (not the $\beta$ of the planetary vorticity) |
+| *θ* | potential temperature |
+| *F* | frontogenesis, *d*\|∇*θ*\|/*dt* following the horizontal wind |
+| *D* | divergence, ∂*u*/∂*x* + ∂*v*/∂*y* |
+| *E* | total deformation, always positive |
+| *β* | angle between the isentropes and the axis of dilatation, the direction in which the flow stretches most (not the *β* of the planetary vorticity) |
 
 ## The derivation
 
-Start from potential temperature along a parcel, $d\theta/dt = \dot\theta$, where $\dot\theta$ is heating. Take the gradient. As with Q-vectors, the derivative also acts on the wind:
+Start from potential temperature along a parcel, *dθ*/*dt* = *θ̇*, where *θ̇* is heating. Take the gradient. As with Q-vectors, the derivative also acts on the wind:
 
-```math
-\frac{d}{dt}\left(\frac{\partial\theta}{\partial x}\right) = -\frac{\partial u}{\partial x}\frac{\partial\theta}{\partial x} - \frac{\partial v}{\partial x}\frac{\partial\theta}{\partial y} - \frac{\partial\omega}{\partial x}\frac{\partial\theta}{\partial p} + \frac{\partial\dot\theta}{\partial x} \qquad (1)
-```
+![(d/dt)(∂θ/∂x) = −(∂u/∂x)(∂θ/∂x) − (∂v/∂x)(∂θ/∂y) − (∂ω/∂x)(∂θ/∂p) + (∂θ̇/∂x)  (1)](images/equations/frontogenesis-01.svg)
 
-and likewise in $y$. For the magnitude, use
+and likewise in *y*. For the magnitude, use
 
-```math
-\frac{d\left|\nabla\theta\right|}{dt} = \frac{1}{\left|\nabla\theta\right|}\left(\frac{\partial\theta}{\partial x}\frac{d}{dt}\frac{\partial\theta}{\partial x} + \frac{\partial\theta}{\partial y}\frac{d}{dt}\frac{\partial\theta}{\partial y}\right)
-```
+![(d|∇θ|/dt) = (1/(|∇θ|))((∂θ/∂x)(d/dt)(∂θ/∂x)+(∂θ/∂y)(d/dt)(∂θ/∂y))](images/equations/frontogenesis-02.svg)
 
 The result has three physical parts:
 
-```math
-\frac{d\left|\nabla\theta\right|}{dt} = \underbrace{F}_{\text{horizontal wind}}\;\underbrace{-\,\frac{\partial\theta}{\partial p}\,\mathbf{n}\cdot\nabla\omega}_{\text{tilting}} + \underbrace{\mathbf{n}\cdot\nabla\dot\theta}_{\text{uneven heating}}, \qquad \mathbf{n} = \frac{\nabla\theta}{\left|\nabla\theta\right|} \qquad (2)
-```
+![(d|∇θ|/dt) = F (horizontal wind) − (∂θ/∂p) n · ∇ω (tilting) + n · ∇θ̇ (uneven heating),  n = (∇θ/(|∇θ|))  (2)](images/equations/frontogenesis-03.svg)
 
-**The map is $F$, the horizontal part**, first written by Petterssen (1936):
+**The map is *F*, the horizontal part**, first written by Petterssen (1936):
 
-```math
-F = -\frac{1}{\left|\nabla\theta\right|}\left[\left(\frac{\partial\theta}{\partial x}\right)^2\frac{\partial u}{\partial x} + \left(\frac{\partial\theta}{\partial y}\right)^2\frac{\partial v}{\partial y} + \frac{\partial\theta}{\partial x}\frac{\partial\theta}{\partial y}\left(\frac{\partial v}{\partial x}+\frac{\partial u}{\partial y}\right)\right] \qquad (3)
-```
+![F = −(1/(|∇θ|))((∂θ/∂x)²(∂u/∂x)+(∂θ/∂y)²(∂v/∂y)+(∂θ/∂x)(∂θ/∂y)((∂v/∂x)+(∂u/∂y)))  (3)](images/equations/frontogenesis-04.svg)
 
 ## The form to remember
 
 Any horizontal flow is, locally, a sum of translation, rotation, divergence and stretching. Choose axes along and across the axis of dilatation. The velocity gradient becomes
 
-```math
-\frac{\partial u}{\partial x} = \frac{D+E}{2}, \qquad \frac{\partial v}{\partial y} = \frac{D-E}{2}
-```
+![(∂u/∂x) = ((D+E)/2),  (∂v/∂y) = ((D−E)/2)](images/equations/frontogenesis-05.svg)
 
-plus a rotation, which turns the isentropes without changing their spacing. If the isentropes lie at an angle $\beta$ to that axis, then $\mathbf{n} = (-\sin\beta,\,\cos\beta)$. Put this into equation 3:
+plus a rotation, which turns the isentropes without changing their spacing. If the isentropes lie at an angle *β* to that axis, then **n** = (−sin *β*, cos *β*). Put this into equation 3:
 
-```math
-F = -\left|\nabla\theta\right|\left(\frac{D+E}{2}\sin^2\beta + \frac{D-E}{2}\cos^2\beta\right) = \tfrac{1}{2}\left|\nabla\theta\right|\left(E\cos2\beta - D\right) \qquad (4)
-```
+![F = −|∇θ|(((D+E)/2)sin²β+((D−E)/2)cos²β) = ½|∇θ|(E cos 2β−D)  (4)](images/equations/frontogenesis-06.svg)
 
 This is the equation on the short card. It says:
 
-- **Convergence** ($D<0$) always tightens the gradient, whatever its direction.
+- **Convergence** (*D* < 0) always tightens the gradient, whatever its direction.
 - **Deformation** tightens it when the isentropes lie within **45°** of the axis of dilatation, and weakens it beyond. The flow stretches along that axis and squeezes across it.
 - **Rotation** does nothing to the strength.
 - **The existing gradient multiplies everything.** Without a gradient there is no frontogenesis. A stronger front sharpens faster.
@@ -69,17 +59,15 @@ The buttons *Deformation* and *Convergence* show the two terms of equation 4.
 
 ## Why fronts form quickly
 
-Because $F$ is proportional to $\left|\nabla\theta\right|$, steady stretching along the isentropes makes the gradient grow exponentially:
+Because *F* is proportional to |∇*θ*|, steady stretching along the isentropes makes the gradient grow exponentially:
 
-```math
-\left|\nabla\theta\right| = \left|\nabla\theta\right|_0\,e^{Et/2}, \qquad \text{doubling in } \frac{2\ln2}{E}
-```
+![|∇θ| = |∇θ|₀ e^(Et/2),  doubling in (2 ln 2/E)](images/equations/frontogenesis-07.svg)
 
-With $E = 8\times10^{-5}$ s⁻¹, a strong but ordinary value, that is 4.8 hours. As the front tightens, the ageostrophic circulation adds convergence at low levels, and the growth becomes faster than exponential, until mixing stops it. Real fronts reach their full strength in less than a day.
+With *E* = 8 × 10⁻⁵ s⁻¹, a strong but ordinary value, that is 4.8 hours. As the front tightens, the ageostrophic circulation adds convergence at low levels, and the growth becomes faster than exponential, until mixing stops it. Real fronts reach their full strength in less than a day.
 
 ## A worked example
 
-Take a gradient of 4 K per 100 km and $E = 8\times10^{-5}$ s⁻¹. By equation 4 with $\beta=0$ and no divergence, $F = \tfrac{1}{2}\times4\times8\times10^{-5}$ K per 100 km per second. Over three hours that is 1.73 K per 100 km. The app's own function on the sphere gives, in K per 100 km per 3 h:
+Take a gradient of 4 K per 100 km and *E* = 8 × 10⁻⁵ s⁻¹. By equation 4 with *β* = 0 and no divergence, *F* = ½ × 4 × 8 × 10⁻⁵ K per 100 km per second. Over three hours that is 1.73 K per 100 km. The app's own function on the sphere gives, in K per 100 km per 3 h:
 
 | Angle β | Divergence | Frontogenesis |
 | --- | --- | --- |
@@ -95,21 +83,17 @@ Take a gradient of 4 K per 100 km and $E = 8\times10^{-5}$ s⁻¹. By equation 4
 
 ## Why it lifts air
 
-Tightening the gradient breaks thermal wind balance: the temperature gradient grows, and the shear must follow. Take a straight front along $x$, with cold air to the north. The Q-vector equation of the pair in [Q-vectors](q_vector.md), leaving out $\beta y$, is
+Tightening the gradient breaks thermal wind balance: the temperature gradient grows, and the shear must follow. Take a straight front along *x*, with cold air to the north. The Q-vector equation of the pair in [Q-vectors](q_vector.md), leaving out *βy*, is
 
-```math
-\sigma\frac{\partial\omega}{\partial y} - f_0^2\frac{\partial v_a}{\partial p} = -2Q_2
-```
+![σ(∂ω/∂y) − f₀²(∂v_a/∂p) = −2Q₂](images/equations/frontogenesis-08.svg)
 
-Continuity in the plane across the front allows a streamfunction, with $v_a = -\partial\psi/\partial p$ and $\omega = \partial\psi/\partial y$, so that
+Continuity in the plane across the front allows a streamfunction, with *v*<sub>a</sub> = −∂*ψ*/∂*p* and *ω* = ∂*ψ*/∂*y*, so that
 
-```math
-\sigma\frac{\partial^2\psi}{\partial y^2} + f_0^2\frac{\partial^2\psi}{\partial p^2} = -2Q_2 \qquad (5)
-```
+![σ(∂²ψ/∂y²) + f₀²(∂²ψ/∂p²) = −2Q₂  (5)](images/equations/frontogenesis-09.svg)
 
-Where the flow is frontogenetic, $Q_2$ points toward warm air, here $Q_2<0$. The solution is a single overturning cell centered on the front. **Warm air rises on the warm side, cold air sinks on the cold side**, with flow toward the cold air aloft and toward the warm air below. Such a circulation is thermally direct. It cools the warm side and warms the cold side, holding back the gradient, while the Coriolis force on its two branches builds the shear.
+Where the flow is frontogenetic, *Q*₂ points toward warm air, here *Q*₂ < 0. The solution is a single overturning cell centered on the front. **Warm air rises on the warm side, cold air sinks on the cold side**, with flow toward the cold air aloft and toward the warm air below. Such a circulation is thermally direct. It cools the warm side and warms the cold side, holding back the gradient, while the Coriolis force on its two branches builds the shear.
 
-The Sawyer-Eliassen equation is the same statement with the front's own stability and rotation in place of $\sigma$ and $f_0^2$. It explains what you see on real fronts:
+The Sawyer-Eliassen equation is the same statement with the front's own stability and rotation in place of *σ* and *f*₀². It explains what you see on real fronts:
 
 - **The cell slopes** toward the cold air with height, along the front.
 - **Where resistance is weak on the warm side**, as in nearly saturated air with little moist symmetric or upright stability, the same frontogenesis gives a narrower and much stronger updraft. That is when heavy bands form.
@@ -117,8 +101,8 @@ The Sawyer-Eliassen equation is the same statement with the front's own stabilit
 ## What the app computes
 
 - **Potential temperature** from the 850 mb temperature, and the model's full wind at that level, smoothed over about 50 km.
-- **Equation 3**, with second-order differences on the sphere. The convergence term is $-\tfrac{1}{2}\left|\nabla\theta\right|D$, and deformation is the rest.
-- **Units:** K per 100 km per 3 h, which is K m⁻¹ s⁻¹ times $1.08\times10^9$. The color scale ends at 3, and only peaks of 1 or more are outlined.
+- **Equation 3**, with second-order differences on the sphere. The convergence term is −½|∇*θ*|*D*, and deformation is the rest.
+- **Units:** K per 100 km per 3 h, which is K m⁻¹ s⁻¹ times 1.08 × 10⁹. The color scale ends at 3, and only peaks of 1 or more are outlined.
 - **Gray** is where 850 mb is at or near the ground.
 
 ## Reading the map

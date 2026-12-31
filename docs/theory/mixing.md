@@ -1,3 +1,5 @@
+<!-- Built by docs/make_theory.py from source/mixing.md: change the text there. 8a17856375ccbfe2 -->
+
 # Wind mixing: how much of the wind aloft can come down
 
 The map shows the strongest wind within the layer that turbulence can connect to the ground, as an estimate of peak gusts. Its other views show the strongest wind in the lowest 1500 m, and the model's own gust.
@@ -12,95 +14,77 @@ Gusts do the damage, and they depend on two things that a model often gets separ
 
 | Symbol | Meaning |
 | --- | --- |
-| $\theta_v$ | virtual potential temperature |
-| $q$ | specific humidity |
-| $\theta_*$ | $\theta_v$ less the rise that condensation makes free |
-| $h$ | depth of the mixed layer, m above ground |
-| $\Gamma_d,\ \Gamma_m$ | dry and moist adiabatic lapse rates |
-| $C$ | cloudy share of the air, 0 to 1 |
-| $L_v$ | latent heat of vaporization |
+| *θ*<sub>v</sub> | virtual potential temperature |
+| *q* | specific humidity |
+| *θ*<sub>∗</sub> | *θ*<sub>v</sub> less the rise that condensation makes free |
+| *h* | depth of the mixed layer, m above ground |
+| Γ<sub>d</sub>, Γ<sub>m</sub> | dry and moist adiabatic lapse rates |
+| *C* | cloudy share of the air, 0 to 1 |
+| *L*<sub>v</sub> | latent heat of vaporization |
 
 ## Which temperature to use
 
 A parcel moved vertically without mixing keeps its potential temperature. Its acceleration depends on its density relative to its surroundings. Water vapor is lighter than dry air, so the comparison uses virtual potential temperature:
 
-```math
-\theta_v = T\,(1+0.61q)\left(\frac{1000}{p}\right)^{R/c_p}, \qquad b = g\,\frac{\theta_v^{\text{parcel}}-\theta_v^{\text{air}}}{\theta_v^{\text{air}}} \qquad (1)
-```
+![θ_v = T (1+0.61q)(1000/p)^(R/c_p),  b = g ((θ_v^(parcel)−θ_v^(air))/(θ_v^(air)))  (1)](images/equations/mixing-01.svg)
 
-If $\theta_v$ increases with height, a parcel that rises becomes heavier than its surroundings and is pushed back, and one that sinks becomes lighter and is pushed up. The restoring frequency is
+If *θ*<sub>v</sub> increases with height, a parcel that rises becomes heavier than its surroundings and is pushed back, and one that sinks becomes lighter and is pushed up. The restoring frequency is
 
-```math
-N^2 = \frac{g}{\theta_v}\frac{\partial\theta_v}{\partial z} \qquad (2)
-```
+![N² = (g/θ_v)(∂θ_v/∂z)  (2)](images/equations/mixing-02.svg)
 
-**Where $\theta_v$ is uniform nothing resists vertical exchange.** Eddies then carry momentum down as readily as they carry heat up.
+**Where *θ*<sub>v</sub> is uniform nothing resists vertical exchange.** Eddies then carry momentum down as readily as they carry heat up.
 
 ## The depth of the layer
 
-Lift air from the surface. It keeps its $\theta_*$, and its surroundings are at first no warmer. The layer ends at the height $h$ where they are half a kelvin warmer:
+Lift air from the surface. It keeps its *θ*<sub>∗</sub>, and its surroundings are at first no warmer. The layer ends at the height *h* where they are half a kelvin warmer:
 
-```math
-\theta_*(h) = \theta_*(0) + 0.5\ \text{K} \qquad (3)
-```
+![θ_∗(h) = θ_∗(0) + 0.5 K  (3)](images/equations/mixing-03.svg)
 
 **Why half a kelvin and not zero.** Eddies have kinetic energy to spend against weak stability. An eddy crosses a stable layer if
 
-```math
-\tfrac{1}{2}w^2 > \int_0^h g\,\frac{\Delta\theta}{\theta}\,dz \qquad (4)
-```
+![½w² > ∫₀^(h)g (Δθ/θ) dz  (4)](images/equations/mixing-04.svg)
 
-If the deficit grows steadily to 0.5 K over 500 m, that takes $w$ of about 2.9 m s⁻¹, which is within what turbulence in a strong wind provides. The half kelvin is still a **choice**. It also covers small errors in the model's temperatures. It was fixed before the method was scored on the test storms.
+If the deficit grows steadily to 0.5 K over 500 m, that takes *w* of about 2.9 m s⁻¹, which is within what turbulence in a strong wind provides. The half kelvin is still a **choice**. It also covers small errors in the model's temperatures. It was fixed before the method was scored on the test storms.
 
 ## What cloud changes
 
-Saturated air cools more slowly as it rises, because it condenses water. Its $\theta_v$ *increases* along the way. So a rise in the $\theta_v$ of cloudy surroundings that follows a moist adiabat offers no resistance. The app works out that free rise and subtracts it.
+Saturated air cools more slowly as it rises, because it condenses water. Its *θ*<sub>v</sub> *increases* along the way. So a rise in the *θ*<sub>v</sub> of cloudy surroundings that follows a moist adiabat offers no resistance. The app works out that free rise and subtracts it.
 
-Along a moist adiabat, potential temperature rises by the difference of the two lapse rates, and conservation of moist static energy, $c_pT+gz+L_vq$, gives the vapor lost:
+Along a moist adiabat, potential temperature rises by the difference of the two lapse rates, and conservation of moist static energy, *c*<sub>p</sub>*T* + *gz* + *L*<sub>v</sub>*q*, gives the vapor lost:
 
-```math
-\frac{d\theta}{dz} = \frac{\theta}{T}(\Gamma_d-\Gamma_m), \qquad \frac{dq}{dz} = -\frac{c_p}{L_v}(\Gamma_d-\Gamma_m)
-```
+![(dθ/dz) = (θ/T)(Γ_d−Γ_m),  (dq/dz) = −(c_p/L_v)(Γ_d−Γ_m)](images/equations/mixing-05.svg)
 
-Put both into $\theta_v = \theta(1+0.61q)$:
+Put both into *θ*<sub>v</sub> = *θ*(1+0.61*q*):
 
-```math
-\left.\frac{d\theta_v}{dz}\right|_m = \theta\,(\Gamma_d-\Gamma_m)\left[\frac{1+0.61q}{T} - \frac{0.61\,c_p}{L_v}\right] \qquad (5)
-```
+![(dθ_v/dz)|_m = θ (Γ_d−Γ_m)(((1+0.61q)/T)−(0.61 c_p/L_v))  (5)](images/equations/mixing-06.svg)
 
-At 275 K and 950 mb this is 3.4 K per km, so in cloud a layer that looks clearly stable in $\theta_v$ may not resist at all.
+At 275 K and 950 mb this is 3.4 K per km, so in cloud a layer that looks clearly stable in *θ*<sub>v</sub> may not resist at all.
 
-A model grid cell is only partly cloudy. The free rise is counted in proportion to the cloudy share, from relative humidity $H$ (Sundqvist and others 1989), beginning at 90%:
+A model grid cell is only partly cloudy. The free rise is counted in proportion to the cloudy share, from relative humidity *H* (Sundqvist and others 1989), beginning at 90%:
 
-```math
-C = 1-\sqrt{\frac{100-H}{100-90}}, \qquad \theta_*(z) = \theta_v(z) - \int_0^z C\left.\frac{d\theta_v}{dz}\right|_m dz' \qquad (6)
-```
+![C = 1 − √(((100−H)/(100−90))),  θ_∗(z) = θ_v(z) − ∫₀^(z)C(dθ_v/dz)|_mdz′  (6)](images/equations/mixing-07.svg)
 
-In dry air $C=0$ and $\theta_*$ is simply $\theta_v$.
+In dry air *C* = 0 and *θ*<sub>∗</sub> is simply *θ*<sub>v</sub>.
 
 ## From depth to wind
 
-While an eddy moves, the horizontal pressure gradient has little time to change its momentum. Air brought down from a height $z$ arrives with most of $\left|\mathbf{V}(z)\right|$, less what it loses by mixing with slower air on the way. **The most that can arrive is the strongest wind in the layer:**
+While an eddy moves, the horizontal pressure gradient has little time to change its momentum. Air brought down from a height *z* arrives with most of |**V**(*z*)|, less what it loses by mixing with slower air on the way. **The most that can arrive is the strongest wind in the layer:**
 
-```math
-V_{\text{mixed}} = \max_{0\le z\le h}\left|\mathbf{V}(z)\right| \qquad (7)
-```
+![V_(mixed) = max_(0 ≤ z ≤ h)|V(z)|  (7)](images/equations/mixing-08.svg)
 
 It is a maximum and not a mean because a gust is the rare parcel that comes down nearly intact. The sustained wind is set by friction and is much lower.
 
 ## What it would take to reach the jet
 
-Turn equation 3 around. To mix up to a jet at a height $z_j$, the surface has to warm by
+Turn equation 3 around. To mix up to a jet at a height *z*<sub>j</sub>, the surface has to warm by
 
-```math
-\Delta T = \max_{0\le z\le z_j}\left[\theta_*(z)-\theta_*(0)\right] - 0.5\ \text{K} \qquad (8)
-```
+![ΔT = max_(0 ≤ z ≤ z_j)(θ_∗(z)−θ_∗(0)) − 0.5 K  (8)](images/equations/mixing-09.svg)
 
-This is what the slider under the profile lets you try. Small values of $\Delta T$ mean that the forecast of gusts hangs on a small error in surface temperature. That is common near coasts, over snow and beneath rain.
+This is what the slider under the profile lets you try. Small values of Δ*T* mean that the forecast of gusts hangs on a small error in surface temperature. That is common near coasts, over snow and beneath rain.
 
 ## A worked example
 
-| Height, m | $\theta_*$, K | Wind, kt |
+| Height, m | *θ*<sub>∗</sub>, K | Wind, kt |
 | --- | --- | --- |
 | 10 | 285.0 | 22 |
 | 150 | 285.2 | 40 |
@@ -109,11 +93,11 @@ This is what the slider under the profile lets you try. Small values of $\Delta 
 | 820 | 288.0 | 66 |
 | 1290 | 290.5 | 60 |
 
-*Depth.* The limit is 285.5 K. It is crossed between 370 and 590 m, one twelfth of the way up: $370 + 220\times0.1/1.2 =$ 388 m.
+*Depth.* The limit is 285.5 K. It is crossed between 370 and 590 m, one twelfth of the way up: 370 + 220 × 0.1/1.2 = 388 m.
 
-*Wind.* At that height the wind is $52 + 10/12$, so about 53 kt can mix down.
+*Wind.* At that height the wind is 52 + 10/12, so about 53 kt can mix down.
 
-*The jet.* The strongest wind below 1500 m is 66 kt at 820 m. Reaching it takes $288.0-285.0-0.5 =$ 2.5 K of warming at the surface.
+*The jet.* The strongest wind below 1500 m is 66 kt at 820 m. Reaching it takes 288.0 − 285.0 − 0.5 = 2.5 K of warming at the surface.
 
 *Sensitivity.* With that warming the estimate goes to 66 kt.
 
@@ -134,9 +118,7 @@ In eight New York and New England windstorms that played no part in choosing the
 
 **What was tried and dropped.** Shear can also deepen the layer. The usual test is a bulk Richardson number below 0.25:
 
-```math
-\mathrm{Ri} = \frac{g}{\theta_v}\,\frac{\Delta\theta_v\;z}{\left|\Delta\mathbf{V}\right|^2} < 0.25
-```
+![Ri = (g/θ_v) (Δθ_v z/(|ΔV|²)) < 0.25](images/equations/mixing-10.svg)
 
 With 30 m s⁻¹ of shear over 500 m it is met unless the layer is about 13 K more stable at the top than at the bottom. In strong wind it nearly always is met, and it gave estimates about 40 kt too high with 60 kt or more aloft.
 
