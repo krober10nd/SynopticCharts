@@ -1,6 +1,6 @@
 """The documents behind "Remind me": the derivation, meaning and limits of each map.
 
-The pages are built from ``docs/theory/*.md`` by ``docs/make_theory.py``. Change the text there, not here.
+The pages are built from ``docs/theory/source/*.md`` by ``docs/make_theory.py``. Change the text there, not here.
 """
 
 import re

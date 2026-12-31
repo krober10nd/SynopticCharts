@@ -3,10 +3,13 @@
     python docs/make_theory.py            # draw the figures and build the pages
     python docs/make_theory.py numbers    # print the numbers quoted in the documents
 
-The text is written by hand in ``docs/theory/*.md`` and reads well on GitHub. This script draws the figures
+The text is written by hand in ``docs/theory/source/*.md``, with its equations in LaTeX. This script builds
+two things from it. ``docs/theory/*.md`` are for reading on GitHub or in any other viewer of Markdown, which may
+not typeset LaTeX (the GitHub phone app does not): there, displayed equations are pictures and the symbols in the
+text are ordinary characters. The pages of the app are the other. The script also draws the figures
 from the app's own calculations and turns each document into one page in ``synoptic_charts/theory``, with
 its equations as MathML, so the app shows it without a network or any script. Building needs
-[pandoc](https://pandoc.org) 3; running the app does not. ``tests/test_theory.py`` fails if a page is older
+[pandoc](https://pandoc.org) 3, LaTeX and pdftocairo (from Poppler); running the app does not. ``tests/test_theory.py`` fails if a page is older
 than its text, or if a number in the text is not what the app computes.
 """
 
@@ -27,7 +30,9 @@ from synoptic_charts.mixing import KNOTS, Columns, mix, moist_theta_v_gradient
 from synoptic_charts.severe import helicity, storm_motion, to_heights
 
 ROOT = Path(__file__).parent.parent
-SOURCE = ROOT / "docs" / "theory"
+READING = ROOT / "docs" / "theory"
+SOURCE = READING / "source"
+IMAGES = READING / "images"
 PAGES = ROOT / "synoptic_charts" / "theory"
 KEYS = ("surface", "ascent", "q_vector", "waves", "temperature_advection", "frontogenesis", "mixing", "severe")
 E18, SIX_HOURS = 1e18, 21600.0
@@ -211,6 +216,8 @@ def quoted():
 INK, SOFT, GRID, RISE, SINK, WARM = "#0b0b0b", "#52514e", "#e4e3dd", "#2c9a83", "#a4671f", "#b3361d"
 HUES = ("#257de0", "#f47230", "#00b894")
 WIDTH = 7.4
+SCALE = 1.4  # pixels per point in the pictures of equations
+WIDEST = 330  # of an equation, points; wider ones become too small on a phone
 
 
 def _figure(height, columns=1, **kwargs):
@@ -229,7 +236,7 @@ def _figure(height, columns=1, **kwargs):
 
 
 def _save(fig, name):
-    path = SOURCE / "images" / f"{name}.svg"
+    path = IMAGES / f"{name}.svg"
     fig.savefig(path, format="svg", facecolor="white", metadata={"Date": None, "Creator": None})
     text = path.read_text(encoding="utf-8")
     text = re.sub(r"<!--.*?-->|<metadata>.*?</metadata>|<\?xml.*?\?>|<!DOCTYPE.*?>", "", text, flags=re.S)
@@ -457,7 +464,7 @@ def draw_mixing():
 
 def fingerprint(key: str) -> str:
     """Of the text and its figure, kept in the page so that an old page can be told."""
-    parts = [(SOURCE / f"{key}.md").read_bytes(), (SOURCE / "images" / f"{key}.svg").read_bytes()]
+    parts = [(SOURCE / f"{key}.md").read_bytes(), (IMAGES / f"{key}.svg").read_bytes()]
     return hashlib.sha256(b"".join(p.replace(b"\r\n", b"\n") for p in parts)).hexdigest()[:16]
 
 
@@ -479,7 +486,7 @@ blockquote { margin:0 0 1em; padding:2px 0 2px 14px; border-left:3px solid var(-
 
 def build(key: str) -> str:
     text = (SOURCE / f"{key}.md").read_text(encoding="utf-8")
-    text = re.sub(r"```math\n(.*?)\n```", r"$$\1$$", text, flags=re.S)
+    text = DISPLAY.sub(lambda m: f"$${m[1]}$$".replace(BREAK, ""), text)
     run = subprocess.run(["pandoc", "--from", "gfm+tex_math_dollars", "--to", "html5", "--mathml", "--wrap", "none"],
                          input=text, capture_output=True, text=True, check=True)
     if run.stderr.strip():
@@ -490,7 +497,7 @@ def build(key: str) -> str:
     body = body.replace(' xmlns="http://www.w3.org/1998/Math/MathML"', "")
     body = re.sub(r"<p>\s*(<math display=\"block\".*?</math>)\s*</p>", r'<div class="eq" tabindex="0">\1</div>', body, flags=re.S)
     body = body.replace("<table>", '<div class="wide"><table>').replace("</table>", "</table></div>")
-    drawing = (SOURCE / "images" / f"{key}.svg").read_text(encoding="utf-8")
+    drawing = (IMAGES / f"{key}.svg").read_text(encoding="utf-8")
 
     def figure(match):
         svg = re.sub(r' xmlns(:xlink)?="[^"]*"', "", drawing)  # needed in a file, not inside a page
@@ -510,18 +517,162 @@ def build(key: str) -> str:
             f"<body>\n<main>\n{body}</main>\n</body>\n</html>\n")
 
 
+# ---- Markdown that reads well without LaTeX
+
+DISPLAY = re.compile(r"```math\n(.*?)\n```", re.S)
+INLINE = re.compile(r"\$([^$\n]+)\$")
+BREAK = r"\allowbreak "  # in a displayed equation: where the picture starts a new line, to stay legible on a phone
+UPPER = str.maketrans("0123456789+-−=()", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻⁼⁽⁾")
+LOWER = str.maketrans("0123456789+-−=()", "₀₁₂₃₄₅₆₇₈₉₊₋₋₌₍₎")
+
+
+def _group(tex: str, at: int) -> tuple:
+    """The braces that open at ``at``: what they hold, and where they end."""
+    depth = 0
+    for i in range(at, len(tex)):
+        depth += (tex[i] == "{") - (tex[i] == "}")
+        if not depth:
+            return tex[at + 1 : i], i + 1
+    raise ValueError(tex)
+
+
+def _linear(tex: str) -> str:
+    """Fractions, roots and braces on one line, as they would be typed: a/b, √(a), a [note]."""
+    tex = tex.replace(BREAK, "").replace(r"\tfrac{1}{2}", "½ ")
+    tex = re.sub(r"\\left\.|\\(left|right|biggl|biggr|Big)(?![a-z])", "", tex)
+    tex = tex.replace(r"\bar{\mathbf{V}}", r"\mathbf{V̄}")
+    while m := re.search(r"\\frac(?={)|\\sqrt(?={)|\\underbrace(?={)", tex):
+        first, end = _group(tex, m.end())
+        wrap = lambda s, simple: s if re.fullmatch(simple, s) else f"({s})"  # noqa: E731
+        if m[0] == r"\sqrt":
+            new = "√" + wrap(first, r"\d+")
+        elif m[0] == r"\frac":
+            second, end = _group(tex, end)
+            one = r"((.partial|.Delta) ?|d|D)?(.?[A-Za-z]+|\d+)'?([_^](\w|\{[^}]*\}))*"  # a single symbol
+            new = f"({wrap(first, r'[^-+]*')}/{wrap(second, one)})"
+        else:
+            note, end = _group(tex, end + 1)  # past the underscore
+            new = f"{first}\\ [{note if note.startswith(chr(92)) else chr(92) + 'text{' + note + '}'}]"
+        tex = tex[: m.start()] + new + tex[end:]
+    return tex
+
+
+def _characters(formulas: list) -> list:
+    """Each formula as HTML with ordinary characters, by pandoc."""
+    paragraphs = "\n\n".join(f"${_linear(f).strip()}$" for f in formulas)
+    run = subprocess.run(["pandoc", "--from", "gfm+tex_math_dollars", "--to", "html5", "--wrap", "none"],
+                         input=paragraphs, capture_output=True, text=True, check=True)
+    if run.stderr.strip():
+        raise RuntimeError(run.stderr)
+    found = re.findall(r'<p><span class="math inline">(.*?)</span></p>', run.stdout, re.S)
+    if len(found) != len(formulas):
+        raise RuntimeError("an inline formula was lost")
+    return [_tidy(f) for f in found]
+
+
+def _tidy(text: str) -> str:
+    text = re.sub(r"</em>(\s?)<em>", r"\1", text).replace("\u2005", " ").replace("\u2004", " ").replace("\u2001", " ").replace("\u2003", " ")
+    text = re.sub(r"<(sub|sup)>(.*?)</\1>", lambda m: f"<{m[1]}>{re.sub('</?(em|strong)>', '', m[2])}</{m[1]}>", text)
+    text = re.sub(r"<sup>([\d+−-]+)</sup>", lambda m: m[1].translate(UPPER), text)
+    text = re.sub(r"<sub>([\d]+)</sub>", lambda m: m[1].translate(LOWER), text)
+    text = re.sub(r"<em>([ΑΒΓΔΘΛΞΠΣΦΨΩ])", r"\1<em>", text).replace("<em></em>", "").replace("*", "∗")
+    text = re.sub(r"(^|[=≈(/\[]) *− *", lambda m: m[1] + (" " if m[1] in "=≈" and m[1] else "") + "−", text)
+    text = re.sub(r"\s*⋅\s*", " · ", text)
+    text = re.sub(r"(sin|cos|tan|exp|ln)(?=[<\d])", r"\1 ", text)
+    text = re.sub(r"(?<=[\w>)])(sin|cos|tan|exp|ln)\b", r" \1", text)
+    text = re.sub(r"(exp|ln)\s+\(", r"\1(", text)
+    text = re.sub(r"(?<=\S)=$", " =", text.strip())  # the text goes on with the result
+    return re.sub(r" {2,}", " ", text)
+
+
+def _markdown(text: str) -> str:
+    text = re.sub(r"</em><strong>", "</em>\u2009<strong>", text)
+    text = re.sub(r"</?em>", "*", text)
+    return html.unescape(re.sub(r"</?strong>", "**", text))
+
+
+def _plain(text: str) -> str:
+    text = re.sub(r"<sub>(.)</sub>", r"_\1", text)
+    text = re.sub(r"<(sub|sup)>(.*?)</\1>", lambda m: ("_" if m[1] == "sub" else "^") + f"({m[2]})", text)
+    text = html.unescape(re.sub("<.*?>", "", text)).replace("[", "(").replace("]", ")").replace('"', "")
+    return re.sub(r"\(\(([^()]*)\)\)", r"(\1)", text)
+
+
+TEX = r"""\documentclass[12pt,border={1pt 5pt 5pt 5pt},multi=page,varwidth=30cm]{standalone}
+\usepackage{amsmath,amssymb,lmodern}\usepackage[T1]{fontenc}
+\newenvironment{page}{}{}
+\begin{document}
+%s
+\end{document}
+"""
+
+
+def draw_equations(key: str, formulas: list) -> list:
+    """Each displayed equation as a picture with a white ground; returns their widths in points."""
+    import tempfile
+
+    pages = []
+    for f in formulas:
+        rows = f.split(BREAK)
+        # After a wide space comes another equation; anywhere else, the rest of the same one, set in.
+        body = "&" + rows[0] + "".join((r" \\[6pt] &" if before.rstrip().endswith(r"\qquad") else r" \\[6pt] &\qquad ") + row for before, row in zip(rows, rows[1:]))
+        body = body.replace(r"\qquad  \\", r"\\").replace(r"\qquad \\", r"\\")
+        pages.append(rf"\begin{{page}}$\displaystyle\begin{{aligned}}{body}\end{{aligned}}$\end{{page}}")
+    widths = []
+    with tempfile.TemporaryDirectory() as folder:
+        (Path(folder) / "e.tex").write_text(TEX % "\n".join(pages), encoding="utf-8")
+        run = subprocess.run(["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "e.tex"], cwd=folder, capture_output=True, text=True)
+        if run.returncode:
+            raise RuntimeError(f"{key}: {run.stdout[-1500:]}")
+        for old in (IMAGES / "equations").glob(f"{key}-*.svg"):
+            old.unlink()
+        for n in range(1, len(formulas) + 1):
+            path = IMAGES / "equations" / f"{key}-{n:02}.svg"
+            subprocess.run(["pdftocairo", "-svg", "-f", str(n), "-l", str(n), "e.pdf", str(path)], cwd=folder, check=True)
+            svg = path.read_text(encoding="utf-8")
+            svg = re.sub(r"<\?xml.*?\?>\s*", "", svg)
+            svg = re.sub(r"(\d+\.\d{3})\d+", r"\1", svg)
+            svg = re.sub(r"(<svg [^>]*>)", r'\1\n<rect width="120%" height="120%" fill="#fff"/>', svg, count=1)
+            widths.append(float(re.search(r'width="([\d.]+)', svg)[1]))
+            # Points become pixels, a little larger than the text around them.
+            svg = re.sub(r'(<svg [^>]*?width=")([\d.]+)(" height=")([\d.]+)', lambda m: f"{m[1]}{float(m[2]) * SCALE:.0f}{m[3]}{float(m[4]) * SCALE:.0f}", svg, count=1)
+            path.write_text(svg, encoding="utf-8")
+    return widths
+
+
+def readable(key: str) -> str:
+    """The document with no LaTeX left in it."""
+    text = (SOURCE / f"{key}.md").read_text(encoding="utf-8")
+    shown = DISPLAY.findall(text)
+    for n, width in enumerate(draw_equations(key, shown), 1):
+        if width > WIDEST:
+            print(f"  {key} equation {n} is {width:.0f} points wide: add {BREAK.strip()}")
+    words = iter([_plain(t) for t in _characters(shown)])
+    number = iter(range(1, len(shown) + 1))
+    text = DISPLAY.sub(lambda m: f"![{next(words)}](images/equations/{key}-{next(number):02}.svg)", text)
+    inline = sorted(set(INLINE.findall(text)))
+    characters = dict(zip(inline, map(_markdown, _characters(inline))))
+    lines = []
+    for line in text.split("\n"):
+        escape = (lambda s: s.replace("|", r"\|")) if line.startswith("|") else (lambda s: s)
+        lines.append(INLINE.sub(lambda m: escape(characters[m[1]]), line))
+    note = f"<!-- Built by docs/make_theory.py from source/{key}.md: change the text there. {fingerprint(key)} -->\n\n"
+    return note + "\n".join(lines)
+
+
 def main() -> None:
     if sys.argv[1:] == ["numbers"]:
         for key, words in quoted().items():
             print(key, *words, sep="\n    ")
         return
     PAGES.mkdir(exist_ok=True)
-    (SOURCE / "images").mkdir(exist_ok=True)
+    (IMAGES / "equations").mkdir(parents=True, exist_ok=True)
     for key in KEYS:
         globals()[f"draw_{key}"]()
         if (SOURCE / f"{key}.md").exists():
             page = build(key)
             (PAGES / f"{key}.html").write_text(page, encoding="utf-8")
+            (READING / f"{key}.md").write_text(readable(key), encoding="utf-8")
             print(f"{key}: {len(page) / 1e3:.0f} kB")
 
 

@@ -1,3 +1,5 @@
+<!-- Built by docs/make_theory.py from source/severe.md: change the text there. 863b42ba26a3bddc -->
+
 # Severe thunderstorms
 
 The map shows where unstable air and strong wind shear overlap. The first view multiplies the two. The others show each ingredient alone: instability, shear, the turning of the low-level wind, and inhibition.
@@ -12,30 +14,26 @@ A thunderstorm needs moisture, instability and lift. To last for hours and turn 
 
 | Symbol | Meaning |
 | --- | --- |
-| $B$ | buoyancy of the rising parcel |
-| $T_v$ | virtual temperature |
-| $z_f$, $z_e$ | levels where the parcel becomes, and stops being, warmer than its surroundings |
-| $w$ | vertical velocity |
-| $\mathbf{V}$, $\mathbf{C}$ | wind, and motion of the storm |
-| $\boldsymbol{\omega}_h$ | horizontal vorticity of the environment |
-| $\zeta$ | vertical vorticity |
-| $H$ | storm-relative helicity |
+| *B* | buoyancy of the rising parcel |
+| *T*<sub>v</sub> | virtual temperature |
+| *z*<sub>f</sub>, *z*<sub>e</sub> | levels where the parcel becomes, and stops being, warmer than its surroundings |
+| *w* | vertical velocity |
+| **V**, **C** | wind, and motion of the storm |
+| **ω**<sub>h</sub> | horizontal vorticity of the environment |
+| *ζ* | vertical vorticity |
+| *H* | storm-relative helicity |
 
 ## How strong the updraft could be
 
 Leave out drag, mixing and the pressure field of the storm. The vertical momentum equation of a parcel is then
 
-```math
-\frac{dw}{dt} = w\frac{dw}{dz} = \frac{d}{dz}\left(\frac{w^2}{2}\right) = B, \qquad B = g\,\frac{T_{v,\text{parcel}}-T_v}{T_v} \qquad (1)
-```
+![(dw/dt) = w(dw/dz) = (d/dz)(w²/2) = B,  B = g ((T_(v, parcel)−T_v)/T_v)  (1)](images/equations/severe-01.svg)
 
 Integrate from the level where the parcel becomes buoyant to the level where it stops. The integral of buoyancy is the convective available potential energy, CAPE:
 
-```math
-\mathrm{CAPE} = \int_{z_f}^{z_e} B\,dz, \qquad w_\text{max} = \sqrt{2\,\mathrm{CAPE}} \qquad (2)
-```
+![CAPE = ∫_(z_f)^(z_e)B dz,  w_(max) = √(2 CAPE)  (2)](images/equations/severe-02.svg)
 
-Real updrafts reach perhaps half of that. Below $z_f$ the same integral is negative. Its size is the inhibition, and lift or heating has to overcome it before anything happens.
+Real updrafts reach perhaps half of that. Below *z*<sub>f</sub> the same integral is negative. Its size is the inhibition, and lift or heating has to overcome it before anything happens.
 
 ## Why shear matters
 
@@ -43,17 +41,13 @@ Real updrafts reach perhaps half of that. Below $z_f$ the same integral is negat
 
 **It brings rotation.** A wind that changes with height has horizontal vorticity,
 
-```math
-\boldsymbol{\omega}_h = \mathbf{k}\times\frac{\partial\mathbf{V}}{\partial z} = \left(-\frac{\partial v}{\partial z},\ \frac{\partial u}{\partial z}\right) \qquad (3)
-```
+![ω_h = k × (∂V/∂z) = (−(∂v/∂z), (∂u/∂z))  (3)](images/equations/severe-03.svg)
 
 and an updraft tilts it into the vertical. To first order
 
-```math
-\frac{\partial\zeta}{\partial t} \approx \boldsymbol{\omega}_h\cdot\nabla_h w \qquad (4)
-```
+![(∂ζ/∂t) ≈ ω_h · ∇_hw  (4)](images/equations/severe-04.svg)
 
-Look at a single updraft in westerly shear. The vorticity $\boldsymbol{\omega}_h$ points north, so $\zeta$ grows on the south side, where $w$ increases northward, and becomes negative on the north side. The result is a pair of vortices on the flanks, with the updraft between them. Each vortex lowers the pressure at mid-level and lifts new air beneath it. That is how a storm splits, and why the halves move off to the right and left of the shear.
+Look at a single updraft in westerly shear. The vorticity **ω**<sub>h</sub> points north, so *ζ* grows on the south side, where *w* increases northward, and becomes negative on the north side. The result is a pair of vortices on the flanks, with the updraft between them. Each vortex lowers the pressure at mid-level and lifts new air beneath it. That is how a storm splits, and why the halves move off to the right and left of the shear.
 
 For the *updraft itself* to rotate, the inflow has to carry vorticity along its own direction, so that vorticity and updraft are fed in together.
 
@@ -61,32 +55,28 @@ For the *updraft itself* to rotate, the inflow has to carry vorticity along its 
 
 That streamwise part, summed over the inflow layer, is the storm-relative helicity:
 
-```math
-H = \int_0^{h} \left(\mathbf{V}-\mathbf{C}\right)\cdot\boldsymbol{\omega}_h\,dz = -\int_0^{h}\mathbf{k}\cdot\left[\left(\mathbf{V}-\mathbf{C}\right)\times\frac{\partial\mathbf{V}}{\partial z}\right]dz \qquad (5)
-```
+![H = ∫₀^(h)(V−C) · ω_h dz = −∫₀^(h)k · ((V−C)×(∂V/∂z))dz  (5)](images/equations/severe-05.svg)
 
-**It is an area.** Draw the wind vectors at each height from one origin and join their tips: that is the hodograph. In equation 5, the cross product of the relative wind with a small step along the hodograph is twice the triangle between them. So $H$ is twice the area swept out around the storm motion, positive when the wind turns clockwise with height.
+**It is an area.** Draw the wind vectors at each height from one origin and join their tips: that is the hodograph. In equation 5, the cross product of the relative wind with a small step along the hodograph is twice the triangle between them. So *H* is twice the area swept out around the storm motion, positive when the wind turns clockwise with height.
 
 Two consequences are worth remembering:
 
-- It depends on $\mathbf{C}$. The same wind profile gives a storm that moves to the right more helicity than one that moves with the mean wind.
+- It depends on **C**. The same wind profile gives a storm that moves to the right more helicity than one that moves with the mean wind.
 - A straight hodograph has none for a storm that moves on the line, but has some for one that leaves it. Moving off the hodograph is what turns crosswise vorticity into streamwise.
 
 ## The storm motion
 
 The storm is not there yet, so its motion has to be assumed. Bunkers and others (2000) found that rotating storms move with the mean wind of the lowest 6 km, plus 7.5 m s⁻¹ to the right of the shear:
 
-```math
-\mathbf{C} = \bar{\mathbf{V}}_{0-6} + 7.5\ \text{m s}^{-1}\;\frac{\Delta\mathbf{V}\times\mathbf{k}}{\left|\Delta\mathbf{V}\right|} \qquad (6)
-```
+![C = V̄_(0 − 6) + 7.5 m s⁻¹ (ΔV×k/(|ΔV|))  (6)](images/equations/severe-06.svg)
 
-Here $\Delta\mathbf{V}$ is the mean wind from 5.5 to 6 km less that of the lowest 500 m.
+Here Δ**V** is the mean wind from 5.5 to 6 km less that of the lowest 500 m.
 
 ## A worked example
 
 **Example.** A spring afternoon has 2000 J/kg of instability. The wind is from 160° at 12 kt near the ground, 200° at 34 kt at 1 km, 235° at 42 kt at 3 km and 250° at 60 kt at 6 km.
 
-*Updraft.* Equation 2 gives $\sqrt{2\times2000}$, or 63 m s⁻¹.
+*Updraft.* Equation 2 gives √(2×2000), or 63 m s⁻¹.
 
 *Shear.* The vector change of wind from the ground to 6 km is 61 kt, or 31.5 m s⁻¹. That is a horizontal vorticity of about 5.2 × 10⁻³ s⁻¹, some fifty times the Coriolis parameter. Over the lowest kilometer it is 26 kt.
 
@@ -94,7 +84,7 @@ Here $\Delta\mathbf{V}$ is the mean wind from 5.5 to 6 km less that of the lowes
 
 *Helicity.* 347 m² s⁻² below 3 km, of which 246 m² s⁻² lies below 1 km. So most of the turning is near the ground, which is the pattern of concern for tornadoes.
 
-*The product.* $\sqrt{2\,\mathrm{CAPE}}\times\text{shear} = 1991$ m² s⁻².
+*The product.* √(2 CAPE) × shear = 1991 m² s⁻².
 
 *Sensitivity.* Drier air near the ground that leaves 500 J/kg would halve it, to 995 m² s⁻². The shear of a strong system is usually forecast well. The instability is not.
 

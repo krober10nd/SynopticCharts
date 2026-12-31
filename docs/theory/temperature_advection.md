@@ -1,3 +1,5 @@
+<!-- Built by docs/make_theory.py from source/temperature_advection.md: change the text there. a0466daf125edad6 -->
+
 # Temperature advection at 850 mb
 
 The map shows where the 850 mb wind brings in warmer air (red) or colder air (blue), as a rate over six hours.
@@ -12,55 +14,45 @@ Three questions meet in this field: how the temperature will change, how the pat
 
 | Symbol | Meaning |
 | --- | --- |
-| $\mathbf{V}$ | horizontal wind, the model's own |
-| $T$ | temperature at 850 mb |
-| $\alpha$ | angle between the wind and the isotherms |
-| $\omega$ | vertical motion in pressure; negative is rising |
-| $S_p$ | static stability as a temperature rate, about $3\times10^{-4}$ K Pa⁻¹ here |
-| $J$ | heating per unit mass |
-| $\mathbf{V}_T$ | thermal wind, the vector change of wind through a layer |
+| **V** | horizontal wind, the model's own |
+| *T* | temperature at 850 mb |
+| *α* | angle between the wind and the isotherms |
+| *ω* | vertical motion in pressure; negative is rising |
+| *S*<sub>p</sub> | static stability as a temperature rate, about 3 × 10⁻⁴ K Pa⁻¹ here |
+| *J* | heating per unit mass |
+| **V**<sub>T</sub> | thermal wind, the vector change of wind through a layer |
 
 ## Where the term comes from
 
 The first law of thermodynamics for a moving parcel, with pressure as the vertical coordinate, is
 
-```math
-c_p\frac{dT}{dt} - \frac{RT}{p}\,\omega = J
-```
+![c_p(dT/dt) − (RT/p) ω = J](images/equations/temperature_advection-01.svg)
 
-Expand the derivative into change at a place, horizontal transport and vertical transport. Collect the two terms in $\omega$ into the stability:
+Expand the derivative into change at a place, horizontal transport and vertical transport. Collect the two terms in *ω* into the stability:
 
-```math
-\frac{\partial T}{\partial t} = \underbrace{-\mathbf{V}\cdot\nabla T}_{\text{this map}} + S_p\,\omega + \frac{J}{c_p}, \qquad S_p = \frac{RT}{c_pp} - \frac{\partial T}{\partial p} = \frac{\Gamma_d-\Gamma}{\rho g} \qquad (1)
-```
+![(∂T/∂t) = −V · ∇T (this map) + S_p ω + (J/c_p),  S_p = (RT/(c_pp)) − (∂T/∂p) = ((Γ_d−Γ)/(ρg))  (1)](images/equations/temperature_advection-02.svg)
 
-Here $\Gamma_d$ is the dry adiabatic lapse rate and $\Gamma$ the actual one. The sign is chosen so that **positive is warming**.
+Here Γ<sub>d</sub> is the dry adiabatic lapse rate and Γ the actual one. The sign is chosen so that **positive is warming**.
 
 In terms of the angle between wind and isotherms:
 
-```math
--\mathbf{V}\cdot\nabla T = \pm\left|\mathbf{V}\right|\left|\nabla T\right|\sin\alpha \qquad (2)
-```
+![−V · ∇T = ± |V||∇T|sin α  (2)](images/equations/temperature_advection-03.svg)
 
 Three things make it large: strong wind, packed isotherms, and a wide angle between them. A jet running along a front advects nothing.
 
-**By eye.** A 20 m s⁻¹ wind crosses isotherms at 30°, with 3 °C of change every 150 km. That gives $20 \times \sin30° \times 3/150\,000 = 2\times10^{-4}$ K s⁻¹, or 4.3 K per 6 h.
+**By eye.** A 20 m s⁻¹ wind crosses isotherms at 30°, with 3 °C of change every 150 km. That gives 20 × sin 30° × 3/150 000 = 2 × 10⁻⁴ K s⁻¹, or 4.3 K per 6 h.
 
 ## Warm advection without a temperature map
 
-Thermal wind balance lets a single sounding show advection. Through a layer from pressure $p_1$ up to $p_2$, with mean temperature $\bar{T}$:
+Thermal wind balance lets a single sounding show advection. Through a layer from pressure *p*₁ up to *p*₂, with mean temperature *T̄*:
 
-```math
-\mathbf{V}_T = \mathbf{V}_2-\mathbf{V}_1 = \frac{R}{f}\ln\left(\frac{p_1}{p_2}\right)\mathbf{k}\times\nabla\bar{T} \qquad (3)
-```
+![V_T = V₂ − V₁ = (R/f) ln(p₁/p₂)k × ∇T̄  (3)](images/equations/temperature_advection-04.svg)
 
-The thermal wind blows along the mean isotherms with cold air on its left. Solve for $\nabla\bar{T}$ and take the advection by the mean wind of the layer. The cross products reduce to
+The thermal wind blows along the mean isotherms with cold air on its left. Solve for ∇*T̄* and take the advection by the mean wind of the layer. The cross products reduce to
 
-```math
--\bar{\mathbf{V}}\cdot\nabla\bar{T} = \frac{f}{R\ln(p_1/p_2)}\,\left|\mathbf{V}_1\right|\left|\mathbf{V}_2\right|\sin\delta \qquad (4)
-```
+![−V̄ · ∇T̄ = (f/(R ln(p₁/p₂))) |V₁||V₂|sin δ  (4)](images/equations/temperature_advection-05.svg)
 
-where $\delta$ is the angle by which the wind turns clockwise with height. This is **twice the area of the triangle** that the two winds make on a hodograph, times a constant. So:
+where *δ* is the angle by which the wind turns clockwise with height. This is **twice the area of the triangle** that the two winds make on a hodograph, times a constant. So:
 
 - **Veering** (clockwise with height) means warm advection.
 - **Backing** (counterclockwise) means cold advection.
@@ -69,35 +61,29 @@ where $\delta$ is the angle by which the wind turns clockwise with height. This 
 
 ## What it does to the pattern aloft
 
-The thickness of a layer follows its mean virtual temperature, $\Delta Z = (R\bar{T}_v/g)\ln(p_1/p_2)$. Warming the 1000 to 500 mb layer by 3 K therefore lifts the 500 mb surface by 61 m if the bottom stays put. This is how **warm advection builds the ridge ahead of a storm and cold advection digs the trough behind it**. It is the second term of the height tendency equation in [Waves at 500 mb](waves.md).
+The thickness of a layer follows its mean virtual temperature, Δ*Z* = (*RT̄*<sub>v</sub>/*g*) ln(*p*₁/*p*₂). Warming the 1000 to 500 mb layer by 3 K therefore lifts the 500 mb surface by 61 m if the bottom stays put. This is how **warm advection builds the ridge ahead of a storm and cold advection digs the trough behind it**. It is the second term of the height tendency equation in [Waves at 500 mb](waves.md).
 
 ## Why a local maximum makes air rise
 
 In the omega equation, derived in [Rising and sinking](ascent.md), temperature advection enters as
 
-```math
-\text{forcing for rising air} = -\frac{R}{p}\,\nabla^2\left(-\mathbf{V}\cdot\nabla T\right) \qquad (5)
-```
+![forcing for rising air = −(R/p) ∇²(−V · ∇T)  (5)](images/equations/temperature_advection-06.svg)
 
-It is the Laplacian that counts, and not the advection itself. For a round area of warm advection with a peak $W$, shaped as $W\exp(-r^2/2a^2)$:
+It is the Laplacian that counts, and not the advection itself. For a round area of warm advection with a peak *W*, shaped as *W* exp(−*r*²/2*a*²):
 
-```math
-\text{forcing} = \frac{RW}{p\,a^2}\left(2-\frac{r^2}{a^2}\right)e^{-r^2/2a^2}
-```
+![forcing = (RW/(p a²))(2−(r²/a²))e^(−r²/2a²)](images/equations/temperature_advection-07.svg)
 
-It is positive in the middle, zero at $r = \sqrt{2}\,a$, and weakly negative around the edge. With $W$ of 8 K per 6 h and $a$ of 500 km, at 675 mb, the peak is 12.6 × 10⁻¹⁸ m kg⁻¹ s⁻¹, about the same as the example wave in *Rising and sinking*. **Halve the size and the forcing is four times larger. Spread the same warming evenly over a continent and there is none.**
+It is positive in the middle, zero at *r* = √2 *a*, and weakly negative around the edge. With *W* of 8 K per 6 h and *a* of 500 km, at 675 mb, the peak is 12.6 × 10⁻¹⁸ m kg⁻¹ s⁻¹, about the same as the example wave in *Rising and sinking*. **Halve the size and the forcing is four times larger. Spread the same warming evenly over a continent and there is none.**
 
 ![Left: the winds at 925 and 700 mb and the thermal wind make a triangle whose area measures the advection. Right: a round area of warm advection forces rising air in its middle and weak sinking around it](images/temperature_advection.svg)
 
 *Left: the sounding of the example. Right: equation 5 for a round area of warm advection.*
 
-**The isentropic view** says the same thing in another way. In dry flow air stays on its isentropic surface, which slopes up toward the cold air. Wind blowing from warm to cold therefore climbs. If the pattern is steady while moving at a velocity $\mathbf{C}$, equation 1 with no heating gives
+**The isentropic view** says the same thing in another way. In dry flow air stays on its isentropic surface, which slopes up toward the cold air. Wind blowing from warm to cold therefore climbs. If the pattern is steady while moving at a velocity **C**, equation 1 with no heating gives
 
-```math
-\omega = \frac{(\mathbf{V}-\mathbf{C})\cdot\nabla T}{S_p} \qquad (6)
-```
+![ω = (((V−C) · ∇T)/S_p)  (6)](images/equations/temperature_advection-08.svg)
 
-For the 4.3 K per 6 h above, with $\mathbf{C}$ small and a lapse rate of 6.5 K per km, that is −0.65 Pa s⁻¹, or about 6 cm s⁻¹ upward.
+For the 4.3 K per 6 h above, with **C** small and a lapse rate of 6.5 K per km, that is −0.65 Pa s⁻¹, or about 6 cm s⁻¹ upward.
 
 ## Why it is not the forecast temperature change
 

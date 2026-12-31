@@ -394,8 +394,9 @@ pytest -m network   # also downloads real forecasts
 ```
 
 Plans are in the [roadmap](docs/ROADMAP.md), and past work, branch by branch, in the
-[changelog](CHANGELOG.md). After changing a document in `docs/theory`, run `docs/make_theory.py`
-(needs [pandoc](https://pandoc.org) 3) to rebuild its page and figure. `docs/make_images.py` remakes the pictures of the app (or start the "pictures" workflow on GitHub), and
+[changelog](CHANGELOG.md). The documents in `docs/theory` are built: change the
+text in `docs/theory/source`, where equations are in LaTeX, and run `docs/make_theory.py`
+(needs [pandoc](https://pandoc.org) 3 and LaTeX) to rebuild them. `docs/make_images.py` remakes the pictures of the app (or start the "pictures" workflow on GitHub), and
 `docs/make_charts.py` the charts.
 
 Data access is by [Herbie](https://github.com/blaylockbk/Herbie) and NOAA's grib filter.

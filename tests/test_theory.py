@@ -54,6 +54,26 @@ def test_numbers_in_the_text_are_what_the_app_computes(key):
         assert words in text, words
 
 
+@pytest.mark.parametrize("key", make.KEYS)
+def test_the_markdown_reads_without_latex(key):
+    """Many viewers, the GitHub phone app among them, show LaTeX as code. None may be left."""
+    text = (make.READING / f"{key}.md").read_text(encoding="utf-8")
+    assert make.fingerprint(key) in text.split("\n", 1)[0], "run python docs/make_theory.py"
+    left = re.search(r"\$|```|\\[A-Za-z]+|[_^]\{", text)
+    assert left is None, text[max(0, left.start() - 40) : left.end() + 40]
+    pictures = re.findall(r"^!\[(.+)\]\((images/[\w/.-]+)\)$", text, re.M)
+    source = (make.SOURCE / f"{key}.md").read_text(encoding="utf-8")
+    assert len(pictures) == 1 + len(make.DISPLAY.findall(source)) == text.count("![")
+    assert all((make.READING / path).exists() for _, path in pictures)
+    drawn = {p.name for p in (make.IMAGES / "equations").glob(f"{key}-*.svg")}
+    assert drawn == {Path(path).name for _, path in pictures if "equations" in path}
+    for path in drawn:
+        svg = (make.IMAGES / "equations" / path).read_text(encoding="utf-8")
+        assert float(re.search(r'width="([\d.]+)', svg)[1]) <= make.WIDEST * make.SCALE + 1
+    for other in re.findall(r"\]\(([a-z_]+)\.md\)", text):
+        assert other in make.KEYS
+
+
 @pytest.mark.parametrize("added", [0, 15])
 def test_the_formulas_of_the_wave_match_the_app(added):
     wave = make.Wave(added)

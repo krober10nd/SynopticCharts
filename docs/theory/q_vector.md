@@ -1,3 +1,5 @@
+<!-- Built by docs/make_theory.py from source/q_vector.md: change the text there. 89143ed1dec20532 -->
+
 # Q-vectors: the same forcing as one term
 
 The arrows show how the geostrophic flow, by itself, is changing the temperature gradient. Where they come together (green) air is made to rise, and where they spread apart (brown) it is made to sink.
@@ -12,20 +14,18 @@ The arrows show how the geostrophic flow, by itself, is changing the temperature
 
 | Symbol | Meaning |
 | --- | --- |
-| $\mathbf{V}_g = (u_g, v_g)$ | geostrophic wind |
-| $\mathbf{V}_a = (u_a, v_a)$ | ageostrophic wind, the part left over |
-| $D_g/Dt$ | rate of change following the geostrophic wind |
-| $\sigma$ | static stability, about $2\times10^{-6}$ m² s⁻² Pa⁻² |
-| $\omega$ | vertical motion in pressure; negative is rising |
-| $\mathbf{Q}$ | the Q-vector, in m² kg⁻¹ s⁻¹ |
+| **V**<sub>g</sub> = (*u*<sub>g</sub>,*v*<sub>g</sub>) | geostrophic wind |
+| **V**<sub>a</sub> = (*u*<sub>a</sub>,*v*<sub>a</sub>) | ageostrophic wind, the part left over |
+| *D*<sub>g</sub>/*Dt* | rate of change following the geostrophic wind |
+| *σ* | static stability, about 2 × 10⁻⁶ m² s⁻² Pa⁻² |
+| *ω* | vertical motion in pressure; negative is rising |
+| **Q** | the Q-vector, in m² kg⁻¹ s⁻¹ |
 
 ## The idea
 
 Thermal wind balance ties shear to temperature gradient:
 
-```math
-f_0\frac{\partial v_g}{\partial p} = -\frac{R}{p}\frac{\partial T}{\partial x}, \qquad f_0\frac{\partial u_g}{\partial p} = \frac{R}{p}\frac{\partial T}{\partial y} \qquad (1)
-```
+![f₀(∂v_g/∂p) = −(R/p)(∂T/∂x),  f₀(∂u_g/∂p) = (R/p)(∂T/∂y)  (1)](images/equations/q_vector-01.svg)
 
 Follow a parcel moving with the geostrophic wind and ask how each side of the first relation changes. **The geostrophic flow changes the two sides by equal and opposite amounts.** It destroys the very balance that defines it. The ageostrophic circulation, vertical motion included, exists to repair that, and Q measures how much there is to repair.
 
@@ -33,71 +33,53 @@ Follow a parcel moving with the geostrophic wind and ask how each side of the fi
 
 Without heating, the temperature equation is
 
-```math
-\frac{D_gT}{Dt} = \frac{\sigma p}{R}\,\omega
-```
+![(D_gT/Dt) = (σp/R) ω](images/equations/q_vector-02.svg)
 
-Differentiate it in $x$. The derivative also acts on the wind that does the carrying, which leaves an extra term:
+Differentiate it in *x*. The derivative also acts on the wind that does the carrying, which leaves an extra term:
 
-```math
-\frac{D_g}{Dt}\left(\frac{R}{p}\frac{\partial T}{\partial x}\right) = \underbrace{-\frac{R}{p}\frac{\partial\mathbf{V}_g}{\partial x}\cdot\nabla T}_{Q_1} + \sigma\frac{\partial\omega}{\partial x} \qquad (2)
-```
+![(D_g/Dt)((R/p)(∂T/∂x)) = −(R/p)(∂V_g/∂x) · ∇T (Q_1) + σ(∂ω/∂x)  (2)](images/equations/q_vector-03.svg)
 
-That extra term is $Q_1$. Doing the same in $y$ gives $Q_2$:
+That extra term is *Q*₁. Doing the same in *y* gives *Q*₂:
 
-```math
-\mathbf{Q} = -\frac{R}{p}\left(\frac{\partial\mathbf{V}_g}{\partial x}\cdot\nabla T,\;\; \frac{\partial\mathbf{V}_g}{\partial y}\cdot\nabla T\right) \qquad (3)
-```
+![Q = −(R/p)((∂V_g/∂x) · ∇T, (∂V_g/∂y) · ∇T)  (3)](images/equations/q_vector-04.svg)
 
-So **Q is the rate of change of $(R/p)\nabla T$ following the geostrophic wind, when nothing else acts.**
+So **Q is the rate of change of (*R*/*p*)∇*T* following the geostrophic wind, when nothing else acts.**
 
 ## Step 2: the wind side
 
-The momentum equation for $v_g$ is
+The momentum equation for *v*<sub>g</sub> is
 
-```math
-\frac{D_gv_g}{Dt} = -f_0u_a - \beta y\,u_g
-```
+![(D_gv_g/Dt) = −f₀u_a − βy u_g](images/equations/q_vector-05.svg)
 
-Multiply by $f_0$ and differentiate in pressure. The derivative again acts on the carrying wind, and gives $f_0\,(\partial\mathbf{V}_g/\partial p)\cdot\nabla v_g$. Replace the shear by the temperature gradient using equation 1, and use $\partial v_g/\partial y = -\partial u_g/\partial x$:
+Multiply by *f*₀ and differentiate in pressure. The derivative again acts on the carrying wind, and gives *f*₀ (∂**V**<sub>g</sub>/∂*p*) · ∇*v*<sub>g</sub>. Replace the shear by the temperature gradient using equation 1, and use ∂*v*<sub>g</sub>/∂*y* = −∂*u*<sub>g</sub>/∂*x*:
 
-```math
-f_0\frac{\partial\mathbf{V}_g}{\partial p}\cdot\nabla v_g = \frac{R}{p}\left(\frac{\partial T}{\partial y}\frac{\partial v_g}{\partial x} + \frac{\partial T}{\partial x}\frac{\partial u_g}{\partial x}\right) = -Q_1
-```
+![f₀(∂V_g/∂p) · ∇v_g = (R/p)((∂T/∂y)(∂v_g/∂x)+(∂T/∂x)(∂u_g/∂x)) = −Q₁](images/equations/q_vector-06.svg)
 
 The same quantity appears. Moved to the right-hand side:
 
-```math
-\frac{D_g}{Dt}\left(f_0\frac{\partial v_g}{\partial p}\right) = Q_1 - f_0^2\frac{\partial u_a}{\partial p} - f_0\beta y\frac{\partial u_g}{\partial p} \qquad (4)
-```
+![(D_g/Dt)(f₀(∂v_g/∂p)) = Q₁ − f₀²(∂u_a/∂p) − f₀βy(∂u_g/∂p)  (4)](images/equations/q_vector-07.svg)
 
-Equation 1 says $f_0\,\partial v_g/\partial p$ must stay equal to *minus* $(R/p)\,\partial T/\partial x$. But Q raises both of them. That is the equal and opposite effect, and why a factor of two is about to appear.
+Equation 1 says *f*₀ ∂*v*<sub>g</sub>/∂*p* must stay equal to *minus* (*R*/*p*) ∂*T*/∂*x*. But Q raises both of them. That is the equal and opposite effect, and why a factor of two is about to appear.
 
 ## Step 3: insist on balance
 
 Setting equation 4 equal to minus equation 2:
 
-```math
-\sigma\frac{\partial\omega}{\partial x} - f_0^2\frac{\partial u_a}{\partial p} - f_0\beta y\frac{\partial u_g}{\partial p} = -2Q_1 \qquad (5)
-```
+![σ(∂ω/∂x) − f₀²(∂u_a/∂p) − f₀βy(∂u_g/∂p) = −2Q₁  (5)](images/equations/q_vector-08.svg)
 
-and likewise in $y$ with $\omega$, $v_a$, $v_g$ and $Q_2$. Take the divergence of the pair. Continuity, $\nabla\cdot\mathbf{V}_a = -\partial\omega/\partial p$, removes the ageostrophic wind:
+and likewise in *y* with *ω*, *v*<sub>a</sub>, *v*<sub>g</sub> and *Q*₂. Take the divergence of the pair. Continuity, ∇ · **V**<sub>a</sub> = −∂*ω*/∂*p*, removes the ageostrophic wind:
 
-```math
-\left(\sigma\nabla^2 + f_0^2\frac{\partial^2}{\partial p^2}\right)\omega = -2\nabla\cdot\mathbf{Q} + f_0\beta\frac{\partial v_g}{\partial p} \qquad (6)
-```
+![(σ∇²+f₀²(∂²/∂p²))ω = −2∇ · Q + f₀β(∂v_g/∂p)  (6)](images/equations/q_vector-09.svg)
 
-This is the omega equation again, with the same left side as in [Rising and sinking](ascent.md). **The map's color is $-2\nabla\cdot\mathbf{Q}$.** The operator on the left reverses sign, so convergence of Q means rising air.
+This is the omega equation again, with the same left side as in [Rising and sinking](ascent.md). **The map's color is −2∇ · **Q**.** The operator on the left reverses sign, so convergence of Q means rising air.
 
 The last term is the planetary part, which Q does not contain. It is small in short waves. *Rising and sinking* includes it, and that is the only difference between the two maps.
 
 ## What an arrow means
 
-**By eye** (Sanders and Hoskins 1990). Point the $x'$ axis along the isotherms with cold air on the left. Then $\partial T/\partial x' = 0$ and equation 3 becomes
+**By eye** (Sanders and Hoskins 1990). Point the *x*′ axis along the isotherms with cold air on the left. Then ∂*T*/∂*x*′ = 0 and equation 3 becomes
 
-```math
-\mathbf{Q} = -\frac{R}{p}\left|\nabla T\right|\,\mathbf{k}\times\frac{\partial\mathbf{V}_g}{\partial x'} \qquad (7)
-```
+![Q = −(R/p)|∇T| k × (∂V_g/∂x′)  (7)](images/equations/q_vector-10.svg)
 
 Walk along an isotherm with cold air on your left. Note how the geostrophic wind *changes*, then turn that change 90° to the right. That is the direction of Q.
 
@@ -106,24 +88,20 @@ Walk along an isotherm with cold air on your left. Note how the geostrophic wind
 
 **Relative to the isotherms.** Split Q into a part across them and a part along them:
 
-```math
-\mathbf{Q} = \mathbf{Q}_n + \mathbf{Q}_s, \qquad \mathbf{Q}_n = \left(\frac{\mathbf{Q}\cdot\nabla T}{\left|\nabla T\right|^2}\right)\nabla T
-```
+![Q = Q_n + Q_s,  Q_n = ((Q · ∇T/(|∇T|²)))∇T](images/equations/q_vector-11.svg)
 
-- **Across, $\mathbf{Q}_n$**, changes the *strength* of the gradient: $\mathbf{Q}\cdot\nabla T>0$ is geostrophic frontogenesis. Its divergence gives long pairs of rising and sinking air lying along fronts.
-- **Along, $\mathbf{Q}_s$**, changes the *direction* of the gradient, turning the isotherms. Its divergence gives broader cells, at the scale of the wave itself.
+- **Across, **Q**<sub>n</sub>**, changes the *strength* of the gradient: **Q** · ∇*T* > 0 is geostrophic frontogenesis. Its divergence gives long pairs of rising and sinking air lying along fronts.
+- **Along, **Q**<sub>s</sub>**, changes the *direction* of the gradient, turning the isotherms. Its divergence gives broader cells, at the scale of the wave itself.
 
 The map's buttons *Across-isotherm* and *Along-isotherm* are the forcing from each (Keyser and others 1992).
 
 ## A worked example
 
-Use the wave of [Rising and sinking](ascent.md): 2500 km long at 45°N, with 30 m s⁻¹ and a 90 m amplitude at 500 mb, and 10 m s⁻¹ and 50 m at 850 mb, one eighth of a wavelength farther east. The flow varies only in $x$, apart from the uniform westerlies, so $Q_2=0$ and
+Use the wave of [Rising and sinking](ascent.md): 2500 km long at 45°N, with 30 m s⁻¹ and a 90 m amplitude at 500 mb, and 10 m s⁻¹ and 50 m at 850 mb, one eighth of a wavelength farther east. The flow varies only in *x*, apart from the uniform westerlies, so *Q*₂ = 0 and
 
-```math
-Q_1 = \frac{f_0S}{\Delta p}\,\frac{\partial\bar{v}_g}{\partial x}, \qquad -2\frac{\partial Q_1}{\partial x} = \frac{gk^3S}{\Delta p}\,(a_5+a_8)
-```
+![Q₁ = (f₀S/Δp) (∂v̄_g/∂x),  − 2(∂Q₁/∂x) = (gk³S/Δp) (a₅+a₈)](images/equations/q_vector-12.svg)
 
-Here $S$ is the 20 m s⁻¹ of shear, $\bar{v}_g$ the mean northward wind of the layer, and $a_5$ and $a_8$ the height amplitudes times the sine of the phase east of each trough. Q follows the vorticity of the wave, so it points east at the trough and west at the ridge.
+Here *S* is the 20 m s⁻¹ of shear, *v̄*<sub>g</sub> the mean northward wind of the layer, and *a*₅ and *a*₈ the height amplitudes times the sine of the phase east of each trough. Q follows the vorticity of the wave, so it points east at the trough and west at the ridge.
 
 The forcing grows with the **shear**, with the **amplitude**, and with the **cube of the wavenumber**. Halving the wavelength at the same amplitude gives eight times the forcing, which is why small shortwaves in strong flow deserve attention.
 
@@ -135,13 +113,13 @@ Where the total peaks, 754 km east of the 500 mb trough, in 10⁻¹⁸ m kg⁻¹
 
 ## What the app computes
 
-- **Inputs** are heights at 850 and 500 mb. The wind is the mean geostrophic wind of the layer, and $RT/p$ comes from the thickness, so equation 1 holds exactly. Where the ground is high the layer is 700 to 500 mb, blended in between surface pressures of 890 and 850 hPa.
+- **Inputs** are heights at 850 and 500 mb. The wind is the mean geostrophic wind of the layer, and *RT*/*p* comes from the thickness, so equation 1 holds exactly. Where the ground is high the layer is 700 to 500 mb, blended in between surface pressures of 890 and 850 hPa.
 - **Smoothing** of about 150 km comes before any derivative.
 - **On the sphere**, the velocity gradients include the turning of north and east.
 - **Arrows** are scaled to about the longest on the map, so compare their lengths within one map and not between maps.
 - **Outlines** mark peaks of 4 × 10⁻¹⁸ or more; the color scale ends at 25.
 
-The tests hold this map and *Rising and sinking* to each other. Because equation 6 is an identity, they must agree up to the planetary part and the change of $f$ with latitude.
+The tests hold this map and *Rising and sinking* to each other. Because equation 6 is an identity, they must agree up to the planetary part and the change of *f* with latitude.
 
 ## Reading the map
 
